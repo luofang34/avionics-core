@@ -7,9 +7,12 @@ use avionics_base::readings::UnitKind;
 use avionics_base::step::{Event, Happening};
 use avionics_base::time::Time;
 use avionics_base::transponder::{Code, Mode, Squawk};
+use avionics_base::tuning::Tune;
 use sim_avionics_bay::{Readings, Units};
 use sim_core::SimInstant;
+use sim_navaids::MarkerSensitivity;
 
+use crate::radios::{self, NotSet, Receivers};
 use crate::sensed::keep;
 use crate::state::{Says, measured, only, says};
 use crate::transponder::{NoTransponder, Set};
@@ -26,6 +29,7 @@ pub struct Sensors {
     /// Whether they begin at the vertical speed of a satellite receiver.
     begins_by_satellites: bool,
     transponder: Option<Set>,
+    receivers: radios::Set,
     sensed: Sensed,
 }
 
@@ -40,6 +44,7 @@ impl Sensors {
             climbs: vec![Climb::default(); usize::from(units.air)],
             begins_by_satellites: false,
             transponder: None,
+            receivers: radios::Set::default(),
             sensed: Sensed::default(),
         }
     }
@@ -73,6 +78,34 @@ impl Sensors {
     pub fn with_transponder(mut self, code: Code, mode: Mode) -> Self {
         self.transponder = Some(Set::new(code, mode));
         self
+    }
+
+    /// The same with receivers to navigate by, which hear the stations of the simulator. Without
+    /// them there are none, and no message of one. They are the deck's own: where the aircraft of
+    /// the simulator has some too, neither knows what the others are tuned to.
+    #[must_use]
+    pub fn with_receivers(mut self, fitted: Receivers) -> Self {
+        self.receivers = radios::Set::new(fitted);
+        self
+    }
+
+    /// Tunes a radio to navigate by, or a unit that measures distances, which has a frequency of
+    /// its own and follows no radio by itself. It hears on it at the next step.
+    ///
+    /// # Errors
+    ///
+    /// When the deck has no such receiver, or that has no such channel. Nothing is done then.
+    pub fn tune(&mut self, tune: &Tune) -> Result<(), NotSet> {
+        self.receivers.tune(tune)
+    }
+
+    /// Turns the switch of the marker receiver.
+    ///
+    /// # Errors
+    ///
+    /// When the deck has none.
+    pub fn listen_for_markers(&mut self, at: MarkerSensitivity) -> Result<(), NotSet> {
+        self.receivers.listen_for_markers(at)
     }
 
     /// Hands on what a deck asks of its transponder. It is done, once, at the next step.
@@ -149,6 +182,7 @@ impl Sensors {
         for servo in equipment::servos(servos_at, &readings.servos) {
             keep(&mut self.sensed.servos, servo);
         }
+        self.sensed.received = self.receivers.hear(readings);
         let set = self.transponder.as_mut();
         self.sensed.transponder = set.map(|set| set.answer(readings));
         &self.sensed
@@ -156,11 +190,13 @@ impl Sensors {
 
     /// Hears of an event. When the simulator has gone back, what was said before belongs to
     /// another flight and is forgotten. Without the event nothing is: a message of an instant
-    /// that has not come yet fails by itself where it is read. The transponder stays as it is set.
+    /// that has not come yet fails by itself where it is read. The transponder and the
+    /// receivers stay as they are set.
     pub fn hear(&mut self, event: &Event) {
         if event.what == Happening::Rewind {
             self.sensed = Sensed::default();
             self.climbs.fill(Climb::default());
+            self.receivers.forget();
             if let Some(set) = &mut self.transponder {
                 set.forget();
             }

@@ -11,7 +11,8 @@ const MHZ: i64 = 1_000;
 /// are to change, so asking twice does what asking once does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tune {
-    /// The radio, of the kind `Com` or `Nav`.
+    /// The radio, of the kind `Com` or `Nav`; or a `Dme`, which is asked for the frequency for
+    /// navigation that its channel belongs to, and has no second one.
     pub radio: Unit,
     /// What it is to receive; none leaves it as it is.
     pub active: Option<Kilohertz>,

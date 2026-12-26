@@ -22,6 +22,7 @@ use super::*;
 mod equipment;
 mod flight;
 mod powerplant;
+mod radios;
 mod satellites;
 mod state;
 mod transponder;
@@ -68,6 +69,7 @@ fn at<T>(millis: u64, value: T) -> Option<StampedReading<T>> {
 struct World {
     now: u64,
     place: Geodetic,
+    velocity: DVec3,
     ground: &'static dyn RadarSurface,
     attitudes: Vec<Option<StampedReading<Turned>>>,
     air: Vec<Option<StampedReading<Air>>>,
@@ -83,6 +85,7 @@ impl World {
         Self {
             now: 1_000,
             place: Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            velocity: DVec3::ZERO,
             ground: &OpenSea,
             attitudes: Vec::new(),
             air: Vec::new(),
@@ -120,7 +123,7 @@ impl World {
             antenna: Listener {
                 at: sim(self.now),
                 position: self.place,
-                velocity_ecef_m_s: DVec3::ZERO,
+                velocity_ecef_m_s: self.velocity,
                 geoid_m: 60.0,
                 heading_rad: 0.0,
                 pitch_rad: 0.0,

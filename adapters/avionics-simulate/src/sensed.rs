@@ -8,6 +8,7 @@ use avionics_base::readings::{
 };
 
 use crate::powerplant::Heard;
+use crate::radios::Said;
 
 /// What the units said last. Each message keeps the instant it is of, so that of a unit which
 /// gives nothing any more only gets older, and a reading that is new has a new instant.
@@ -23,6 +24,7 @@ pub struct Sensed {
     pub(crate) airframe: Option<Message<Airframe>>,
     pub(crate) servos: Vec<Message<Servo>>,
     pub(crate) transponder: Option<Message<Transponder>>,
+    pub(crate) received: Said,
     pub(crate) powerplant: Heard,
 }
 
@@ -40,6 +42,10 @@ impl Sensed {
             variation: self.variation,
             airframe: self.airframe,
             servos: &self.servos,
+            radios: &self.received.radios,
+            signals: &self.received.signals,
+            dmes: &self.received.dmes,
+            markers: self.received.markers.as_slice(),
             transponders: self.transponder.as_slice(),
             engines: &self.powerplant.engines,
             cylinders: &self.powerplant.cylinders,

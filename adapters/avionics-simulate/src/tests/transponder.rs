@@ -17,7 +17,7 @@ const STEP: u64 = 100;
 const TWO_TURNS: u64 = 9_600;
 
 /// Ground that cannot be read.
-struct Unread;
+pub(super) struct Unread;
 
 impl RadarSurface for Unread {
     fn patch(&self, _position: &Geodetic) -> Result<Option<SurfacePatch>, SceneryError> {
