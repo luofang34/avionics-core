@@ -35,7 +35,7 @@ pub enum PlanCommand {
     },
     /// Leaves a direct course and flies the leg of the plan that is closest. Those of the missed
     /// approach count only when one of them was flown to. Without a position it is the leg that
-    /// was flown direct to, or the one after it.
+    /// was flown direct to, or the first one of the plan after a point outside it.
     CancelDirect,
     /// Puts a point into the plan: see [`Plan::insert`].
     Insert {
@@ -173,7 +173,6 @@ impl<const LEGS: usize> Navigation<LEGS> {
             // A course of the crew leads to the point from both sides of the aircraft.
             from: here.filter(|_| direct.course_deg.is_none()),
             direct: Some(direct),
-            then: None,
         });
     }
 
@@ -201,7 +200,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             let end = leg.ends_at();
             end.is_some_and(|end| end.ident == point.ident && end.at == point.at)
         };
-        let now = self.active_place().or_else(|| self.first_ahead());
+        let now = self.active_place();
         let legs = self.plan.legs();
         let ahead = legs.iter().skip(now.unwrap_or(0)).position(ends_there);
         let ahead = ahead.map(|place| place.saturating_add(now.unwrap_or(0)));
@@ -212,7 +211,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let active = self.active.as_ref();
         let active = active.filter(|active| active.direct.is_some());
         active.ok_or(PlanRefusal::NoDirect)?;
-        let now = self.active_place().or_else(|| self.first_ahead());
+        let now = self.active_place();
         let nearest = here.at.and_then(|at| self.nearest(at, now));
         let place = nearest.or(now).or_else(|| {
             let mut legs = self.plan.legs().iter();

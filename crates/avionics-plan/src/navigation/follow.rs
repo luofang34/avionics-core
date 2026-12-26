@@ -11,9 +11,8 @@ use crate::plan::ActiveRemoved;
 
 /// Where the flight stands in a plan that is about to change.
 pub(super) struct Stand<const LEGS: usize> {
-    /// The leg of the plan that is flown, or the one it goes on with.
+    /// The leg of the plan that is flown.
     leg: PlanLeg,
-    is_active: bool,
     /// Its place.
     place: usize,
     /// The numbers of all legs, in their order.
@@ -35,23 +34,16 @@ impl PlanLeg {
 }
 
 impl<const LEGS: usize> Navigation<LEGS> {
-    /// None when no leg of the plan is flown or will be.
+    /// None when no leg of the plan is flown.
     pub(super) fn stand(&self) -> Option<Stand<LEGS>> {
-        let active = self.active_place();
-        let then = || self.plan.place_of(self.active.as_ref()?.then?);
-        let place = active.or_else(then)?;
+        let place = self.active_place()?;
         let leg = self.plan.legs().get(place)?.clone();
         let mut ids = List::new();
         for leg in self.plan.legs() {
             // It has as many places as the plan.
             ids.push(leg.id()).ok()?;
         }
-        Some(Stand {
-            leg,
-            is_active: active.is_some(),
-            place,
-            ids,
-        })
+        Some(Stand { leg, place, ids })
     }
 
     /// The plan has changed, in which the flight stood as `was`.
@@ -66,12 +58,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
             self.active = Some(ActiveLeg { leg, ..active });
             return;
         }
-        let next = was.as_ref().and_then(|was| self.next_after(was));
-        let Some(was) = was.filter(|was| was.is_active) else {
+        let Some(was) = was else {
             // A point outside the plan is flown to, whatever becomes of the plan.
-            let then = next.and_then(|next| self.plan.legs().get(next));
-            let then = then.map(PlanLeg::id);
-            self.active = Some(ActiveLeg { then, ..active });
+            self.active = Some(active);
             return;
         };
         if let Some(leg) = self.loaded_again(&was) {
@@ -80,18 +69,15 @@ impl<const LEGS: usize> Navigation<LEGS> {
             return;
         }
         let is_direct = self.plan.rules().active_removed == ActiveRemoved::DirectToIt;
-        let is_flown = is_direct && active.leg.ends_at().is_some();
-        if is_flown && !self.plan.legs().is_empty() {
-            let then = next.and_then(|next| self.plan.legs().get(next));
+        if is_direct && active.leg.ends_at().is_some() {
             let direct = active.direct.unwrap_or_default();
             self.active = Some(ActiveLeg {
                 leg: active.leg.flown(Some(direct)),
                 // One that was flown direct to already goes on along its line.
                 from: active.direct.map_or(here.at, |_| active.from),
                 direct: Some(direct),
-                then: then.map(PlanLeg::id),
             });
-        } else if let Some(next) = next {
+        } else if let Some(next) = self.next_after(&was) {
             self.fly(next, here.at);
         }
     }
@@ -102,12 +88,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
         legs.find(|leg| leg.ends_as(&was.leg) && !was.ids.contains(&leg.id()))
     }
 
-    /// The place at which the plan goes on: that of the leg `was` stood at, if it is still there,
-    /// or else the first behind all those that lay behind already.
+    /// The place of the leg that follows the one that is gone: the first behind all those that lay
+    /// behind already.
     fn next_after(&self, was: &Stand<LEGS>) -> Option<usize> {
-        if let Some(place) = self.plan.place_of(was.leg.id()) {
-            return Some(place);
-        }
         let behind = was.ids.get(..was.place)?;
         let mut legs = self.plan.legs().iter();
         let last = legs.rposition(|leg| behind.contains(&leg.id()));

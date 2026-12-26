@@ -33,9 +33,10 @@ pub enum DestinationLeg {
 /// What is flown when a change of the plan takes the active leg out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ActiveRemoved {
-    /// Direct to the point where it ended, and then on along the plan.
+    /// Direct to the point where it ended, which is not in the plan any more. That goes on until
+    /// the crew chooses something else. A leg without a point is left for the one that follows.
     DirectToIt,
-    /// The leg that follows it in the plan.
+    /// The leg that follows it in the plan. Nothing, if none does.
     NextLeg,
 }
 

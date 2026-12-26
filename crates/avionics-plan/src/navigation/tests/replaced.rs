@@ -45,9 +45,10 @@ fn with_departure(rules: PlanRules, names: &[&str], active: usize) -> Small {
     flown
 }
 
-/// The active leg leads direct to `to` from `here`, outside the plan, which goes on with `next`.
-fn is_direct(flown: &Small, to: &str, here: Here, next: &str) {
-    assert_eq!((ident(flown), next_ident(flown)), (to, next));
+/// The active leg leads direct to `to` from `here`, outside the plan, which does not
+/// go on.
+fn is_direct(flown: &Small, to: &str, here: Here) {
+    assert_eq!((ident(flown), next_ident(flown)), (to, ""));
     assert_eq!(flown.active_place(), None);
     let active = flown.active().unwrap();
     assert_eq!(
@@ -75,7 +76,7 @@ fn a_longer_procedure_without_it_follows_the_rule() {
     assert_eq!((ident(&flown), flown.active_place()), ("NEWA", Some(1)));
     let mut flown = with_departure(DIRECT, &["OUTA", "OUTB"], 2);
     load(&mut flown, &names, at(0.15));
-    is_direct(&flown, "OUTB", at(0.15), "NEWA");
+    is_direct(&flown, "OUTB", at(0.15));
     close(flown.active().unwrap().figures().course_deg.unwrap(), 0.0);
 }
 
@@ -87,7 +88,7 @@ fn a_shorter_procedure_follows_the_rule_and_not_the_place() {
     assert_eq!(ident(&flown), "NEWA");
     let mut flown = with_departure(DIRECT, &old, 3);
     load(&mut flown, &["NEWA"], at(0.15));
-    is_direct(&flown, "OUTC", at(0.15), "NEWA");
+    is_direct(&flown, "OUTC", at(0.15));
 }
 
 #[test]
@@ -112,7 +113,7 @@ fn a_plan_that_is_shorter_than_the_old_place_is_flown_on() {
         if rules == RULES {
             assert_eq!((ident(&flown), flown.active_place()), ("NEWA", Some(3)));
         } else {
-            is_direct(&flown, "HOLDS", at(4.1), "NEWA");
+            is_direct(&flown, "HOLDS", at(4.1));
         }
     }
 }
@@ -127,7 +128,7 @@ fn a_procedure_that_goes_leaves_the_flight_to_the_rule() {
     let mut flown = with_departure(DIRECT, &["OUTA", "OUTB"], 1);
     let outcome = carry_out(&mut flown, &remove, &at(0.05)).unwrap();
     assert!(outcome.plan_changed && outcome.active_changed);
-    is_direct(&flown, "OUTA", at(0.05), "ONE");
+    is_direct(&flown, "OUTA", at(0.05));
 }
 
 #[test]
@@ -149,21 +150,20 @@ fn a_removed_waypoint_is_flown_to_or_left_out() {
             .unwrap()
             .active_changed
     );
-    is_direct(&flown, "ONE", at(0.5), "TWO");
+    is_direct(&flown, "ONE", at(0.5));
     let way = flown.remaining(at(0.5)).unwrap();
     assert!(way.is_whole);
-    close(way.nm, 3.5 * degree_nm());
-    let progress: Vec<_> = (0..3).map(|place| flown.progress(place)).collect();
-    let all = [Progress::Behind, Progress::Next, Progress::Ahead].map(Some);
-    assert_eq!(progress, all);
-    // The leg it goes on with goes as well: then it is the one after that.
-    let command = PlanCommand::Remove(id(&flown, 1));
-    assert!(
-        carry_out(&mut flown, &command, &at(0.6))
-            .unwrap()
-            .plan_changed
-    );
-    is_direct(&flown, "ONE", at(0.5), "BBBB");
+    close(way.nm, 0.5 * degree_nm());
+    assert!((0..3).all(|place| flown.progress(place).is_none()));
+    // Whatever else goes, the point stays the one that is flown to.
+    let command = PlanCommand::RemovePart(Part::Enroute);
+    let outcome = carry_out(&mut flown, &command, &at(0.6)).unwrap();
+    assert!(outcome.plan_changed && !outcome.active_changed);
+    is_direct(&flown, "ONE", at(0.5));
+    // The crew goes back to the plan.
+    let outcome = carry_out(&mut flown, &PlanCommand::CancelDirect, &at(0.6)).unwrap();
+    assert!(outcome.active_changed);
+    assert_eq!((ident(&flown), flown.active_place()), ("BBBB", Some(1)));
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn a_direct_course_goes_on_when_its_point_is_removed() {
         (is.leg(), is.from(), is.direct()),
         (was.leg(), was.from(), Some(direct))
     );
-    assert_eq!(next_ident(&flown), "BBBB");
+    assert_eq!(next_ident(&flown), "");
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn the_last_leg_can_go_too() {
             .unwrap()
             .active_changed
     );
-    is_direct(&flown, "BBBB", at(3.0), "");
+    is_direct(&flown, "BBBB", at(3.0));
     close(flown.remaining(at(3.0)).unwrap().nm, degree_nm());
     let mut flown = small();
     activate(&mut flown, 3, NOWHERE);
@@ -281,7 +281,7 @@ fn a_new_airport_at_the_end_follows_the_rule() {
         if rules == RULES {
             assert_eq!(ident(&flown), "CCCC");
         } else {
-            is_direct(&flown, "BBBB", at(2.5), "CCCC");
+            is_direct(&flown, "BBBB", at(2.5));
         }
     }
 }
@@ -309,7 +309,7 @@ fn a_departure_that_goes_does_not_lead_back_to_the_points_before_it() {
         if rules == RULES {
             assert_eq!(ident(&flown), "ONE");
         } else {
-            is_direct(&flown, "OUTA", at(0.1), "ONE");
+            is_direct(&flown, "OUTA", at(0.1));
         }
     }
 }
@@ -330,4 +330,24 @@ fn an_approach_that_goes_leads_to_the_destination_that_comes_back() {
             .active_changed
     );
     assert_eq!((ident(&flown), flown.active_place()), ("BBBB", Some(3)));
+}
+
+#[test]
+fn the_point_stays_the_goal_when_the_whole_plan_goes() {
+    let clear = |flown: &mut Small| {
+        activate(flown, 1, NOWHERE);
+        let done = flown.change(at(0.5), |plan, _| {
+            plan.clear();
+            Ok(())
+        });
+        done.unwrap();
+        assert!(flown.plan().legs().is_empty());
+    };
+    let mut flown = small_by(DIRECT);
+    clear(&mut flown);
+    is_direct(&flown, "ONE", at(0.5));
+    close(flown.remaining(at(0.5)).unwrap().nm, 0.5 * degree_nm());
+    let mut flown = small();
+    clear(&mut flown);
+    assert!(flown.active().is_none());
 }

@@ -13,7 +13,7 @@ use avionics_base::navdata::AltitudeLimit;
 
 use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::PlanLeg;
-use super::numbers::{LegId, Numbers, UnitNumber};
+use super::numbers::{Numbers, UnitNumber};
 use super::plan::{Plan, PlanRules};
 use super::refusal::PlanRefusal;
 
@@ -35,8 +35,6 @@ pub struct ActiveLeg {
     leg: PlanLeg,
     from: Option<LatLon>,
     direct: Option<Direct>,
-    /// The leg the plan goes on with, when this one is not in the plan itself.
-    then: Option<LegId>,
 }
 
 impl ActiveLeg {
@@ -94,8 +92,8 @@ pub struct Here {
 /// The active leg is known by its number, and stays the active one when others come or go before
 /// it. When a change takes it out itself, a new leg to the same point in the same part of the plan
 /// becomes the active one: a procedure was loaded again. Without such a leg the deck's rule
-/// decides, [`ActiveRemoved`](crate::ActiveRemoved). The plan then goes on with the next leg of
-/// that part that is still there, or else with the first one where the part lies.
+/// decides, [`ActiveRemoved`](crate::ActiveRemoved). The leg that follows
+/// is the first behind all those that lay behind already.
 ///
 /// It gives the numbers of its legs. Each navigation of a unit, and each of another unit that
 /// shares the plan, needs a [`UnitNumber`] of its own, so that no two legs have one number.
@@ -158,9 +156,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     /// leg, because a point outside it was chosen.
     fn first_ahead(&self) -> Option<usize> {
         let active = self.active.as_ref()?;
-        let Some(place) = self.active_place() else {
-            return self.plan.place_of(active.then?);
-        };
+        let place = self.active_place()?;
         // Flown direct to its fix, a hold itself is still ahead.
         let is_ahead = !active.leg.is_hold() && self.plan.legs().get(place)?.is_hold();
         Some(place.saturating_add(usize::from(!is_ahead)))
@@ -230,7 +226,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     pub fn remaining(&self, here: Here) -> Option<Distance> {
         let to_active = self.to_active(here)?;
         let ahead = self.first_ahead();
-        let now = self.active_place().or(ahead);
+        let now = self.active_place();
         let landing = self.plan.to_landing().end;
         let landing = Some(landing).filter(|end| now.is_some_and(|now| *end > now));
         let end = landing.unwrap_or(self.plan.legs().len());
@@ -253,7 +249,6 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 leg,
                 from,
                 direct: None,
-                then: None,
             }
         });
     }
