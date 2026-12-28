@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "avionics-screens"
+description = "A deck's displays on the screens of the cockpit that the simulator draws, on the graphics card from beginning to end"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sim-avionics-panel = { workspace = true }
+sim-glass = { workspace = true }
+sim-glass-screen = { path = "../sim-glass-screen" }
+sim-glass-view = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+wgpu = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
+
+[dev-dependencies]
+sim-core = { workspace = true }
+sim-render = { workspace = true }

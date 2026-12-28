@@ -44,6 +44,7 @@ check avionics-navpacks avionics-base 'flightbag-(core|airports)|world-.*'
 check avionics-plan avionics-base none
 check avionics-record avionics-base none
 check avionics-scales none none
+check avionics-screens 'sim-glass(-(screen|view))?' '.*'
 check avionics-simulate 'avionics-(base|variation)|cockpit-link' 'sim.*|world.*|flightbag.*'
 check avionics-variation avionics-base 'world-(core|geomag)'
 check avionics-xplane avionics-base none
