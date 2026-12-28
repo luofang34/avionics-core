@@ -247,11 +247,6 @@ fn every_reading_of_the_equipment_grows_old() {
         supply: whole(),
     };
     grows_old(display, |told| [told.picture.state(), told.supply.state()]);
-    let radio = Radio {
-        active: whole(),
-        standby: whole(),
-    };
-    grows_old(radio, |told| [told.active.state(), told.standby.state()]);
     let transponder = Transponder {
         code: Reading::told(Code::VISUAL),
         mode: Reading::told(Mode::Altitude),
@@ -271,6 +266,49 @@ fn every_reading_of_the_equipment_grows_old() {
     grows_old(bus, |told| [told.volts.state(), told.load.state()]);
     let fault = Reading::told(FaultKind::Temperature);
     grows_old(Report { fault }, |told| [told.fault.state()]);
+}
+
+#[test]
+fn every_reading_of_a_radio_grows_old() {
+    let radio = Radio::default();
+    assert_eq!(
+        [
+            radio.active.state(),
+            radio.standby.state(),
+            radio.selected_to_transmit.state(),
+            radio.transmitting.state(),
+            radio.receiving.state(),
+            radio.squelch_off.state(),
+            radio.ident_audio.state(),
+            radio.volume.state(),
+        ],
+        [State::NoData; 8]
+    );
+    let radio = Radio {
+        active: whole(),
+        standby: whole(),
+        selected_to_transmit: Reading::told(true),
+        transmitting: Reading::told(false),
+        receiving: Reading::told(true),
+        squelch_off: Reading::told(false),
+        ident_audio: Reading::told(true),
+        volume: whole(),
+    };
+    grows_old(radio, |told| {
+        let (sel, tx) = (told.selected_to_transmit.state(), told.transmitting.state());
+        let (rx, sq) = (told.receiving.state(), told.squelch_off.state());
+        let (id, vol) = (told.ident_audio.state(), told.volume.state());
+        [
+            told.active.state(),
+            told.standby.state(),
+            sel,
+            tx,
+            rx,
+            sq,
+            id,
+            vol,
+        ]
+    });
 }
 
 #[test]

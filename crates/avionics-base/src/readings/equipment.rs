@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the equipment of the aircraft says of itself.
 
-use super::{Amperes, Degrees, Fact, Kilohertz, Kind, Reading, Share, State, Told, Volts};
+use super::{Amperes, Degrees, Fact, Kilohertz, Kind, Percent, Reading, Share, State, Told, Volts};
 use crate::cause::FaultKind;
 use crate::transponder::{Code, Mode, Working};
 
@@ -109,13 +109,25 @@ pub struct Display {
     pub supply: Reading<Volts>,
 }
 
-/// What a radio says it is tuned to.
+/// What a radio says it is tuned to and doing.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Radio {
     /// What it receives.
     pub active: Reading<Kilohertz>,
     /// What it changes to next.
     pub standby: Reading<Kilohertz>,
+    /// It is selected for transmitting.
+    pub selected_to_transmit: Reading<bool>,
+    /// It is transmitting now.
+    pub transmitting: Reading<bool>,
+    /// It is receiving now.
+    pub receiving: Reading<bool>,
+    /// Automatic squelch is off.
+    pub squelch_off: Reading<bool>,
+    /// Identifier audio is on for this radio.
+    pub ident_audio: Reading<bool>,
+    /// Volume in percent.
+    pub volume: Reading<Percent>,
 }
 
 /// What a transponder says of itself. One that has failed gives failed readings, and a line that is
@@ -198,6 +210,12 @@ impl Told for Radio {
         Self {
             active: self.active.outdated(state),
             standby: self.standby.outdated(state),
+            selected_to_transmit: self.selected_to_transmit.outdated(state),
+            transmitting: self.transmitting.outdated(state),
+            receiving: self.receiving.outdated(state),
+            squelch_off: self.squelch_off.outdated(state),
+            ident_audio: self.ident_audio.outdated(state),
+            volume: self.volume.outdated(state),
         }
     }
 }

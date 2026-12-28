@@ -161,6 +161,7 @@ impl Set {
                 let radio = Radio {
                     active: khz(radio.active),
                     standby: khz(radio.standby),
+                    ..Radio::default()
                 };
                 Message::measured(at, kind, number, radio)
             });

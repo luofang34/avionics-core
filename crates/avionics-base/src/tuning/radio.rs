@@ -70,6 +70,7 @@ impl Places {
 /// let says = Radio {
 ///     active: Reading::measured(121_500.0, range),
 ///     standby: Reading::measured(118_000.0, range),
+///     ..Radio::default()
 /// };
 /// let mut radio = Tunable::default();
 /// radio.hear(&says, Time::START);

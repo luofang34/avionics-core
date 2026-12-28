@@ -39,7 +39,11 @@ impl Set {
         self.now = self.now.after(STEP);
         let says = if self.speaks {
             let [active, standby] = self.has.map(|khz| f64::from(khz).into_reading());
-            Radio { active, standby }
+            Radio {
+                active,
+                standby,
+                ..Radio::default()
+            }
         } else {
             Radio::default()
         };
@@ -227,6 +231,7 @@ fn a_frequency_is_named_by_whole_kilohertz() {
     let mut radio = Radio {
         active: 118_004.999_9.into_reading(),
         standby: 117_000.000_1.into_reading(),
+        ..Radio::default()
     };
     let expected = Frequencies {
         active: 118_005,
