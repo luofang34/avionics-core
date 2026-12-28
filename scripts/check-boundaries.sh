@@ -39,6 +39,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
 }
 
 check avionics-base none none
+check avionics-memory none none
 check avionics-msfs avionics-base none
 check avionics-navpacks avionics-base 'flightbag-(core|airports)|world-.*'
 check avionics-plan avionics-base none
