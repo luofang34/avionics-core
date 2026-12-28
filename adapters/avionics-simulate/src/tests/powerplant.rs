@@ -4,6 +4,7 @@ use std::num::NonZeroU8;
 
 use avionics_base::readings::{Engine, Reading, UnitKind};
 use sim_core::EngineReadout;
+use sim_core::analog::auxiliary::EngineSources;
 
 use super::*;
 
@@ -32,6 +33,13 @@ fn all(engines: usize) -> Powerplant {
 
 /// An engine with another figure in each place.
 const RUNS: EngineReadout = EngineReadout {
+    sources: EngineSources {
+        rpm: true,
+        egt: true,
+        flow: true,
+        pressure: true,
+        temperature: true,
+    },
     running: true,
     rpm: 2_400.0,
     manifold_pressure_pa: 84_659.725,
