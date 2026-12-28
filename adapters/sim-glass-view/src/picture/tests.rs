@@ -53,6 +53,10 @@ fn rows_that_the_gpu_did_not_finish_are_no_picture() {
 /// wgpu holds what is written until something is submitted, and a drawing that fails submits
 /// nothing.
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "wgpu gives no allocator report on Metal"
+)]
 fn what_failed_drawings_wrote_does_not_pile_up() {
     const PART: u64 = 1 << 20;
     let gpu = pollster::block_on(HeadlessGpu::new()).expect("a GPU");
