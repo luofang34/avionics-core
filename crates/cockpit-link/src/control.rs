@@ -108,6 +108,10 @@ keys! {
     Back = 44, "back",
     /// The middle knob of a touch controller, which has one ring and can be pressed.
     Middle = 45, "middle",
+    /// The nearest airports and stations.
+    Nearest = 46, "nearest",
+    /// The selected altitude, a knob of one ring that can be pressed.
+    SelectedAltitude = 47, "selected_altitude",
     /// The autopilot.
     Autopilot = 96, "autopilot",
     /// The flight director.
@@ -136,6 +140,10 @@ keys! {
     NoseWheel = 108, "nose_wheel",
     /// The yaw damper.
     YawDamper = 109, "yaw_damper",
+    /// The track mode.
+    TrackMode = 110, "track_mode",
+    /// Levels the wings and holds the altitude.
+    Level = 111, "level",
     /// The microphone to the first communication radio.
     MicCom1 = 128, "mic_com1",
     /// The microphone to the second one.

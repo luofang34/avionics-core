@@ -42,17 +42,21 @@ fn no_number_is_moved() {
         (Control::Key(Key::NavVolume), 32),
         (Control::Key(Key::Back), 44),
         (Control::Key(Key::Middle), 45),
+        (Control::Key(Key::Nearest), 46),
+        (Control::Key(Key::SelectedAltitude), 47),
         (Control::Knob(TwoRings::Nav, Ring::Large), 64),
         (Control::Knob(TwoRings::Audio, Ring::Small), 77),
         (Control::Key(Key::Autopilot), 96),
         (Control::Key(Key::YawDamper), 109),
+        (Control::Key(Key::TrackMode), 110),
+        (Control::Key(Key::Level), 111),
         (Control::Key(Key::MicCom1), 128),
         (Control::Key(Key::Backup), 152),
     ] {
         assert_eq!(control.number(), number);
     }
     let sum = |from, to| (from..=to).sum::<u32>();
-    let expected = sum(1, 31) + sum(32, 45) + sum(64, 77) + sum(96, 109) + sum(128, 152);
+    let expected = sum(1, 31) + sum(32, 47) + sum(64, 77) + sum(96, 111) + sum(128, 152);
     let numbers = all().into_iter().map(|it| u32::from(it.number()));
     assert_eq!(numbers.sum::<u32>(), expected);
 }
