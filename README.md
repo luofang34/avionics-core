@@ -29,6 +29,7 @@ live in Sim3X and come over one by one.
 | `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys and knobs in the cockpit, and the hands on them |
 | `adapters/avionics-variation` | How far magnetic north lies from true north at any place, by the published model of the field; one date for everything in a cockpit |
 | `adapters/avionics-navpacks` | Airports, runways, radio frequencies, navaids and fixes from the packs of a flight bag, as the avionics ask for them |
+| `adapters/avionics-memory` | What a unit remembers without power, in a file: never half written, a damaged one put aside, each entry that cannot be read lost alone and named |
 | `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |
 | `adapters/cockpit-xplane` | What a plugin of X-Plane has to know to show a deck in the 3D cockpit: its keys, its screens and the deck's settings |
 | `adapters/cockpit-xplane-plugin` | That plugin, for Windows and behind the feature `plugin`. One of the few places with unsafe code, on which nothing may depend |
