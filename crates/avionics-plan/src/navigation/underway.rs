@@ -3,7 +3,7 @@
 //! The aircraft on the line of the active leg, and the change to the next leg.
 
 use avionics_base::earth::{LatLon, wrap_180};
-use avionics_base::legs::{Begin, End, Flown, Moving, Pair, Side, Steer};
+use avionics_base::legs::{Begin, End, Flown, Moving, Pair, Path, Side, Steer};
 use avionics_base::navdata::FixRole;
 
 use super::{ActiveLeg, Navigation, PlanOutcome};
@@ -181,10 +181,24 @@ impl<const LEGS: usize> Navigation<LEGS> {
     }
 
     /// The leg that is flown ends at the missed approach point of the plan, where that always waits.
-    fn is_at_missed_point(&self) -> bool {
+    pub(super) fn is_at_missed_point(&self) -> bool {
         let active = self.active.as_ref();
         active.is_some_and(|active| active.leg.role() == FixRole::MissedApproachPoint)
             && self.active_place().is_some()
+    }
+
+    /// The missed approach point to which the active leg leads lies behind `here`. A leg with a course
+    /// of its own leads back to its point from there, so that its line does not tell.
+    pub(super) fn is_beyond_missed_point(&self, here: LatLon) -> bool {
+        let Some(active) = self.active.as_ref().filter(|_| self.is_at_missed_point()) else {
+            return false;
+        };
+        match (active.leg.leg().path(), active.leg.known_end()) {
+            (Path::Course { deg, .. }, Some(end)) => here.about(end, *deg).along_nm > 0.0,
+            _ => self
+                .guidance(here)
+                .is_some_and(|guidance| guidance.to_go_nm < 0.0),
+        }
     }
 
     /// Whether the crew has chosen the missed approach, which is still ahead: the plan does not
@@ -217,6 +231,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
             let leads_there = guidance.is_some_and(|guidance| guidance.is_to);
             if self.sequence == Sequence::AtMissedPoint && leads_there {
                 self.sequence = Sequence::Running;
+            }
+            // The crew can have chosen it before the plan knew where the aircraft is.
+            if self.goes_missed && self.is_beyond_missed_point(moving.at) {
+                return Some(moving.here());
             }
         }
         let next = self.goes_on_to();
