@@ -348,5 +348,9 @@ fn radio(
         let khz = record.of(name, index).map(f64::round);
         reading(is, khz.filter(|khz| *khz != 0.0), range)
     });
-    Radio { active, standby }
+    Radio {
+        active,
+        standby,
+        ..Radio::default()
+    }
 }

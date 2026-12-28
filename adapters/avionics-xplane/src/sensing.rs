@@ -468,5 +468,6 @@ fn radio_of(
     Radio {
         active: tuned(Active),
         standby: tuned(Standby),
+        ..Radio::default()
     }
 }
