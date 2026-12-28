@@ -112,7 +112,7 @@ impl Bench {
     fn colours(&self) -> [[u8; 3]; 2] {
         let screen = self.display.screen().expect("it is lit");
         let ScreenPicture::Texture { texture, .. } = screen.picture else {
-            unreachable!("another picture");
+            panic!("another picture");
         };
         let size_px = [texture.width(), texture.height()];
         let view = texture.create_view(&Default::default());
@@ -133,7 +133,7 @@ fn a_screen_shows_the_frame_of_its_unit_at_its_own_size() {
     let screen = bench.display.screen().expect("it is lit");
     assert_eq!((screen.name, screen.primary, screen.steps), (NAME, true, 7));
     let ScreenPicture::Texture { texture, .. } = screen.picture else {
-        unreachable!("another picture");
+        panic!("another picture");
     };
     assert_eq!([texture.width(), texture.height()], PLACE_PX);
     let [left, right] = bench.colours();
