@@ -14,7 +14,7 @@ use flightbag_core::airport::AirportRecord;
 
 use super::{Airports, told};
 
-mod made_up;
+pub(crate) mod made_up;
 
 use made_up::{DISPLACED_M, NORTH_MEADOW, records};
 

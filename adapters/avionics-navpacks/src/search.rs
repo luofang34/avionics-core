@@ -6,14 +6,29 @@ use alloc::vec::Vec;
 use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{Count, NavDbError};
+use avionics_base::navdata::{Count, NavDbError, PointKind};
 
-/// `all`, the nearest to `near` first.
+/// What is asked for of the points of a pack.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Wanted<'a> {
+    /// Those with exactly this identifier.
+    Named(&'a str),
+    /// Those whose identifier starts so.
+    StartingWith(&'a str),
+    /// Those with this in their name.
+    Called(&'a str),
+    /// Those with this in the name of their city.
+    InCity(&'a str),
+    /// Those of a kind.
+    Of(PointKind),
+}
+
+/// `all`, the nearest to `near` first, and how far away each is.
 pub(crate) fn nearest_first<R>(
     all: impl Iterator<Item = R>,
     near: LatLon,
     place: impl Fn(&R) -> LatLon,
-) -> Result<impl Iterator<Item = R>, NavDbError> {
+) -> Result<impl Iterator<Item = (f64, R)>, NavDbError> {
     if !near.is_on_earth() {
         return Err(NavDbError::NotCovered);
     }
@@ -21,7 +36,22 @@ pub(crate) fn nearest_first<R>(
         .map(|record| (place(&record).distance_nm(near), record))
         .collect();
     found.sort_by(|(one, _), (other, _)| one.total_cmp(other));
-    Ok(found.into_iter().map(|(_, record)| record))
+    Ok(found.into_iter())
+}
+
+/// Two searches of which each gives the nearest first, as one that does.
+pub(crate) fn nearer_first<T>(
+    one: impl Iterator<Item = (f64, T)>,
+    other: impl Iterator<Item = (f64, T)>,
+) -> impl Iterator<Item = (f64, T)> {
+    let (mut one, mut other) = (one.peekable(), other.peekable());
+    core::iter::from_fn(move || {
+        let is_first = match (one.peek(), other.peek()) {
+            (Some((here, _)), Some((there, _))) => here.total_cmp(there).is_le(),
+            (here, _) => here.is_some(),
+        };
+        if is_first { one.next() } else { other.next() }
+    })
 }
 
 /// Gives `records` in turn as `told` puts them, and leaves out those it cannot put. It says that

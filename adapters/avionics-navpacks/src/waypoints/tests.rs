@@ -13,7 +13,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::{Listed, Waypoints};
 
-mod made_up;
+pub(crate) mod made_up;
 
 use made_up::{ENTRIES, Entry, packed};
 
@@ -25,7 +25,7 @@ type Each<'a> = &'a mut dyn FnMut(&NavPoint) -> ControlFlow<()>;
 fn read(pack: &[u8]) -> Result<Waypoints, NavDbError> {
     let sum = lower_hex(&Sha256::digest(pack));
     let listed = Listed {
-        sha256_hex: &sum,
+        sha256_hex: Some(&sum),
         effective_ymd: Some([2026, 11, 26]),
     };
     Waypoints::read(pack, &listed)
@@ -103,10 +103,10 @@ fn a_frequency_that_cannot_be_read_stays_in_the_name() {
 fn only_the_file_that_is_listed_is_read() {
     let whole = packed(&ENTRIES, false);
     let sum = lower_hex(&Sha256::digest(&whole));
-    let with = |pack: &[u8], sha256_hex: &str| {
+    let with = |pack: &[u8], sum: &str| {
         let effective_ymd = None;
         let listed = Listed {
-            sha256_hex,
+            sha256_hex: Some(sum),
             effective_ymd,
         };
         Waypoints::read(pack, &listed).err()
@@ -121,6 +121,23 @@ fn only_the_file_that_is_listed_is_read() {
     moved[16 + 12] ^= 1;
     assert_eq!(with(&moved, &sum), refused);
     assert_eq!(with(&whole[..whole.len() - 1], &sum), refused);
+}
+
+#[test]
+fn a_file_whose_sum_nobody_lists_is_read_as_it_is() {
+    let unlisted = Listed {
+        sha256_hex: None,
+        effective_ymd: None,
+    };
+    let mut pack = packed(&ENTRIES, false);
+    let whole = Waypoints::read(&pack, &unlisted).unwrap();
+    let ask = |waypoints: &Waypoints| points(|each| waypoints.named("QAA", HERE, 9, each));
+    let (found, how) = ask(&whole);
+    assert_eq!((found.len(), how.left_out), (1, 0));
+    // An entry of a kind that the reader does not know is noticed, and which it was is not.
+    pack[16 + 8] = 99;
+    let (found, how) = ask(&Waypoints::read(&pack, &unlisted).unwrap());
+    assert_eq!((found.len(), how.left_out), (0, 1));
 }
 
 #[test]
@@ -267,7 +284,7 @@ fn the_dates_are_those_of_the_list() {
         (None, ""),
     ] {
         let listed = Listed {
-            sha256_hex: &sum,
+            sha256_hex: Some(&sum),
             effective_ymd,
         };
         let waypoints = Waypoints::read(&pack, &listed).unwrap();

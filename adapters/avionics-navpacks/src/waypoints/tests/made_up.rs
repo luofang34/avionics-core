@@ -10,10 +10,10 @@ use flightbag_core::waypoints::{
 };
 
 /// An entry: its identifier, kind, text, latitude and longitude.
-pub(super) type Entry = (&'static str, u8, &'static str, f64, f64);
+pub(crate) type Entry = (&'static str, u8, &'static str, f64, f64);
 
 /// Sorted by identifier, as in a real one.
-pub(super) const ENTRIES: [Entry; 11] = [
+pub(crate) const ENTRIES: [Entry; 11] = [
     ("QAA", KIND_VORTAC, "North Meadow (112.35 MHz)", 10.0, -30.0),
     ("QAB", KIND_VOR, "South Meadow (108.2 MHz)", 9.5, -30.0),
     ("QAC", KIND_TACAN, "East Meadow (CH 57)", 10.0, -29.9),
@@ -28,7 +28,7 @@ pub(super) const ENTRIES: [Entry; 11] = [
 ];
 
 /// `entries` in the newer format, or the `older` one.
-pub(super) fn packed(entries: &[Entry], older: bool) -> Vec<u8> {
+pub(crate) fn packed(entries: &[Entry], older: bool) -> Vec<u8> {
     let (magic, version) = if older {
         (SIMWPT01_MAGIC, 1_u32)
     } else {

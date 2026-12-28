@@ -3,7 +3,7 @@
 //! The navaids and fixes of a pack, and the questions they answer.
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod told;
 
 use alloc::vec::Vec;
@@ -17,15 +17,17 @@ use flightbag_core::waypoints::{HEADER_SIZE, NavPointRecord, SimWptIndex};
 use sha2::{Digest as _, Sha256};
 
 use crate::dates::{self, Dates};
-use crate::search::{between, give, has_in_it, nearest_first};
+use crate::search::{Wanted, between, give, has_in_it, nearest_first};
 
 const COVERAGE: &str = "Navaids and fixes, US";
 
 /// What the list of an edition says of one of its files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Listed<'a> {
-    /// The SHA-256 of the file, in 64 hexadecimal digits.
-    pub sha256_hex: &'a str,
+    /// The SHA-256 of the file, in 64 hexadecimal digits. None if the list has none; then the file
+    /// is read as it is. Of what is damaged only entries that are missing are noticed: they count
+    /// among those left out.
+    pub sha256_hex: Option<&'a str>,
     /// The first day of the edition: year, month, day. None if the list has none; then nobody can
     /// tell how long the file is good.
     pub effective_ymd: Option<[u16; 3]>,
@@ -56,9 +58,11 @@ impl Waypoints {
     /// [`NavDbError::Unreadable`] if it is not the listed file, of another kind, or has nothing
     /// that can be read.
     pub fn read(pack: &[u8], listed: &Listed<'_>) -> Result<Self, NavDbError> {
-        let sum = flightbag_core::lower_hex(&Sha256::digest(pack));
-        if !sum.eq_ignore_ascii_case(listed.sha256_hex) {
-            return Err(NavDbError::Unreadable);
+        if let Some(listed) = listed.sha256_hex {
+            let sum = flightbag_core::lower_hex(&Sha256::digest(pack));
+            if !sum.eq_ignore_ascii_case(listed) {
+                return Err(NavDbError::Unreadable);
+            }
         }
         let read = SimWptIndex::from_bytes(pack).ok_or(NavDbError::Unreadable)?;
         if read.record_count() == 0 {
@@ -84,7 +88,7 @@ impl Waypoints {
 
     /// Counts those that the reader has passed over among those left out: they could have been
     /// any.
-    fn found(&self, mut count: Count) -> Found {
+    pub(crate) fn found(&self, mut count: Count) -> Found {
         count.after(Found {
             left_out: self.lost,
             ..Count::of(0).found()
@@ -92,16 +96,39 @@ impl Waypoints {
         count.found()
     }
 
-    /// Gives those that are `wanted`, the nearest to `near` first.
-    fn nearest_of(
+    /// Whether `record` is one of those `wanted`.
+    fn is_wanted(record: &NavPointRecord, wanted: Wanted<'_>) -> bool {
+        match wanted {
+            Wanted::Named(ident) => record.ident == ident,
+            Wanted::StartingWith(prefix) => record.ident.starts_with(prefix),
+            Wanted::Called(text) => has_in_it(told::name(record).0, text),
+            // The pack tells of no city.
+            Wanted::InCity(_) => false,
+            Wanted::Of(kind) => told::is_a(record.kind, kind),
+        }
+    }
+
+    /// Those `wanted`, the nearest to `near` first, and how far away each is. None for one that
+    /// cannot be told.
+    pub(crate) fn nearest_of(
         &self,
         near: LatLon,
+        wanted: Wanted<'_>,
+    ) -> Result<impl Iterator<Item = (f64, Option<NavPoint>)>, NavDbError> {
+        let all = self.all(move |record| Self::is_wanted(record, wanted));
+        let found = nearest_first(all, near, |record| told::place(record))?;
+        Ok(found.map(|(nm, record)| (nm, told::point(record))))
+    }
+
+    fn give_nearest(
+        &self,
+        near: LatLon,
+        wanted: Wanted<'_>,
         most: usize,
-        wanted: impl Fn(&NavPointRecord) -> bool,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        let found = nearest_first(self.all(wanted), near, |record| told::place(record))?;
-        Ok(self.found(give(found, told::point, most, each)))
+        let found = self.nearest_of(near, wanted)?;
+        Ok(self.found(give(found, |(_, point)| point, most, each)))
     }
 
     /// Those between `corners` that are `wanted`, the more important first.
@@ -149,7 +176,7 @@ impl NavDb for Waypoints {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        self.nearest_of(near, most, |record| record.ident == ident, each)
+        self.give_nearest(near, Wanted::Named(ident), most, each)
     }
 
     fn starting_with(
@@ -159,7 +186,7 @@ impl NavDb for Waypoints {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        self.nearest_of(near, most, |record| record.ident.starts_with(prefix), each)
+        self.give_nearest(near, Wanted::StartingWith(prefix), most, each)
     }
 
     fn searching(
@@ -173,8 +200,7 @@ impl NavDb for Waypoints {
         if city {
             return Err(NavDbError::Missing);
         }
-        let wanted = |record: &NavPointRecord| has_in_it(told::name(record).0, text);
-        self.nearest_of(near, most, wanted, each)
+        self.give_nearest(near, Wanted::Called(text), most, each)
     }
 
     fn nearest(
@@ -187,7 +213,7 @@ impl NavDb for Waypoints {
         if !told::KINDS.contains(&kind) {
             return Err(NavDbError::Missing);
         }
-        self.nearest_of(near, most, |record| told::is_a(record.kind, kind), each)
+        self.give_nearest(near, Wanted::Of(kind), most, each)
     }
 
     fn within(
