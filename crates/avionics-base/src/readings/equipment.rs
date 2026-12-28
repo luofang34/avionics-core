@@ -144,6 +144,10 @@ pub struct Transponder {
     pub replying: Reading<bool>,
     /// It marks its answers now, so that the controller sees which aircraft it is.
     pub identifying: Reading<bool>,
+    /// It is switched on (false when powered and turned off).
+    pub is_on: Reading<bool>,
+    /// It is running a self-test.
+    pub testing: Reading<bool>,
 }
 
 /// What a bus of the electric system gives.
@@ -230,6 +234,8 @@ impl Told for Transponder {
             working: self.working.outdated(state),
             replying: self.replying.outdated(state),
             identifying: self.identifying.outdated(state),
+            is_on: self.is_on.outdated(state),
+            testing: self.testing.outdated(state),
         }
     }
 }

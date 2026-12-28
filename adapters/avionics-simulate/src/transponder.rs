@@ -90,6 +90,8 @@ impl Set {
                 Reading::told(replying)
             },
             identifying: Reading::told(self.unit.identifying(at)),
+            is_on: Reading::told(true),
+            testing: Reading::told(false),
         };
         Message::measured(instant(at), UnitKind::Transponder, 1, body)
     }

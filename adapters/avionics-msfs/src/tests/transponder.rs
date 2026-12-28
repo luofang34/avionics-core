@@ -42,10 +42,30 @@ fn it_says_its_code_and_its_mode() {
 
 #[test]
 fn each_state_is_a_mode_or_none() {
+    let off = says(|stand_in| {
+        set(stand_in, "TRANSPONDER STATE", 0.0);
+        set(stand_in, "TRANSPONDER IDENT", 1.0);
+    });
+    assert_eq!(off.is_on.known(), Some(false));
+    assert_eq!(off.testing.known(), Some(false));
+    assert_eq!(off.code.known(), Some(Code::VISUAL));
+    assert_eq!(off.mode.state(), State::NoData);
+    assert_eq!(off.working.state(), State::NoData);
+    assert_eq!(off.identifying.known(), Some(false));
+
+    let test = says(|stand_in| {
+        set(stand_in, "TRANSPONDER STATE", 2.0);
+        set(stand_in, "TRANSPONDER IDENT", 1.0);
+    });
+    assert_eq!(test.is_on.known(), Some(true));
+    assert_eq!(test.testing.known(), Some(true));
+    assert_eq!(test.code.known(), Some(Code::VISUAL));
+    assert_eq!(test.mode.state(), State::NoData);
+    assert_eq!(test.working.state(), State::NoData);
+    assert_eq!(test.identifying.known(), Some(true));
+
     for (state, expected) in [
-        (0.0, None),
         (1.0, Some((Mode::Standby, Working::Standby))),
-        (2.0, None),
         (3.0, Some((Mode::On, Working::On))),
         (4.0, Some((Mode::Altitude, Working::Altitude))),
         (5.0, Some((Mode::Altitude, Working::Ground))),
@@ -102,11 +122,13 @@ fn one_that_has_failed_or_is_not_there_says_nothing() {
             told.working.state(),
             told.replying.state(),
             told.identifying.state(),
+            told.is_on.state(),
+            told.testing.state(),
         ]
     };
-    assert_eq!(states("PARTIAL PANEL TRANSPONDER", 1.0), [TOLD; 5]);
-    assert_eq!(states("PARTIAL PANEL TRANSPONDER", 2.0), [State::NoData; 5]);
-    assert_eq!(states("TRANSPONDER AVAILABLE", 0.0), [State::NoData; 5]);
+    assert_eq!(states("PARTIAL PANEL TRANSPONDER", 1.0), [TOLD; 7]);
+    assert_eq!(states("PARTIAL PANEL TRANSPONDER", 2.0), [State::NoData; 7]);
+    assert_eq!(states("TRANSPONDER AVAILABLE", 0.0), [State::NoData; 7]);
 }
 
 #[test]

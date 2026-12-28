@@ -57,8 +57,9 @@ pub(crate) fn events(squawk: &Squawk, fitted: &Installation) -> Result<Vec<Event
     Ok(code.into_iter().chain(ident).collect())
 }
 
-/// What it says in `record`. One that the aircraft does not have, that is off or being tested says
-/// nothing. Nothing tells whether it answers a radar.
+/// What it says in `record`. One that the aircraft does not have says nothing; one that is off
+/// or running a self-test reports `is_on` and `testing` separately. Nothing tells whether it
+/// answers a radar.
 pub(crate) fn hear(record: &Record) -> Transponder {
     if record.value(names::SQUAWKS) == Some(0.0) {
         return Transponder::default();
@@ -68,18 +69,46 @@ pub(crate) fn hear(record: &Record) -> Transponder {
         Condition::Blank => return Transponder::default(),
         Condition::Works => {}
     }
-    let Some((mode, working)) = record.value(names::SQUAWK_STATE).and_then(state) else {
+    let Some(number) = record.value(names::SQUAWK_STATE) else {
+        return Transponder::default();
+    };
+    let code = record
+        .value(names::SQUAWK)
+        .and_then(unpacked)
+        .map_or_else(Reading::no_data, Reading::told);
+    if number == 0.0 {
+        return Transponder {
+            code,
+            mode: Reading::no_data(),
+            working: Reading::no_data(),
+            replying: Reading::no_data(),
+            identifying: Reading::told(false),
+            is_on: Reading::told(false),
+            testing: Reading::told(false),
+        };
+    }
+    if number == 2.0 {
+        return Transponder {
+            code,
+            mode: Reading::no_data(),
+            working: Reading::no_data(),
+            replying: Reading::no_data(),
+            identifying: told(record.value(names::IDENTIFIES)),
+            is_on: Reading::told(true),
+            testing: Reading::told(true),
+        };
+    }
+    let Some((mode, working)) = state(number) else {
         return Transponder::default();
     };
     Transponder {
-        code: record
-            .value(names::SQUAWK)
-            .and_then(unpacked)
-            .map_or_else(Reading::no_data, Reading::told),
+        code,
         mode: Reading::told(mode),
         working: Reading::told(working),
         replying: Reading::no_data(),
         identifying: told(record.value(names::IDENTIFIES)),
+        is_on: Reading::told(true),
+        testing: Reading::told(false),
     }
 }
 
@@ -90,6 +119,8 @@ fn failed() -> Transponder {
         working: Reading::failed(Failure::Told),
         replying: Reading::failed(Failure::Told),
         identifying: Reading::failed(Failure::Told),
+        is_on: Reading::failed(Failure::Told),
+        testing: Reading::failed(Failure::Told),
     }
 }
 
