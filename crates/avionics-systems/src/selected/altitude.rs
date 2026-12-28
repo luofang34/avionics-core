@@ -41,6 +41,18 @@ pub struct Clicks {
     pub each_ft: i32,
 }
 
+/// All that a [`SelectedAltitude`] remembers from step to step, for a deck that hands its own on to
+/// another display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct KeptAltitude {
+    /// The selected altitude in feet.
+    pub feet: Option<i32>,
+    /// How the aircraft stands to it. None until the altitude has been seen since the last change.
+    pub stage: Option<Stage>,
+    /// When the figures began to flash, while they do.
+    pub called: Option<Time>,
+}
+
 /// The selected altitude with its alerter. There is none until the crew selects one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SelectedAltitude {
@@ -117,6 +129,37 @@ impl SelectedAltitude {
     #[must_use]
     pub const fn flashes(&self) -> bool {
         self.called.is_some()
+    }
+}
+
+impl From<SelectedAltitude> for KeptAltitude {
+    fn from(selected: SelectedAltitude) -> Self {
+        let SelectedAltitude {
+            feet,
+            stage,
+            called,
+        } = selected;
+        Self {
+            feet,
+            stage,
+            called,
+        }
+    }
+}
+
+impl From<KeptAltitude> for SelectedAltitude {
+    /// It goes on where the other stood, and calls for nothing that the other has called for.
+    fn from(kept: KeptAltitude) -> Self {
+        let KeptAltitude {
+            feet,
+            stage,
+            called,
+        } = kept;
+        Self {
+            feet,
+            stage,
+            called,
+        }
     }
 }
 
