@@ -247,6 +247,29 @@ fn every_reading_of_the_equipment_grows_old() {
         supply: whole(),
     };
     grows_old(display, |told| [told.picture.state(), told.supply.state()]);
+    let transponder = Transponder {
+        code: Reading::told(Code::VISUAL),
+        mode: Reading::told(Mode::Altitude),
+        working: Reading::told(Working::Ground),
+        replying: Reading::told(true),
+        identifying: Reading::told(false),
+    };
+    grows_old(transponder, |told| {
+        let (mode, working) = (told.mode.state(), told.working.state());
+        let (replying, identifying) = (told.replying.state(), told.identifying.state());
+        [told.code.state(), mode, working, replying, identifying]
+    });
+    let bus = Bus {
+        volts: whole(),
+        load: whole(),
+    };
+    grows_old(bus, |told| [told.volts.state(), told.load.state()]);
+    let fault = Reading::told(FaultKind::Temperature);
+    grows_old(Report { fault }, |told| [told.fault.state()]);
+}
+
+#[test]
+fn every_reading_of_a_radio_grows_old() {
     let radio = Radio::default();
     assert_eq!(
         [
@@ -286,25 +309,6 @@ fn every_reading_of_the_equipment_grows_old() {
             vol,
         ]
     });
-    let transponder = Transponder {
-        code: Reading::told(Code::VISUAL),
-        mode: Reading::told(Mode::Altitude),
-        working: Reading::told(Working::Ground),
-        replying: Reading::told(true),
-        identifying: Reading::told(false),
-    };
-    grows_old(transponder, |told| {
-        let (mode, working) = (told.mode.state(), told.working.state());
-        let (replying, identifying) = (told.replying.state(), told.identifying.state());
-        [told.code.state(), mode, working, replying, identifying]
-    });
-    let bus = Bus {
-        volts: whole(),
-        load: whole(),
-    };
-    grows_old(bus, |told| [told.volts.state(), told.load.state()]);
-    let fault = Reading::told(FaultKind::Temperature);
-    grows_old(Report { fault }, |told| [told.fault.state()]);
 }
 
 #[test]
