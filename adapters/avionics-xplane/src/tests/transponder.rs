@@ -37,13 +37,15 @@ fn says_with(fitted: Installation, set: &[(&str, f32)]) -> Transponder {
     transponder.read_at(AT)
 }
 
-fn states(says: &Transponder) -> [State; 5] {
+fn states(says: &Transponder) -> [State; 7] {
     [
         says.code.state(),
         says.mode.state(),
         says.working.state(),
         says.replying.state(),
         says.identifying.state(),
+        says.is_on.state(),
+        says.testing.state(),
     ]
 }
 
@@ -85,10 +87,28 @@ fn what_is_chosen_and_what_it_does_come_from_one_number() {
 }
 
 #[test]
-fn one_that_is_off_or_being_tested_says_nothing() {
-    for number in [0.0, 4.0, 8.0, 2.5, f32::NAN] {
+fn one_that_is_off_or_being_tested_says_so_separately_from_missing_data() {
+    let off = says(&[(MODE, 0.0), (LIGHT, 1.0), (IDENTIFIES, 1.0)]);
+    assert_eq!(off.is_on.known(), Some(false));
+    assert_eq!(off.testing.known(), Some(false));
+    assert_eq!(off.code.known(), Code::new(0o4521));
+    assert_eq!(off.mode.state(), State::NoData);
+    assert_eq!(off.working.state(), State::NoData);
+    assert_eq!(off.replying.known(), Some(false));
+    assert_eq!(off.identifying.known(), Some(false));
+
+    let test = says(&[(MODE, 4.0), (LIGHT, 1.0), (IDENTIFIES, 1.0)]);
+    assert_eq!(test.is_on.known(), Some(true));
+    assert_eq!(test.testing.known(), Some(true));
+    assert_eq!(test.code.known(), Code::new(0o4521));
+    assert_eq!(test.mode.state(), State::NoData);
+    assert_eq!(test.working.state(), State::NoData);
+    assert_eq!(test.replying.known(), Some(true));
+    assert_eq!(test.identifying.known(), Some(true));
+
+    for number in [8.0, 2.5, f32::NAN] {
         let says = says(&[(MODE, number), (LIGHT, 1.0)]);
-        assert_eq!(states(&says), [State::NoData; 5], "{number}");
+        assert_eq!(states(&says), [State::NoData; 7], "{number}");
     }
 }
 
@@ -105,9 +125,9 @@ fn it_says_when_it_answers_and_when_it_identifies() {
 
 #[test]
 fn one_that_has_failed_says_so_of_all() {
-    let failed = [State::Failed(Failure::Told); 5];
+    let failed = [State::Failed(Failure::Told); 7];
     assert_eq!(states(&says(&[(FAILS, 6.0)])), failed);
-    assert_eq!(states(&says(&[(FAILS, 2.0)])), [State::Valid; 5]);
+    assert_eq!(states(&says(&[(FAILS, 2.0)])), [State::Valid; 7]);
 }
 
 #[test]
@@ -124,8 +144,8 @@ fn without_power_it_says_nothing_and_has_not_failed() {
         let volts = ("sim/cockpit2/electrical/bus_volts[1]", volts);
         states(&says_with(fitted, &[volts, (FAILS, 6.0)]))
     };
-    assert_eq!(with(8.9), [State::NoData; 5]);
-    assert_eq!(with(9.0), [State::Failed(Failure::Told); 5]);
+    assert_eq!(with(8.9), [State::NoData; 7]);
+    assert_eq!(with(9.0), [State::Failed(Failure::Told); 7]);
 }
 
 #[test]

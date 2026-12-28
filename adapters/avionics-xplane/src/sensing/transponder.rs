@@ -8,8 +8,9 @@ use avionics_base::transponder::{Code, Mode, Working};
 use crate::datarefs::transponder::{CODE, FAILS, IDENTIFIES, LIGHT, MODE};
 use crate::record::Record;
 
-/// What it says. One that is off, being tested or without power says nothing, and without power
-/// nobody hears that it has failed. X-Plane goes on telling its code then.
+/// What it says. One without power says nothing, and without power nobody hears that it has
+/// failed. X-Plane goes on telling its code then. One that is off or running a self-test reports
+/// `is_on` and `testing` separately from missing data or failure.
 pub(super) fn transponder(record: &Record, is_fed: bool) -> Transponder {
     if !is_fed {
         return Transponder::default();
@@ -17,15 +18,43 @@ pub(super) fn transponder(record: &Record, is_fed: bool) -> Transponder {
     if record.has_failed(FAILS) {
         return failed();
     }
-    let Some((mode, working)) = record.number(MODE).and_then(mode) else {
+    let Some(number) = record.number(MODE) else {
+        return Transponder::default();
+    };
+    let code = told(record.number(CODE).and_then(code));
+    if number == 0.0 {
+        return Transponder {
+            code,
+            mode: Reading::no_data(),
+            working: Reading::no_data(),
+            replying: Reading::told(false),
+            identifying: Reading::told(false),
+            is_on: Reading::told(false),
+            testing: Reading::told(false),
+        };
+    }
+    if number == 4.0 {
+        return Transponder {
+            code,
+            mode: Reading::no_data(),
+            working: Reading::no_data(),
+            replying: told(record.number(LIGHT).map(|light| light != 0.0)),
+            identifying: told(record.number(IDENTIFIES).map(|marks| marks != 0.0)),
+            is_on: Reading::told(true),
+            testing: Reading::told(true),
+        };
+    }
+    let Some((mode, working)) = mode(number) else {
         return Transponder::default();
     };
     Transponder {
-        code: told(record.number(CODE).and_then(code)),
+        code,
         mode: Reading::told(mode),
         working: Reading::told(working),
         replying: told(record.number(LIGHT).map(|light| light != 0.0)),
         identifying: told(record.number(IDENTIFIES).map(|marks| marks != 0.0)),
+        is_on: Reading::told(true),
+        testing: Reading::told(false),
     }
 }
 
@@ -36,6 +65,8 @@ fn failed() -> Transponder {
         working: Reading::failed(Failure::Told),
         replying: Reading::failed(Failure::Told),
         identifying: Reading::failed(Failure::Told),
+        is_on: Reading::failed(Failure::Told),
+        testing: Reading::failed(Failure::Told),
     }
 }
 

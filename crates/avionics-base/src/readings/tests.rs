@@ -3,6 +3,7 @@
 mod engine;
 mod satellite;
 mod signal;
+mod transponder;
 mod utc;
 
 use core::time::Duration;
@@ -10,7 +11,6 @@ use core::time::Duration;
 use super::*;
 use crate::cause::FaultKind;
 use crate::time::{STEP, Time};
-use crate::transponder::{Code, Mode, Working};
 
 const AT: Time = Time::from_micros(10_000_000);
 const ALL_ROUND: (f64, f64) = (0.0, 360.0);
@@ -247,18 +247,6 @@ fn every_reading_of_the_equipment_grows_old() {
         supply: whole(),
     };
     grows_old(display, |told| [told.picture.state(), told.supply.state()]);
-    let transponder = Transponder {
-        code: Reading::told(Code::VISUAL),
-        mode: Reading::told(Mode::Altitude),
-        working: Reading::told(Working::Ground),
-        replying: Reading::told(true),
-        identifying: Reading::told(false),
-    };
-    grows_old(transponder, |told| {
-        let (mode, working) = (told.mode.state(), told.working.state());
-        let (replying, identifying) = (told.replying.state(), told.identifying.state());
-        [told.code.state(), mode, working, replying, identifying]
-    });
     let bus = Bus {
         volts: whole(),
         load: whole(),
