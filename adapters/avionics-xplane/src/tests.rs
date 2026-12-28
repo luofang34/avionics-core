@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Datagrams as X-Plane sends them, and an X-Plane that is a stand-in.
 
+mod audio;
 mod climb;
 mod dials;
 mod listening;
@@ -142,6 +143,7 @@ fn installation() -> Installation {
         dme: Some(DmeTuning::Radio(1)),
         markers: true,
         letters: true,
+        audio: false,
         buses: 1,
         supplies: Supplies::UNSAID,
         powerplant: Powerplant::NONE,

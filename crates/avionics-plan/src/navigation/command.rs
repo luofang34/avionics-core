@@ -96,7 +96,8 @@ pub enum PlanCommand {
     GoOn,
     /// Chooses the missed approach while the approach is flown. The final course is flown to the
     /// missed approach point all the same, and from there the plan goes on by itself. At that
-    /// point it is as [`Self::GoOn`]. A plan that was stopped goes on by itself again, which is
+    /// point it is as [`Self::GoOn`], and so it is with the point behind, as when its leg was made
+    /// the active one from beyond it. A plan that was stopped goes on by itself again. Both are
     /// assumed.
     GoMissed,
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
@@ -200,7 +201,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             }
             PlanCommand::Stop => self.decide_stop()?,
             PlanCommand::GoOn => self.decide_go_on(given)?,
-            PlanCommand::GoMissed => self.decide_go_missed()?,
+            PlanCommand::GoMissed => self.decide_go_missed(given)?,
             PlanCommand::Clear => {
                 if self.plan.legs().is_empty() && self.active.is_none() {
                     return Err(PlanRefusal::NothingThere);
@@ -345,12 +346,14 @@ impl<const LEGS: usize> Navigation<LEGS> {
         change.ok_or(PlanRefusal::NothingWaits)
     }
 
-    fn decide_go_missed(&self) -> Result<Change<'static>, PlanRefusal> {
+    fn decide_go_missed(&self, here: &Here) -> Result<Change<'static>, PlanRefusal> {
         if self.goes_missed || !self.has_missed_ahead() {
             return Err(PlanRefusal::NoMissedApproach);
         }
         let next = self.next_place().map(Change::Fly);
-        let is_there = self.waits() == Some(Waits::AtMissedPoint);
+        // A leg that was taken up with its end behind is not over before that is crossed again.
+        let is_behind = here.at.is_some_and(|at| self.is_beyond_missed_point(at));
+        let is_there = is_behind || self.waits() == Some(Waits::AtMissedPoint);
         Ok(next.filter(|_| is_there).unwrap_or(Change::GoMissed))
     }
 

@@ -20,6 +20,7 @@
 //! | universal time, without the date | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
+//! | volume, transmitting, receiving, listened to | the radio itself, by the audio panel | yes |
 //! | stations, their bearing, course, letters and distance | the receivers | in part |
 //! | code, mode, answers and identification | the transponder itself | yes |
 //! | volts and load | the bus | yes |
@@ -65,6 +66,7 @@ mod attitude;
 #[cfg(test)]
 pub(crate) use attitude::upward_m_s2;
 mod powerplant;
+mod radio;
 mod receivers;
 mod transponder;
 mod utc;
@@ -72,9 +74,9 @@ mod utc;
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Kilohertz, Markers, Message,
-    NavSignal, Part, Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit,
-    UnitKind, Utc, Variation,
+    AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Markers, Message, NavSignal,
+    Part, Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit, UnitKind,
+    Utc, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -85,6 +87,7 @@ use crate::moments::{Moments, Went};
 use crate::record::Record;
 
 use air::{mach, pressure_altitude_ft};
+use radio::{Standing, radio_of, standing};
 use receivers::Receivers;
 
 const KT_PER_M_S: f64 = 3_600.0 / 1_852.0;
@@ -418,56 +421,4 @@ fn reading<Q: Quantity>(failed: bool, value: Option<f64>, range: Range<Q>) -> Re
         return Reading::failed(Failure::Told);
     }
     value.map_or_else(Reading::no_data, |value| Reading::measured(value, range))
-}
-
-/// How a radio stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Standing {
-    /// It is switched off or has no power.
-    Off,
-    Failed,
-    Works,
-}
-
-/// How radio `index` of a kind stands. A switch that is on is no power, and without power nobody
-/// can say that it has failed.
-fn standing(record: &Record, radio: datarefs::Radio, index: usize, is_fed: bool) -> Standing {
-    use datarefs::Part::{BoxFails, Fails, Power};
-    let path = |part| radio.of(part, index);
-    if !is_fed {
-        Standing::Off
-    } else if record.has_failed(&path(Fails)) || record.has_failed(&path(BoxFails)) {
-        Standing::Failed
-    } else if record.number(&path(Power)) == Some(0.0) {
-        Standing::Off
-    } else {
-        Standing::Works
-    }
-}
-
-/// Radio `index` of a kind. One that is switched off or has no power has no data, and there is no
-/// frequency of zero.
-fn radio_of(
-    record: &Record,
-    radio: datarefs::Radio,
-    index: usize,
-    is_fed: bool,
-    range: Range<Kilohertz>,
-) -> Radio {
-    use datarefs::Part::{Active, Standby};
-    let standing = standing(record, radio, index, is_fed);
-    let tuned = |part| {
-        let value = record.value(&radio.of(part, index));
-        let value = value.filter(|value| *value != 0.0 && standing != Standing::Off);
-        reading(
-            standing == Standing::Failed,
-            value.map(|value| value * radio.khz()),
-            range,
-        )
-    };
-    Radio {
-        active: tuned(Active),
-        standby: tuned(Standby),
-        ..Radio::default()
-    }
 }

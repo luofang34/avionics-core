@@ -63,15 +63,15 @@ impl ActiveLeg {
         self.from
     }
 
-    /// The leg of the plan at whose end it began. None for a direct-to leg or when it did not
-    /// begin at a leg of the plan.
+    /// The leg of the plan at whose end it began, or behind which it follows in the same part of the plan with
+    /// a course of its own. None for a direct-to leg or when it did not begin at a leg of the plan.
     #[must_use]
     pub const fn from_leg(&self) -> Option<LegId> {
         self.from_leg
     }
 
-    /// The identifier of the waypoint at which it began. None for a direct-to leg or when that
-    /// start has no waypoint identifier.
+    /// The identifier of the waypoint at the end of [`Self::from_leg`]. None without such a leg, and where
+    /// it does not end at a waypoint.
     #[must_use]
     pub const fn from_ident(&self) -> Option<Ident> {
         self.from_ident
@@ -358,13 +358,23 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let legs = self.plan.legs();
         let before = place.checked_sub(1).and_then(|before| legs.get(before));
         self.active = legs.get(place).map(PlanLeg::as_flown).map(|leg| {
+            let origin = before.filter(|leg| leg.known_end().is_some());
+            let from_leg = origin.map(PlanLeg::id);
+            let from_ident = origin.and_then(PlanLeg::ends_at).map(|point| point.ident);
             let (from, from_leg, from_ident) = match leg.leg().path() {
                 Path::Track | Path::Arc { .. } => {
-                    let origin = before.filter(|leg| leg.known_end().is_some());
                     let from = origin.and_then(PlanLeg::known_end).or(here);
-                    let from_leg = origin.map(PlanLeg::id);
-                    let from_ident = origin.and_then(PlanLeg::ends_at).map(|point| point.ident);
                     (from, from_leg, from_ident)
+                }
+                // Its line follows from its own course and end. Inside a procedure it leads on from the point
+                // before all the same, but not from the airport to which vectors to final were loaded, nor
+                // from the missed approach of the approach before.
+                Path::Course { .. }
+                    if before.is_some_and(|before| {
+                        before.part() == leg.part() && (leg.is_missed() || !before.is_missed())
+                    }) =>
+                {
+                    (None, from_leg, from_ident)
                 }
                 Path::Direct => (here, None, None),
                 _ => (None, None, None),

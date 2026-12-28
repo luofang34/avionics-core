@@ -50,6 +50,57 @@ fn a_missed_approach_point_behind_stays_so_when_its_leg_changes() {
     assert_eq!(role, FixRole::Missed);
 }
 
+/// On the final leg, which has a course of its own or none, from before its point and from beyond it. The
+/// role of the leg that is to be flown when the crew has chosen the missed approach.
+fn on_final() -> Vec<(Flight, FixRole)> {
+    let last = FixRole::MissedApproachPoint;
+    let mut coded = approach_legs();
+    let given = Given {
+        fix: coded[2].leg.fix().cloned(),
+        course_deg: Some(0.0),
+        ..Given::default()
+    };
+    coded[2].leg = Leg::coded(Code::Cf, &given).unwrap();
+    coded[2].leg.role = last;
+    let mut flights = Vec::new();
+    for legs in [approach_legs(), coded] {
+        for (north, role) in [(3.95, last), (4.05, FixRole::Missed)] {
+            let mut plan = small_by(RULES);
+            let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
+            plan.change(NOWHERE, |plan, numbers| plan.load(approach, &legs, numbers))
+                .unwrap();
+            activate(&mut plan, 5, NOWHERE);
+            flights.push((Flight::new(plan, north, 0.0, 0.0), role));
+        }
+    }
+    flights
+}
+
+/// The plan did not cross the point, so it does not wait there. It is no use to fly back to it first when
+/// the crew wants the missed approach.
+#[test]
+fn a_missed_approach_is_flown_at_once_with_its_point_behind() {
+    for (mut flight, role) in on_final() {
+        flight.look();
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        assert_eq!(flight.plan.waits(), None);
+        flight.command(&PlanCommand::GoMissed);
+        assert_eq!(flight.plan.active().unwrap().leg().role(), role);
+    }
+}
+
+/// So it is when the crew has chosen it before the plan knows where the aircraft is.
+#[test]
+fn a_missed_approach_chosen_without_a_position_does_not_wait_for_its_point() {
+    for (mut flight, role) in on_final() {
+        assert!(carry_out(&mut flight.plan, &PlanCommand::GoMissed, &NOWHERE).is_ok());
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        let _outcome = flight.step();
+        assert_eq!(flight.plan.active().unwrap().leg().role(), role);
+        assert_eq!(flight.plan.goes_missed(), role != FixRole::Missed);
+    }
+}
+
 #[test]
 fn a_changed_leg_to_a_missed_approach_point_ahead_is_flown_again() {
     let mut flight = beyond(RULES);

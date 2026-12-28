@@ -183,6 +183,8 @@ pub(crate) enum Part {
     /// Its failure, and that of the box it shares with the other kind.
     Fails,
     BoxFails,
+    /// How loud it is, from none to one.
+    Volume,
 }
 
 impl Radio {
@@ -210,8 +212,34 @@ impl Radio {
             Part::Power => format!("{actuators}_power"),
             Part::Fails => format!("sim/operation/failures/rel_{kind}{number}"),
             Part::BoxFails => format!("sim/operation/failures/rel_navcom{number}"),
+            Part::Volume => {
+                format!("sim/cockpit2/radios/actuators/audio_volume_{kind}{number}")
+            }
         }
     }
+}
+
+/// Which radio the pilot's audio panel has selected for transmitting: six is the first one, seven the
+/// second.
+pub(crate) const TRANSMITTER: &str = "sim/cockpit2/radios/actuators/audio_com_selection";
+
+/// Whether radio `index` to talk with, counted from none, is receiving now. This and the next one came
+/// with X-Plane 12.
+pub(crate) fn receives(index: usize) -> String {
+    format!("sim/atc/com{}_rx", index + 1)
+}
+
+/// Whether radio `index` to talk with, counted from none, is transmitting now.
+pub(crate) fn transmits(index: usize) -> String {
+    format!("sim/atc/com{}_tx", index + 1)
+}
+
+/// Whether the pilot listens to radio `index` to navigate by, counted from none.
+pub(crate) fn listens(index: usize) -> String {
+    format!(
+        "sim/cockpit2/radios/actuators/audio_selection_nav{}",
+        index + 1
+    )
 }
 
 /// All that are read of what is `fitted`, in the order of their numbers.
@@ -231,6 +259,13 @@ pub(crate) fn all(fitted: &Installation) -> Vec<String> {
     paths.extend(fitted.pitch_trim.then(|| PITCH_TRIM.to_owned()));
     if fitted.transponder {
         paths.extend(transponder::ALL.map(ToOwned::to_owned));
+    }
+    if fitted.audio {
+        paths.push(TRANSMITTER.to_owned());
+        for index in 0..RADIOS {
+            paths.extend(Radio::ALL.map(|radio| radio.of(Part::Volume, index)));
+            paths.extend([receives(index), transmits(index), listens(index)]);
+        }
     }
     paths.extend(receivers::all(fitted));
     paths.extend(powerplant::all(&fitted.powerplant));
