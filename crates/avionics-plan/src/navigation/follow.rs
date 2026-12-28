@@ -117,6 +117,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 leg: active.leg.flown(Some(direct)),
                 // One that was flown direct to already goes on along its line.
                 from: active.direct.map_or(here.at, |_| active.from),
+                from_leg: None,
+                from_ident: None,
                 direct: Some(direct),
             });
         } else if let Some(next) = self.next_after(&was) {

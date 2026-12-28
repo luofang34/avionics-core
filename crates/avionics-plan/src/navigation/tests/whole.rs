@@ -220,3 +220,89 @@ fn the_revision_moves_with_every_change_and_with_nothing_else() {
     assert_eq!(again, PlanOutcome::default());
     assert_eq!(Some(&flown.revision()), seen.last());
 }
+
+#[test]
+fn origin_leg_and_ident_stay_the_same_across_edits_before_the_active_leg() {
+    let ident = |text| Ident::new(text).unwrap();
+    let base = || {
+        let mut flown = small();
+        activate(&mut flown, 2, NOWHERE);
+        let one = id(&flown, 1);
+        let two = id(&flown, 2);
+        let from = flown.active().unwrap().from();
+        assert_eq!(flown.active().unwrap().from_leg(), Some(one));
+        assert_eq!(flown.active().unwrap().from_ident(), Some(ident("ONE")));
+        (flown, one, two, from)
+    };
+
+    // Insert before TWO: origin remains ONE.
+    let (mut inserted, one, two, from) = base();
+    done(
+        &mut inserted,
+        &PlanCommand::Insert {
+            point: fix("MID", 1.5),
+            before: Some(two),
+        },
+        &at(1.2),
+    );
+    let active = inserted.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Remove ONE: origin identity stays ONE even though the leg is gone from the plan.
+    let (mut removed, one, _two, from) = base();
+    done(&mut removed, &PlanCommand::Remove(one), &at(1.2));
+    let active = removed.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Invert: origin remains ONE.
+    let (mut inverted, one, _two, from) = base();
+    done(&mut inverted, &INVERT, &at(1.2));
+    let active = inverted.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Direct-to clears origin leg and ident.
+    let (mut direct, _one, two, _from) = base();
+    done(
+        &mut direct,
+        &PlanCommand::DirectTo {
+            leg: two,
+            direct: Direct::default(),
+        },
+        &at(1.2),
+    );
+    let active = direct.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+}
+
+#[test]
+fn removing_the_active_leg_for_direct_or_flying_first_leg_clears_origin_identity() {
+    let rules = PlanRules {
+        active_removed: ActiveRemoved::DirectToIt,
+        ..RULES
+    };
+    let mut flown = small_by(rules);
+    activate(&mut flown, 2, NOWHERE);
+    assert!(flown.active().unwrap().from_leg().is_some());
+    let two = id(&flown, 2);
+    done(&mut flown, &PlanCommand::Remove(two), &at(1.2));
+    let active = flown.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+
+    // A plan whose first leg (no origin) is activated has no origin leg or ident.
+    let mut no_origin = Small::new(RULES, UnitNumber::ONLY);
+    no_origin
+        .change(NOWHERE, |plan, numbers| plan.add(fix("ONLY", 1.0), numbers))
+        .unwrap();
+    activate(&mut no_origin, 0, at(0.5));
+    let active = no_origin.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+}
