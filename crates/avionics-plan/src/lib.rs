@@ -17,11 +17,13 @@ mod catalogue;
 mod ends;
 mod figures;
 mod leg;
+mod localizer;
 mod navigation;
 mod numbers;
 mod plan;
 mod procedure;
 mod refusal;
+mod service;
 mod source;
 mod stored;
 
@@ -30,6 +32,7 @@ pub use catalogue::{Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Shelf
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
+pub use localizer::{FinalCourse, LocalizerChange, LocalizerReach};
 pub use navigation::{
     ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, PhaseReach, PlanChange,
     PlanCommand, PlanOutcome, Progress, Revision, TerminalAirports, TurnAhead, Waits,
@@ -41,5 +44,9 @@ pub use plan::{
 };
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;
+pub use service::{
+    ApproachService, FinalFix, LostBehindFix, Reception, SatelliteApproach, ServiceLevel,
+    ServiceMessage, ServicePath, ServiceRules,
+};
 pub use source::{AlongWay, LegSource, OnAirway};
 pub use stored::{StoredEnd, StoredLeg, StoredPlace, StoredPlan, StoredPoint, StoredSource};

@@ -172,6 +172,7 @@ name = "avionics-plan"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "serde",
 ]
 
 [[package]]
