@@ -17,6 +17,7 @@ mod catalogue;
 mod ends;
 mod figures;
 mod leg;
+mod localizer;
 mod navigation;
 mod numbers;
 mod plan;
@@ -30,6 +31,7 @@ pub use catalogue::{Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Shelf
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
+pub use localizer::{FinalCourse, LocalizerChange, LocalizerReach};
 pub use navigation::{
     ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, PhaseReach, PlanChange,
     PlanCommand, PlanOutcome, Progress, Revision, TerminalAirports, TurnAhead, Waits,
