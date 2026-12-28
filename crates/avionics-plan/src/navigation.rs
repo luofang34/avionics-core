@@ -13,12 +13,13 @@ mod underway;
 
 use avionics_base::earth::LatLon;
 use avionics_base::legs::{Flown, Path};
+use avionics_base::memory::Ident;
 use avionics_base::navdata::{AltitudeLimit, ProcedureLeg};
 
 use super::ends::PlanEnd;
 use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::PlanLeg;
-use super::numbers::{Numbers, UnitNumber};
+use super::numbers::{LegId, Numbers, UnitNumber};
 use super::plan::{MissedApproach, Plan, PlanRules};
 use super::procedure::LoadedProcedure;
 use super::refusal::PlanRefusal;
@@ -43,6 +44,8 @@ pub struct Direct {
 pub struct ActiveLeg {
     leg: PlanLeg,
     from: Option<LatLon>,
+    from_leg: Option<LegId>,
+    from_ident: Option<Ident>,
     direct: Option<Direct>,
 }
 
@@ -58,6 +61,20 @@ impl ActiveLeg {
     #[must_use]
     pub const fn from(&self) -> Option<LatLon> {
         self.from
+    }
+
+    /// The leg of the plan at whose end it began. None for a direct-to leg or when it did not
+    /// begin at a leg of the plan.
+    #[must_use]
+    pub const fn from_leg(&self) -> Option<LegId> {
+        self.from_leg
+    }
+
+    /// The identifier of the waypoint at which it began. None for a direct-to leg or when that
+    /// start has no waypoint identifier.
+    #[must_use]
+    pub const fn from_ident(&self) -> Option<Ident> {
+        self.from_ident
     }
 
     /// Its course where it begins and its length, as it is flown. They differ from those in the
@@ -341,14 +358,24 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let legs = self.plan.legs();
         let before = place.checked_sub(1).and_then(|before| legs.get(before));
         self.active = legs.get(place).map(PlanLeg::as_flown).map(|leg| {
-            let from = match leg.leg().path() {
-                Path::Track | Path::Arc { .. } => before.and_then(PlanLeg::known_end).or(here),
-                Path::Direct => here,
-                _ => None,
+            let (from, from_leg, from_ident) = match leg.leg().path() {
+                Path::Track | Path::Arc { .. } => {
+                    let origin = before.filter(|leg| leg.known_end().is_some());
+                    let from = origin.and_then(PlanLeg::known_end).or(here);
+                    let from_leg = origin.map(PlanLeg::id);
+                    let from_ident = origin
+                        .and_then(PlanLeg::ends_at)
+                        .map(|point| point.ident);
+                    (from, from_leg, from_ident)
+                }
+                Path::Direct => (here, None, None),
+                _ => (None, None, None),
             };
             ActiveLeg {
                 leg,
                 from,
+                from_leg,
+                from_ident,
                 direct: None,
             }
         });

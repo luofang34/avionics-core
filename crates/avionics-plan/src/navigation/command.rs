@@ -296,6 +296,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             leg,
             // A course of the crew leads to the point from both sides of the aircraft.
             from: here.filter(|_| direct.course_deg.is_none()),
+            from_leg: None,
+            from_ident: None,
             direct: Some(direct),
         });
     }

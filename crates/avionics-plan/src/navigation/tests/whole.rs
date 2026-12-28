@@ -220,3 +220,65 @@ fn the_revision_moves_with_every_change_and_with_nothing_else() {
     assert_eq!(again, PlanOutcome::default());
     assert_eq!(Some(&flown.revision()), seen.last());
 }
+
+#[test]
+fn origin_leg_and_ident_stay_the_same_across_edits_before_the_active_leg() {
+    let ident = |text| Ident::new(text).unwrap();
+    let base = || {
+        let mut flown = small();
+        activate(&mut flown, 2, NOWHERE);
+        let one = id(&flown, 1);
+        let two = id(&flown, 2);
+        let from = flown.active().unwrap().from();
+        assert_eq!(flown.active().unwrap().from_leg(), Some(one));
+        assert_eq!(flown.active().unwrap().from_ident(), Some(ident("ONE")));
+        (flown, one, two, from)
+    };
+
+    // Insert before TWO: origin remains ONE.
+    let (mut inserted, one, two, from) = base();
+    done(
+        &mut inserted,
+        &PlanCommand::Insert {
+            point: fix("MID", 1.5),
+            before: Some(two),
+        },
+        &at(1.2),
+    );
+    let active = inserted.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Remove ONE: origin identity stays ONE even though the leg is gone from the plan.
+    let (mut removed, one, _two, from) = base();
+    done(&mut removed, &PlanCommand::Remove(one), &at(1.2));
+    let active = removed.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Invert: origin remains ONE.
+    let (mut inverted, one, _two, from) = base();
+    done(&mut inverted, &INVERT, &at(1.2));
+    let active = inverted.active().unwrap();
+    assert_eq!(
+        (active.from(), active.from_leg(), active.from_ident()),
+        (from, Some(one), Some(ident("ONE")))
+    );
+
+    // Direct-to clears origin leg and ident.
+    let (mut direct, _one, two, _from) = base();
+    done(
+        &mut direct,
+        &PlanCommand::DirectTo {
+            leg: two,
+            direct: Direct::default(),
+        },
+        &at(1.2),
+    );
+    let active = direct.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+}
