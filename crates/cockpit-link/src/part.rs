@@ -64,6 +64,7 @@ const fn turns(control: Control) -> bool {
                     | Key::Heading
                     | Key::Stick
                     | Key::Middle
+                    | Key::SelectedAltitude
                     | Key::NoseWheel
             )
     )

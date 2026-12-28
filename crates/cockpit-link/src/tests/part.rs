@@ -31,9 +31,9 @@ fn every_part_has_a_name_of_its_own() {
 /// The names of the keys, in the order of their numbers.
 const KEYS: &str = "
     nav_volume com_volume nav_transfer com_transfer heading stick direct_to flight_plan menu
-    procedures enter clear back middle autopilot director heading_mode nav_mode approach_mode
-    altitude_mode vertical_speed_mode vertical_nav_mode airspeed_mode back_course_mode nose_up
-    nose_down nose_wheel yaw_damper mic_com1 mic_com2 mic_com3 hear_com1 hear_com2 hear_com3
+    procedures enter clear back middle nearest selected_altitude autopilot director heading_mode
+    nav_mode approach_mode altitude_mode vertical_speed_mode vertical_nav_mode airspeed_mode back_course_mode nose_up
+    nose_down nose_wheel yaw_damper track_mode level mic_com1 mic_com2 mic_com3 hear_com1 hear_com2 hear_com3
     hear_nav1 hear_nav2 hear_dme hear_adf hear_auxiliary marker marker_sensitivity speaker address
     intercom_pilot intercom_copilot intercom_passengers telephone music1 music2 play squelch
     com_swap backup";
@@ -51,6 +51,16 @@ fn no_name_is_changed() {
         (Control::Key(Key::NoseWheel), Way::Turn, "nose_wheel"),
         (Control::Key(Key::Middle), Way::Turn, "middle"),
         (Control::Key(Key::Middle), Way::Press, "middle_push"),
+        (
+            Control::Key(Key::SelectedAltitude),
+            Way::Turn,
+            "selected_altitude",
+        ),
+        (
+            Control::Key(Key::SelectedAltitude),
+            Way::Press,
+            "selected_altitude_push",
+        ),
         (Control::Key(Key::Stick), Way::Turn, "stick"),
         (
             Control::Key(Key::Stick),

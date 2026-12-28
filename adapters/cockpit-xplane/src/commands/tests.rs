@@ -56,7 +56,16 @@ fn every_control_of_a_display_can_be_worked() {
     for key in Key::ALL.iter().filter(|key| (**key as u16) < 128) {
         let is_there = works(Control::Key(*key), Does::Press);
         // These are on units of another kind.
-        let is_elsewhere = matches!(key, Key::Back | Key::Middle | Key::NoseWheel);
+        let is_elsewhere = matches!(
+            key,
+            Key::Back
+                | Key::Middle
+                | Key::Nearest
+                | Key::SelectedAltitude
+                | Key::NoseWheel
+                | Key::TrackMode
+                | Key::Level
+        );
         assert_eq!(is_there, !is_elsewhere, "{key:?}");
     }
     for side in Direction::ALL {
