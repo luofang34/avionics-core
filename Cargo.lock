@@ -168,6 +168,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-navfiles"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "avionics-navpacks",
+ "flightbag-airports",
+ "flightbag-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "avionics-navpacks"
 version = "0.1.0"
 dependencies = [
