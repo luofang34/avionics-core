@@ -23,6 +23,7 @@ mod numbers;
 mod plan;
 mod procedure;
 mod refusal;
+mod service;
 mod source;
 mod stored;
 
@@ -43,5 +44,9 @@ pub use plan::{
 };
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;
+pub use service::{
+    ApproachService, FinalFix, LostBehindFix, Reception, SatelliteApproach, ServiceLevel,
+    ServiceMessage, ServicePath, ServiceRules,
+};
 pub use source::{AlongWay, LegSource, OnAirway};
 pub use stored::{StoredEnd, StoredLeg, StoredPlace, StoredPlan, StoredPoint, StoredSource};
