@@ -5,6 +5,8 @@
 use avionics_base::legs::{Fix, Length, Side};
 
 use super::*;
+use crate::MissedApproach;
+use crate::leg::PlanLeg;
 
 /// From AAAA along these legs, the first of which is active.
 fn departure(legs: &[ProcedureLeg]) -> Flight {
@@ -173,4 +175,64 @@ fn an_arrival_that_ends_with_vectors_waits_for_the_crew_and_not_over_the_airport
         flight.command(&PlanCommand::GoOn);
         assert_eq!(flight.goal(), "IAF");
     }
+}
+
+#[test]
+fn a_leg_on_a_published_course_comes_from_the_point_before_it() {
+    let mut flight = departure(&[leg("BEFORE", 0.1), coded(Code::Cf, "ALONG")]);
+    let place = flight.plan.active_place().unwrap() + 1;
+    activate(&mut flight.plan, place, NOWHERE);
+    let before = id(&flight.plan, place - 1);
+    let active = flight.plan.active().unwrap();
+    assert_eq!(flight.goal(), "ALONG");
+    assert_eq!(active.from_leg(), Some(before));
+    assert_eq!(active.from_ident(), Some(Ident::new("BEFORE").unwrap()));
+    // Its line does not begin there.
+    assert_eq!(active.from(), None);
+}
+
+/// Behind the airport follows an approach with vectors. Its first leg has a course of its own, and does not
+/// come from there.
+#[test]
+fn vectors_to_final_do_not_come_from_the_airport() {
+    let mut plan = small_by(RULES);
+    let loaded = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    let legs = [coded(Code::Cf, "FINAL"), leg("RW36", 0.4)];
+    plan.change(NOWHERE, |plan, numbers| plan.load(loaded, &legs, numbers))
+        .unwrap();
+    let legs = plan.plan().legs().iter();
+    let ends = legs.map(|leg| {
+        leg.ends_at()
+            .is_some_and(|point| point.ident.as_str() == "FINAL")
+    });
+    let place = ends.into_iter().position(|is_first| is_first).unwrap();
+    assert!(place > 0);
+    activate(&mut plan, place, NOWHERE);
+    let active = plan.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+}
+
+/// The missed approach that is flown stays before the next approach. That does not come from it.
+#[test]
+fn vectors_to_final_do_not_come_from_the_missed_approach_before() {
+    let mut plan = with_approach(PlanRules {
+        missed_approach: MissedApproach::StaysWhileFlown,
+        ..RULES
+    });
+    let legs = plan.plan().legs().iter();
+    let missed = legs.clone().position(PlanLeg::is_missed).unwrap();
+    activate(&mut plan, missed, NOWHERE);
+    let loaded = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    let legs = [coded(Code::Cf, "FINAL"), leg("RW36", 0.4)];
+    plan.load(NOWHERE, loaded, None, &legs).unwrap();
+    let mut legs = plan.plan().legs().iter();
+    let place = legs.position(|leg| {
+        leg.point()
+            .is_some_and(|point| point.ident.as_str() == "FINAL")
+    });
+    let place = place.unwrap();
+    assert!(plan.plan().legs()[place - 1].is_missed());
+    activate(&mut plan, place, NOWHERE);
+    let active = plan.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
 }
