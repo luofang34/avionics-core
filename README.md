@@ -25,6 +25,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
 | `adapters/glass-pairing` | The code that a deck shows, and the devices that have given it and may work the deck |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
+| `adapters/avionics-screens` | The displays of a deck on the screens of the cockpit that the simulator draws, on the graphics card from beginning to end |
 | `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys and knobs in the cockpit, and the hands on them |
 | `adapters/avionics-variation` | How far magnetic north lies from true north at any place, by the published model of the field; one date for everything in a cockpit |
 | `adapters/avionics-navpacks` | Airports, runways, radio frequencies, navaids and fixes from the packs of a flight bag, as the avionics ask for them |

@@ -6,6 +6,7 @@ members = [
     "adapters/avionics-msfs",
     "adapters/avionics-navpacks",
     "adapters/avionics-record",
+    "adapters/avionics-screens",
     "adapters/avionics-simulate",
     "adapters/avionics-variation",
     "adapters/avionics-xplane",
@@ -50,6 +51,7 @@ sim-glass-view = { path = "adapters/sim-glass-view" }
 # Without its flight model, which is under the LGPL; `check-boundaries.sh` refuses it.
 sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b" }
 sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b" }
+sim-avionics-panel = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b" }
 sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b", default-features = false }
 sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b" }
 sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "092f16dd74e540660b857f6d0c895c1cd4ff925b" }

@@ -22,7 +22,8 @@
 //! heard here.
 //!
 //! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
-//! was done with them since the step before, in the words of the link to a cockpit.
+//! was done with them since the step before, in the words of the link to a cockpit. [`OnYoke`] does the
+//! same for the buttons and the trim switch of the yoke.
 //!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
 //! and buttons, and its standby instrument. [`Standby`] is one: for it the simulator gives how
@@ -61,6 +62,7 @@ mod state;
 mod tests;
 mod transponder;
 mod variation;
+mod yoke;
 
 pub use hands::{Fitted, Hands};
 pub use powerplant::{EngineSensors, Powerplant};
@@ -71,3 +73,4 @@ pub use sensors::{Sensors, instant};
 pub use sim_navaids::MarkerSensitivity;
 pub use standby::{Standby, StandbyErrors};
 pub use transponder::NoTransponder;
+pub use yoke::OnYoke;
