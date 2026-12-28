@@ -210,6 +210,7 @@ pub enum DmeTuning {
 /// | a radio to navigate by | 5, and 4 for its letters; 2 more for all of these radios together |
 /// | a unit for distances | 4, and 4 for its letters; 2 more with a frequency of its own |
 /// | a marker receiver | 4 |
+/// | the audio panel | 11 |
 /// | a transponder | 5 |
 /// | the pitch trim | 1 |
 /// | a thermometer outside | 2 |
@@ -232,6 +233,8 @@ pub enum DmeTuning {
 /// | a twin with turbines, every sensor but those of pistons | 169 |
 /// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 188: refused |
 /// | the same without letters | 176 |
+///
+/// None of these reads the audio panel.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.
@@ -250,6 +253,9 @@ pub struct Installation {
     /// Without them nobody can tell when X-Plane has done with the station before, and nothing is
     /// told for ten seconds after tuning.
     pub letters: bool,
+    /// Whether it is read what the pilot's audio panel does with the radios: how loud they are, which one
+    /// is selected for transmitting, which one receives or transmits now, and which one is listened to.
+    pub audio: bool,
     /// Buses of the electric system, six at most.
     pub buses: usize,
     /// What feeds the units.
