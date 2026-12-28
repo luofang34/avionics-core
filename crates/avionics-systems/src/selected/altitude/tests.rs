@@ -142,3 +142,22 @@ fn a_clock_that_is_set_back_does_not_let_it_flash_for_ever() {
     selected.step(at(15), feet(4_900));
     assert!(!selected.flashes());
 }
+
+/// Another display takes it over at every moment of a flight past the altitude, and is never apart.
+#[test]
+fn one_that_is_handed_on_goes_on_as_the_other_does() {
+    let mut own = selected();
+    let climb = (0..60).map(|second| (second, 3_500 + 50 * second as i32));
+    let away = (60..120).map(|second| (second, 6_450 - 25 * (second as i32 - 60)));
+    let mut calls = 0;
+    for (second, altitude) in climb.chain(away) {
+        let mut other = SelectedAltitude::from(KeptAltitude::from(own));
+        assert_eq!(other, own);
+        other.step(at(second), feet(altitude));
+        let flashed = own.flashes();
+        own.step(at(second), feet(altitude));
+        assert_eq!(other, own, "{altitude} ft");
+        calls += u32::from(own.flashes() && !flashed);
+    }
+    assert_eq!(calls, 4, "near, there, left and there again");
+}

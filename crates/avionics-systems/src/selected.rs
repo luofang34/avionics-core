@@ -6,5 +6,5 @@
 mod altitude;
 mod heading;
 
-pub use altitude::{Clicks, SelectedAltitude, Stage};
+pub use altitude::{Clicks, KeptAltitude, SelectedAltitude, Stage};
 pub use heading::SelectedHeading;
