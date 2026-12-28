@@ -51,3 +51,25 @@ fn another_unit_has_it_as_near_as_it_can() {
         assert_eq!(there.in_unit(Hectopascals), hectopascals(whole));
     }
 }
+
+#[test]
+fn converting_units_stays_within_the_knob_range() {
+    assert_eq!(
+        inches(2_600).in_unit(Hectopascals).in_unit(Inches),
+        inches(2_600)
+    );
+    assert_eq!(
+        inches(3_200).in_unit(Hectopascals).in_unit(Inches),
+        inches(3_200)
+    );
+    for whole in 880..=1_084 {
+        let AltimeterSetting::InchesOfMercury { hundredths } = hectopascals(whole).in_unit(Inches)
+        else {
+            panic!("expected inches for {whole} hPa");
+        };
+        assert!(
+            (2_600..=3_200).contains(&hundredths),
+            "{whole} hPa -> {hundredths}"
+        );
+    }
+}

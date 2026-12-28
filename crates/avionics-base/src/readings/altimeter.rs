@@ -87,15 +87,17 @@ impl AltimeterSetting {
         // The sums are in the range of the whole numbers, and cutting them off rounds them.
         match (self, unit) {
             (Self::InchesOfMercury { hundredths }, PressureUnit::Hectopascals) => {
-                let whole = f64::from(hundredths) / 100.0 * HPA_PER_INHG + 0.5;
+                let whole = (f64::from(hundredths) / 100.0 * HPA_PER_INHG + 0.5) as u16;
+                let [least, greatest] = HECTOPASCALS;
                 Self::Hectopascals {
-                    whole: whole as u16,
+                    whole: whole.clamp(least, greatest),
                 }
             }
             (Self::Hectopascals { whole }, PressureUnit::Inches) => {
-                let hundredths = f64::from(whole) / HPA_PER_INHG * 100.0 + 0.5;
+                let hundredths = (f64::from(whole) / HPA_PER_INHG * 100.0 + 0.5) as u16;
+                let [least, greatest] = INCHES;
                 Self::InchesOfMercury {
-                    hundredths: hundredths as u16,
+                    hundredths: hundredths.clamp(least, greatest),
                 }
             }
             _ => self,
