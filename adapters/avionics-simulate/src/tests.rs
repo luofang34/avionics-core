@@ -19,6 +19,7 @@ use sim_rf::{OpenSea, RadarSurface, RfScene};
 
 use super::*;
 
+mod electrics;
 mod equipment;
 mod flight;
 mod hands;
