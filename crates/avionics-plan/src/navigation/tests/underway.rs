@@ -409,3 +409,33 @@ fn a_leg_activated_past_its_end_stays_active_until_crossed() {
     assert!(flight.plan.step(&after).active_changed);
     assert_eq!(flight.goal(), "EAST");
 }
+
+#[test]
+fn a_cut_corner_activated_just_past_its_bisector_stays_active_until_crossed() {
+    let mut plan = corner();
+    // Place just past the 45-degree cut-corner bisector of ONE (0.2 N, 0 E) with default near_nm.
+    activate(&mut plan, 1, NOWHERE);
+    let corner_pt = LatLon::new(0.2, 0.0);
+    let just_past = corner_pt.moved(90.0, 0.30).moved(0.0, -0.22);
+    let far_past = corner_pt.moved(90.0, 0.30).moved(0.0, 0.21);
+    let mut flight = Flight::new(plan, far_past.lat_deg, far_past.lon_deg, 0.0);
+    // Activating past the corner keeps ONE active.
+    assert_eq!(flight.step(), PlanOutcome::default());
+    assert_eq!(flight.goal(), "ONE");
+    // Moving back to just past the 45-degree bisector still keeps ONE active.
+    flight.at = just_past;
+    assert_eq!(flight.step(), PlanOutcome::default());
+    assert_eq!(flight.goal(), "ONE");
+    // Check direct activation at the same just-past point with default near_nm.
+    let mut direct = corner();
+    activate(&mut direct, 1, NOWHERE);
+    let mut direct = Flight::new(direct, just_past.lat_deg, just_past.lon_deg, 0.0);
+    assert_eq!(direct.step(), PlanOutcome::default());
+    assert_eq!(direct.goal(), "ONE");
+    // Moving well ahead of the corner and then crossing past it sequences to EAST.
+    direct.at = LatLon::new(0.1, 0.0);
+    assert_eq!(direct.step(), PlanOutcome::default());
+    direct.at = LatLon::new(0.2, 0.01);
+    assert!(direct.step().active_changed);
+    assert_eq!(direct.goal(), "EAST");
+}
