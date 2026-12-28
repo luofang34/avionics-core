@@ -24,9 +24,12 @@
 //! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
 //! was done with them since the step before, in the words of the link to a cockpit.
 //!
-//! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
-//! and buttons, and its standby instrument. [`Standby`] is one: for it the simulator gives how
-//! the aircraft really moves, and the deck says what it errs by.
+//! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
+//! they say.
+//!
+//! A deck adds what belongs to its aircraft: the other signals that have names, and its standby
+//! instrument. [`Standby`] is one: for it the simulator gives how the aircraft really moves, and the
+//! deck says what it errs by.
 //!
 //! ```
 //! # use avionics_base::{readings::{Bus, Message, Readings}, step::Event};
@@ -46,6 +49,7 @@
 //! # }
 //! ```
 
+mod electrics;
 mod equipment;
 mod flight;
 mod hands;
@@ -62,6 +66,7 @@ mod tests;
 mod transponder;
 mod variation;
 
+pub use electrics::{ElectricSignals, Electrics};
 pub use hands::{Fitted, Hands};
 pub use powerplant::{EngineSensors, Powerplant};
 pub use radios::{NotSet, Receivers};
