@@ -114,6 +114,9 @@ pub struct Flown {
     planned: Option<Planned>,
     /// Whether a hold has begun: its fix has been crossed.
     holding: bool,
+    /// Whether the leg was taken up past its end and waits until the aircraft moves ahead of it.
+    #[serde(default)]
+    started_past: bool,
     wish: Wish,
 }
 
@@ -128,8 +131,21 @@ impl Flown {
             turned_onto: begin.turning.is_some(),
             planned: Some(Planned::for_pace(pace)),
             holding: false,
+            started_past: false,
             wish: Wish::Published,
         }))
+    }
+
+    /// Records that this leg was taken up with the aircraft at `at`: if its end already lies
+    /// behind, it stays active until the aircraft moves ahead of the end and crosses past it.
+    pub fn entered_at(&mut self, at: LatLon) {
+        if !self.row.open
+            && self.row.round.is_none()
+            && !self.row.segments.is_empty()
+            && self.to_go_nm(at) <= 0.0
+        {
+            self.started_past = true;
+        }
     }
 
     /// Takes up a leg from where the aircraft is.
@@ -314,6 +330,13 @@ impl Flown {
     /// over.
     fn passed(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<Option<Begin>, Full> {
         let leg = pair.leg;
+        if self.started_past {
+            if self.to_go_nm(moving.at) > 0.0 {
+                self.started_past = false;
+            } else {
+                return Ok(None);
+            }
+        }
         // An end that is no place can come anywhere on the leg.
         if is_ended(leg, moving) || self.has_crossed(pair, moving.at) {
             return Ok(Some(moving.here()));

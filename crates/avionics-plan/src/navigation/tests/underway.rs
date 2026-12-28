@@ -378,3 +378,34 @@ fn legs_shorter_than_a_step_are_over_together() {
     assert_eq!(idents(flight.plan.plan()).len(), 5);
     assert_eq!(flight.plan.plan().part(Part::Enroute).len(), 5);
 }
+
+#[test]
+fn a_leg_activated_past_its_end_stays_active_until_crossed() {
+    let mut plan = corner();
+    // Activate ONE (0.2 N, 0 E) from far east/north past its end with infinite near_nm.
+    activate(&mut plan, 1, NOWHERE);
+    let mut flight = Flight::new(plan, 2.5, 2.0, 0.0);
+    let moving = Moving {
+        near_nm: f64::INFINITY,
+        ..flight.moving()
+    };
+    assert_eq!(flight.plan.step(&moving), PlanOutcome::default());
+    assert_eq!(flight.goal(), "ONE");
+    assert_eq!(flight.plan.step(&moving), PlanOutcome::default());
+    assert_eq!(flight.goal(), "ONE");
+    // Move before ONE's end, then cross past it: now it sequences to EAST.
+    flight.at = LatLon::new(0.1, 0.0);
+    let before = Moving {
+        near_nm: f64::INFINITY,
+        ..flight.moving()
+    };
+    assert_eq!(flight.plan.step(&before), PlanOutcome::default());
+    assert_eq!(flight.goal(), "ONE");
+    flight.at = LatLon::new(0.25, 0.0);
+    let after = Moving {
+        near_nm: f64::INFINITY,
+        ..flight.moving()
+    };
+    assert!(flight.plan.step(&after).active_changed);
+    assert_eq!(flight.goal(), "EAST");
+}

@@ -209,6 +209,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
         if self.flown.is_none() {
             let begin = self.active.as_ref()?.beginning();
             self.take_up(&begin.unwrap_or_else(|| moving.here()), moving);
+            if let Some(flown) = &mut self.flown {
+                flown.entered_at(moving.at);
+            }
             // The leg has changed, and its new line may lead to the missed approach point again.
             let guidance = self.guidance(moving.at);
             let leads_there = guidance.is_some_and(|guidance| guidance.is_to);
