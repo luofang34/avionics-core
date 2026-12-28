@@ -73,6 +73,7 @@ fn places(size_px: [u32; 2]) -> Vec<ScreenPlace> {
             name: name.to_owned(),
             size_px,
             in_view: true,
+            in_view_ahead: true,
         })
         .to_vec()
 }
