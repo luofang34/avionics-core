@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::ops::ControlFlow;
@@ -108,6 +109,24 @@ fn an_airport_that_the_pack_lacks_is_not_said_to_be_none() {
     let (none, found) = idents(|each| airports.named("XXXX", HERE, 9, each));
     assert!(none.is_empty());
     assert!(!found.covered);
+}
+
+#[test]
+fn of_several_airports_with_one_identifier_the_first_of_the_pack_is_told() {
+    let mut records = records();
+    let mut second = records[0].clone();
+    second.name = "Another".into();
+    let mut third = second.clone();
+    third.name = "A third".into();
+    let ident = second.ids.primary.as_str().to_string();
+    let first = records[0].name.to_string();
+    records.extend([second, third]);
+    let airports = Airports::read(&packed(records)).unwrap();
+    let mut told = String::new();
+    let asked = airports.airport(&ident, &mut |airport| {
+        told = airport.point.name.to_string();
+    });
+    assert_eq!((asked, told), (Ok(true), first));
 }
 
 #[test]
@@ -290,6 +309,24 @@ fn the_airports_within_the_program_can_be_read_and_found() {
         let point = told::point(record).unwrap();
         assert!(point.at.is_on_earth(), "{}", point.ident);
         assert!(!point.ident.is_empty(), "{}", point.name);
+    }
+}
+
+/// They need not stand in the pack in the order of their identifiers.
+#[test]
+fn every_airport_is_found_by_its_identifier() {
+    let built_in = Airports::built_in().unwrap();
+    for airports in [built_in, airports()] {
+        let mut first = BTreeMap::new();
+        for record in airports.pack.records() {
+            first.entry(super::ident_of(record)).or_insert(record);
+        }
+        for (ident, record) in first {
+            assert!(core::ptr::eq(airports.one(ident).unwrap(), record));
+        }
+        for none in ["", "0", "QQA", "QQAAA", "~"] {
+            assert!(airports.one(none).is_err(), "{none}");
+        }
     }
 }
 
