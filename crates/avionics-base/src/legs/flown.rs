@@ -125,11 +125,11 @@ impl Flown {
         }))
     }
 
-    /// Records that this leg was taken up with the aircraft as `moving`: if all remaining pieces
+    /// Records that this leg was taken up with the aircraft at `at`: if all remaining pieces
     /// already lie behind, it stays active until the aircraft moves ahead of the end and crosses
     /// past it.
-    pub fn entered_at(&mut self, moving: &Moving) {
-        self.started_past = self.is_past_end(moving);
+    pub fn entered_at(&mut self, at: LatLon) {
+        self.started_past = self.is_past_end(at);
     }
 
     /// Takes up a leg from where the aircraft is.
@@ -315,10 +315,11 @@ impl Flown {
     fn passed(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<Option<Begin>, Full> {
         let leg = pair.leg;
         if self.started_past {
-            if self.is_past_end(moving) {
+            if self.is_past_end(moving.at) {
                 return Ok(None);
             }
             self.started_past = false;
+            return Ok(None);
         }
         // An end that is no place can come anywhere on the leg.
         if is_ended(leg, moving) || self.has_crossed(pair, moving.at) {
@@ -388,15 +389,13 @@ impl Flown {
         Ok(())
     }
 
-    fn is_past_end(&self, moving: &Moving) -> bool {
+    fn is_past_end(&self, at: LatLon) -> bool {
         !self.row.open
             && self.row.round.is_none()
             && !self.row.segments.is_empty()
             && self.row.segments.get(self.piece..).is_some_and(|rest| {
-                rest.iter().all(|piece| {
-                    piece.locate(moving.at).along_nm >= piece.length_nm()
-                        && piece.end().distance_nm(moving.at) <= moving.near_nm
-                })
+                rest.iter()
+                    .all(|piece| piece.locate(at).along_nm >= piece.length_nm())
             })
     }
 
