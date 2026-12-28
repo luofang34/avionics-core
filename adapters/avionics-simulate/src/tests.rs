@@ -30,6 +30,7 @@ mod standby;
 mod state;
 mod transponder;
 mod variation;
+mod yoke;
 
 fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
     Range::new(least, greatest).expect("a range")
