@@ -148,6 +148,43 @@ fn what_is_not_fitted_has_no_data_although_the_simulator_has_a_figure() {
     assert!(readings.engines.is_empty() && readings.tanks.is_empty());
 }
 
+/// Which of the five the deck still hears: speed, exhaust, flow, pressure and temperature of the oil.
+fn heard(sources: EngineSources) -> [bool; 5] {
+    let mut world = world();
+    world.airframe.gauges.engines = [EngineReadout { sources, ..RUNS }; 4];
+    let said = said(&world, all(1));
+    let cylinder = body(said.readings().cylinders.first().unwrap());
+    let [engine] = engines(&said).try_into().unwrap();
+    assert!(engine.manifold_pressure.valid().is_some());
+    [
+        engine.speed.valid().is_some(),
+        cylinder.exhaust.valid().is_some(),
+        engine.fuel_flow.valid().is_some(),
+        engine.oil_pressure.valid().is_some(),
+        engine.oil_temperature.valid().is_some(),
+    ]
+}
+
+/// An oil pressure of zero that the simulator puts where its aircraft has none would be a warning.
+#[test]
+fn a_figure_that_only_stands_in_for_a_gauge_is_no_data() {
+    assert_eq!(heard(RUNS.sources), [true; 5]);
+    let without = [
+        (|all: &mut EngineSources| all.rpm = false) as fn(&mut EngineSources),
+        |all| all.egt = false,
+        |all| all.flow = false,
+        |all| all.pressure = false,
+        |all| all.temperature = false,
+    ];
+    for (which, take_out) in without.into_iter().enumerate() {
+        let mut sources = RUNS.sources;
+        take_out(&mut sources);
+        let mut expected = [true; 5];
+        expected[which] = false;
+        assert_eq!(heard(sources), expected);
+    }
+}
+
 #[test]
 fn an_engine_or_a_tank_that_is_not_there_is_not_made_up() {
     let mut world = world();

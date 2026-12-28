@@ -3,8 +3,9 @@
 //! What the unit says that hears the engines and the tanks.
 //!
 //! The simulator reads them where the gauges of the cockpit do. Where its aircraft has no such
-//! gauge it puts a figure that looks like one, say the temperature of a cold engine. So a deck
-//! says what is fitted, and there is no data of anything else.
+//! gauge it puts a figure that looks like one, say the temperature of a cold engine. Of five of them
+//! it says that they are none. For the others a deck says what is fitted, and there is no data of
+//! anything else.
 
 use std::num::NonZeroU8;
 
@@ -137,7 +138,12 @@ pub(crate) fn hear(at: Time, now: &AirframeArticulation, fitted: &Powerplant) ->
                 Some(message(
                     at,
                     Cylinder {
-                        exhaust: sensor(told.map(|told| celsius(told.egt_deg_f)), each.exhaust),
+                        exhaust: sensor(
+                            told.and_then(|told| {
+                                there_is(told.sources.egt, celsius(told.egt_deg_f))
+                            }),
+                            each.exhaust,
+                        ),
                         head: sensor(told.map(|told| celsius(told.cht_deg_f)), each.head),
                         ..cylinder
                     },
@@ -163,17 +169,28 @@ pub(crate) fn hear(at: Time, now: &AirframeArticulation, fitted: &Powerplant) ->
 /// pounds.
 fn engine(number: NonZeroU8, told: &EngineReadout, each: &EngineSensors, density: f64) -> Engine {
     let inches = told.manifold_pressure_pa / PASCALS_IN_AN_INCH;
+    let there = &told.sources;
+    let oil_celsius = there_is(there.temperature, celsius(told.oil_temp_deg_f));
+    let flow = there_is(there.flow, told.fuel_flow_gph * density);
     Engine {
-        speed: sensor(Some(told.rpm), each.speed),
+        speed: sensor(there_is(there.rpm, told.rpm), each.speed),
         fan_speed: sensor(Some(told.n1_pct), each.fan_speed),
         core_speed: sensor(Some(told.n2_pct), each.core_speed),
         manifold_pressure: sensor(Some(inches), each.manifold_pressure),
         turbine_temperature: sensor(Some(told.itt_deg_c), each.turbine_temperature),
-        oil_pressure: sensor(Some(told.oil_pressure_psi), each.oil_pressure),
-        oil_temperature: sensor(Some(celsius(told.oil_temp_deg_f)), each.oil_temperature),
-        fuel_flow: sensor(Some(told.fuel_flow_gph * density), each.fuel_flow),
+        oil_pressure: sensor(
+            there_is(there.pressure, told.oil_pressure_psi),
+            each.oil_pressure,
+        ),
+        oil_temperature: sensor(oil_celsius, each.oil_temperature),
+        fuel_flow: sensor(flow, each.fuel_flow),
         ..Engine::of(number)
     }
+}
+
+/// The `figure`, if the simulator has one `there` and not only something in its place.
+fn there_is(there: bool, figure: f64) -> Option<f64> {
+    there.then_some(figure)
 }
 
 /// What a sensor tells, if it is fitted and there is something to tell.
