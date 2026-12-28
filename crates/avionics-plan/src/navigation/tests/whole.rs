@@ -282,3 +282,27 @@ fn origin_leg_and_ident_stay_the_same_across_edits_before_the_active_leg() {
     let active = direct.active().unwrap();
     assert_eq!((active.from_leg(), active.from_ident()), (None, None));
 }
+
+#[test]
+fn removing_the_active_leg_for_direct_or_flying_first_leg_clears_origin_identity() {
+    let rules = PlanRules {
+        active_removed: ActiveRemoved::DirectToIt,
+        ..RULES
+    };
+    let mut flown = small_by(rules);
+    activate(&mut flown, 2, NOWHERE);
+    assert!(flown.active().unwrap().from_leg().is_some());
+    let two = id(&flown, 2);
+    done(&mut flown, &PlanCommand::Remove(two), &at(1.2));
+    let active = flown.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+
+    // A plan whose first leg (no origin) is activated has no origin leg or ident.
+    let mut no_origin = Small::new(RULES, UnitNumber::ONLY);
+    no_origin
+        .change(NOWHERE, |plan, numbers| plan.add(fix("ONLY", 1.0), numbers))
+        .unwrap();
+    activate(&mut no_origin, 0, at(0.5));
+    let active = no_origin.active().unwrap();
+    assert_eq!((active.from_leg(), active.from_ident()), (None, None));
+}

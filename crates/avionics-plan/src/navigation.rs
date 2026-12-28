@@ -363,9 +363,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
                     let origin = before.filter(|leg| leg.known_end().is_some());
                     let from = origin.and_then(PlanLeg::known_end).or(here);
                     let from_leg = origin.map(PlanLeg::id);
-                    let from_ident = origin
-                        .and_then(PlanLeg::ends_at)
-                        .map(|point| point.ident);
+                    let from_ident = origin.and_then(PlanLeg::ends_at).map(|point| point.ident);
                     (from, from_leg, from_ident)
                 }
                 Path::Direct => (here, None, None),
