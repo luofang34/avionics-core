@@ -9,6 +9,8 @@
 #[cfg(test)]
 mod tests;
 
+use serde::{Deserialize, Serialize};
+
 /// Where the needle changes by itself. All of it is for the deck to say.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LocalizerReach {
@@ -51,13 +53,13 @@ impl FinalCourse {
 }
 
 /// Whether the needle still changes by itself. It is kept while one approach is flown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum LocalizerChange {
     /// It does, once the aircraft comes to the place for it.
     #[default]
     Due,
-    /// It has.
-    Happened,
+    /// It has done so.
+    Automatic,
     /// The crew chose the source when the needle had changed, or would have. That choice stands
     /// for as long as the approach is flown.
     ByHand,
@@ -83,7 +85,7 @@ impl LocalizerChange {
         };
         let changes = *self == Self::Due && shows_satellites && flown.is_within(reach);
         if changes {
-            *self = Self::Happened;
+            *self = Self::Automatic;
         }
         changes
     }
@@ -92,7 +94,7 @@ impl LocalizerChange {
     /// from nothing: it is made for the way in. Basis: assumed. That the crew can choose at any
     /// time is sourced: the navigator's guide, "ILS Approaches".
     pub fn choose(&mut self, flown: Option<&FinalCourse>, reach: &LocalizerReach) {
-        if *self == Self::Happened || flown.is_some_and(|flown| flown.is_within(reach)) {
+        if *self == Self::Automatic || flown.is_some_and(|flown| flown.is_within(reach)) {
             *self = Self::ByHand;
         }
     }

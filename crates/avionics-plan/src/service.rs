@@ -11,6 +11,7 @@
 mod tests;
 
 use avionics_base::navdata::ApproachGuidance;
+use serde::{Deserialize, Serialize};
 
 /// What a loss of the published level behind the final fix does to an approach with an approved
 /// path down, LPV or LNAV/VNAV.
@@ -62,7 +63,7 @@ pub struct Reception {
 }
 
 /// The level at which the approach is flown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ServiceLevel {
     /// The published one.
     #[default]
@@ -74,7 +75,7 @@ pub enum ServiceLevel {
 }
 
 /// What the crew is told, and reads.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ServiceMessage {
     /// Only the minimums for lateral guidance are left.
     Downgraded,
@@ -96,7 +97,7 @@ pub enum ServicePath {
 /// The level of service of the approach that is flown. A new one is made when an approach is
 /// activated, and that is also the only way back from a lower level to the published one. Basis:
 /// assumed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct ApproachService {
     level: ServiceLevel,
     unread: Option<ServiceMessage>,
