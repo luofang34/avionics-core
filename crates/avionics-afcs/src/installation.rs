@@ -50,7 +50,7 @@ pub struct Fitted {
     /// The button on the yoke to steer by hand while the autopilot stays engaged. It works with the
     /// director alone as well. If the director is off, the button turns it on in its default modes,
     /// [`Lateral::Roll`](crate::modes::Lateral::Roll) and
-    /// [`Vertical::Pitch`](crate::modes::Vertical::Pitch).
+    /// [`Vertical::Pitch`](crate::modes::Vertical::Pitch). It ends a go-around for both axes.
     pub steering_by_hand: bool,
 }
 
@@ -183,7 +183,6 @@ impl Installation {
         let of_fitted = [
             (fitted.back_course_key, MissingRule::BackCourseKey),
             (fitted.vor_approach, MissingRule::VorApproach),
-            (fitted.steering_by_hand, MissingRule::SteeringByHand),
         ];
         let rules = of_fitted.into_iter();
         let rules = rules

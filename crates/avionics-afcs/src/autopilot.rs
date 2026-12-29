@@ -21,6 +21,7 @@ mod reversion;
 mod seen;
 mod situation;
 mod speeds;
+mod steering;
 mod turns;
 
 pub use decide::Change;
@@ -47,15 +48,16 @@ use modes::{ArmedDescent, References};
 use protection::Guard;
 use seen::Seen;
 use situation::Situation;
+use steering::Hand;
 
 #[cfg(doc)]
 use crate::{
     inputs::{DescentPath, Plan},
     installation::{Installation, MissingRule},
-    shown::{Director, ServosShown, Shown, SpeedShown},
+    shown::{Director, ServosShown, SpeedShown},
 };
 #[cfg(doc)]
-use avionics_base::readings::{Servo, Yoke};
+use avionics_base::readings::Servo;
 
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
@@ -77,12 +79,10 @@ const LONGEST: Duration = Duration::from_secs(1);
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall), the
-///   [button to steer by hand](Yoke::steering), the [effort of a servo](Servo::effort), the
-///   [number of an arc](Plan::arc), which [end](DescentPath::end) a descent leads to, whether it is
-///   [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on) behind
-///   it.
-/// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
-///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
+///   [effort of a servo](Servo::effort), the [number of an arc](Plan::arc), which
+///   [end](DescentPath::end) a descent leads to, whether it is [direct](DescentPath::is_direct),
+///   and whether the plan [goes on](DescentPath::goes_on) behind it.
+/// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
 ///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
 ///
@@ -128,6 +128,8 @@ pub struct Autopilot {
     flashing: Flashes,
     /// The speed the autopilot flies away from, whatever the vertical mode wants.
     limit: Option<SpeedLimit>,
+    /// The crew steers by hand.
+    hand: Hand,
     /// Envelope protection.
     protection: Guard,
     laws: Laws,
@@ -174,6 +176,7 @@ impl Autopilot {
             yaw_disconnect: None,
             flashing: Flashes::default(),
             limit: None,
+            hand: Hand::default(),
             protection: Guard::default(),
             laws: Laws::default(),
             switch_answered: false,
@@ -254,6 +257,7 @@ impl Autopilot {
         } else if servos.trim_armed {
             self.disengage();
         }
+        self.steer(situation, &state);
         self.protect(tick, situation, &state);
         if !self.director {
             self.commands = None;

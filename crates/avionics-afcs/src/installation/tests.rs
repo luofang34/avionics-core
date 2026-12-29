@@ -35,7 +35,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
         MissingRule::BackCourseKey,
         MissingRule::VorApproach,
-        MissingRule::SteeringByHand,
         MissingRule::CourseNearOnly,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,

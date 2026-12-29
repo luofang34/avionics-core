@@ -28,12 +28,6 @@ pub enum MissingRule {
     BackCourseKey,
     /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
     VorApproach,
-    /// Steering by hand with the autopilot engaged
-    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)). To it belong that the button keeps
-    /// the envelope protection back while it is held, with the autopilot off too, and that a
-    /// selected altitude which is reached meanwhile is held: letting go gives no new reference
-    /// then.
-    SteeringByHand,
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,

@@ -62,6 +62,8 @@ pub(super) struct Servos {
     pub(super) trims: bool,
     /// The disconnect button is held.
     pub(super) disconnect_held: bool,
+    /// The button to steer by hand is held.
+    pub(super) is_steered: bool,
     /// The half of the trim switch that gives it power is held, which takes the controls from the
     /// autopilot.
     pub(super) trim_armed: bool,
@@ -92,11 +94,11 @@ fn servo(message: Option<Message<Servo>>, now: Time) -> (bool, Option<Unit>) {
 }
 
 impl Servos {
-    fn read(inputs: &Inputs, controller: Controller, now: Time) -> Self {
+    fn read(inputs: &Inputs, controller: Controller, now: Time, of: &Installation) -> Self {
         let works = controller == Controller::Works;
-        let of = &inputs.servos;
+        let said = &inputs.servos;
         let [roll, pitch, yaw, trim] =
-            [of.roll, of.pitch, of.yaw, of.pitch_trim].map(|message| servo(message, now));
+            [said.roll, said.pitch, said.yaw, said.pitch_trim].map(|message| servo(message, now));
         let yoke = told(inputs.yoke, now);
         // Without power it does not hear the button.
         let hears = controller != Controller::Unpowered;
@@ -108,6 +110,7 @@ impl Servos {
             yaw: works && yaw.0,
             trims: works && trim.0,
             disconnect_held: hears && yoke.disconnect.known() == Some(true),
+            is_steered: hears && of.fitted.steering_by_hand && yoke.steering.known() == Some(true),
             trim_armed: heard.arm,
             trim_way_held: heard.up || heard.down,
             trim_asked: switch.and_then(|switch| switch.asks()),
@@ -133,7 +136,7 @@ impl<'a> Situation<'a> {
             is_place_trusted: inputs.is_place_trusted,
             variation_deg,
             on_ground: told(inputs.airframe, now).on_ground.known() == Some(true),
-            servos: Servos::read(inputs, controller, now),
+            servos: Servos::read(inputs, controller, now, of),
             is_dark: displays == Displays::Dark,
             is_flight_dark: matches!(
                 displays,

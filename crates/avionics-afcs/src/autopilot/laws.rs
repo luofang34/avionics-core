@@ -239,6 +239,18 @@ impl Laws {
         bank.clamp(-limit_deg, limit_deg)
     }
 
+    /// Goes on from `commands`, with what was found out of the localizer until now. What the
+    /// aircraft does in the hands of the crew says nothing of that, nor whether it is on its course.
+    fn go_on_from(&mut self, commands: Commands, known: Option<Beam>) {
+        self.last = Some(commands);
+        self.settled = None;
+        if let (Some(beam), Some(known)) = (&mut self.beam, known)
+            && beam.course_deg == known.course_deg
+        {
+            beam.trim_deg = known.trim_deg;
+        }
+    }
+
     /// Moves from the last commands toward `asked` no faster than the servos may.
     fn limited(&mut self, asked: Commands, state: &State, dt_s: f64) -> Commands {
         let last = self.last.unwrap_or(Commands {
@@ -264,6 +276,7 @@ impl Autopilot {
         dt_s: f64,
     ) -> Commands {
         self.laws.follow(state, dt_s);
+        let known = self.laws.beam;
         let roll = self.roll(situation, state, heading_turn_deg, dt_s);
         let pitch = self.pitch(situation, state);
         let pitch = self.within_speeds(pitch, situation, state.air.as_ref());
@@ -273,7 +286,13 @@ impl Autopilot {
             roll_deg: roll.clamp(-greatest_deg, greatest_deg),
             pitch_deg: pitch.clamp(pitches.least, pitches.greatest),
         };
-        self.laws.limited(asked, state, dt_s)
+        let commands = self.laws.limited(asked, state, dt_s);
+        if !situation.servos.is_steered {
+            return commands;
+        }
+        let commands = self.beside_hand(commands, state);
+        self.laws.go_on_from(commands, known);
+        commands
     }
 
     fn roll(

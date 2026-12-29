@@ -80,6 +80,33 @@ pub(in crate::autopilot::tests) fn magnetic_deg(true_deg: f64) -> f64 {
     wrap_360(true_deg - VARIATION_DEG)
 }
 
+/// How the aircraft moves.
+#[derive(Clone, Copy)]
+pub(in crate::autopilot::tests) struct Motion {
+    pub(in crate::autopilot::tests) pitch_deg: f64,
+    pub(in crate::autopilot::tests) bank_deg: f64,
+    pub(in crate::autopilot::tests) airspeed_kt: f64,
+    pub(in crate::autopilot::tests) climb_fpm: f64,
+    pub(in crate::autopilot::tests) altitude_ft: f64,
+}
+
+/// Sets how the aircraft moves, on the way that it goes.
+pub(in crate::autopilot::tests) fn moves(inputs: &mut Inputs, motion: Motion) {
+    climbs(inputs, motion.altitude_ft, motion.climb_fpm);
+    let attitude = Attitude {
+        pitch: reads(motion.pitch_deg),
+        bank: reads(motion.bank_deg),
+        ..Attitude::default()
+    };
+    let air = AirData {
+        airspeed: reads(motion.airspeed_kt),
+        vertical_speed: reads(motion.climb_fpm),
+        ..AirData::default()
+    };
+    inputs.attitude = says(UnitKind::Attitude, attitude);
+    inputs.air = says(UnitKind::AirData, air);
+}
+
 /// Sets how fast the aircraft rolls along the runway.
 pub(in crate::autopilot::tests) fn rolls(inputs: &mut Inputs, airspeed_kt: f64) {
     let air = AirData {
@@ -175,6 +202,16 @@ pub(in crate::autopilot::tests) fn yoke(disconnect: bool, arm: bool) -> Option<M
     let body = Yoke {
         disconnect: Reading::told(disconnect),
         trim: Reading::told(switch),
+        ..Yoke::default()
+    };
+    says(UnitKind::Yoke, body)
+}
+
+/// The yoke with nothing held but the button to steer by hand, or not even that.
+pub(in crate::autopilot::tests) fn steers(is_held: bool) -> Option<Message<Yoke>> {
+    let body = Yoke {
+        disconnect: Reading::told(false),
+        steering: Reading::told(is_held),
         ..Yoke::default()
     };
     says(UnitKind::Yoke, body)

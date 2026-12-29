@@ -231,6 +231,7 @@ impl Autopilot {
             self.altitude_armed = None;
             self.reference.altitude_begun_ft = target;
             self.capture_as_vertical(Vertical::Altitude);
+            self.hand.has_levelled = situation.servos.is_steered;
         }
     }
 }

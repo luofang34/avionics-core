@@ -125,8 +125,13 @@ impl Autopilot {
         self.flashing.lateral = None;
         self.flashing.lost_lateral = None;
         if mode == Lateral::Roll {
-            self.reference.roll_deg = held_bank(self.of.get().banks.roll_hold, state.roll_deg);
+            self.keep_bank(state);
         }
+    }
+
+    /// Takes the present bank for the one that roll hold keeps.
+    pub(super) fn keep_bank(&mut self, state: &State) {
+        self.reference.roll_deg = held_bank(self.of.get().banks.roll_hold, state.roll_deg);
     }
 
     /// Makes `mode` active because the pilot asked for it. Its reference is what the
@@ -136,9 +141,16 @@ impl Autopilot {
         self.flashing.vertical = None;
         self.flashing.lost_vertical = None;
         self.flashing.reference = Some(Timer::new());
+        self.hand.has_levelled = false;
         let seeks = mode.seeks_altitude() && state.air.is_some();
         self.altitude_armed = seeks.then_some(Vertical::SelectedCapture);
         self.began_at_ft = state.air.map(|air| air.altitude_ft);
+        self.keep_present(state);
+    }
+
+    /// Takes what the aircraft does now for what the vertical mode keeps, if it keeps such a thing.
+    pub(super) fn keep_present(&mut self, state: &State) {
+        let mode = self.vertical;
         let (ranges, reference) = (self.of.get().ranges, &mut self.reference);
         if mode == Vertical::Pitch {
             reference.pitch_deg = begun(ranges.pitch_deg, state.pitch_deg);
