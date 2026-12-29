@@ -127,18 +127,28 @@ impl Row<'_> {
             Code::Rf => self.place("centre", [106, 111, 112, 114])?,
             _ => None,
         };
+        let is_heading = matches!(code, Code::Va | Code::Vd | Code::Vi | Code::Vm | Code::Vr);
         // A heading ends at no fix. The one it can be published with is where it begins, or only
         // the airport that it leads towards.
-        let fix = match code {
-            Code::Va | Code::Vd | Code::Vi | Code::Vm | Code::Vr => None,
-            _ => self.place("fix", [29, 34, 34, 36])?,
+        let fix = if is_heading {
+            None
+        } else {
+            self.place("fix", [29, 34, 34, 36])?
+        };
+        // It is held by the compass, also where a station tells when it ends.
+        let course_deg = |tenths| {
+            if is_heading {
+                self.true_heading_deg(tenths)
+            } else {
+                self.true_deg(tenths)
+            }
         };
         let is_bearing = matches!(code, Code::Cr | Code::Vr);
         let course = number(self.record, 70, 74);
         let bearing = number(self.record, 62, 66).filter(|_| is_bearing);
         Ok(Given {
             fix,
-            course_deg: course.map(|tenths| self.true_deg(tenths)).transpose()?,
+            course_deg: course.map(course_deg).transpose()?,
             turn: match byte(self.record, 43) {
                 b'L' => Some(Side::Left),
                 b'R' => Some(Side::Right),
@@ -220,10 +230,17 @@ impl Row<'_> {
     /// variation of the station it is flown by, or else of the airport.
     fn true_deg(&self, tenths: f64) -> Result<f64, LegProblem> {
         let of_station = self.station().and_then(|station| station.variation_deg);
-        let of_airport = || self.places.variation_deg(self.airport()?);
-        let variation_deg = of_station
-            .or_else(of_airport)
-            .ok_or(LegProblem::Variation)?;
+        match of_station {
+            Some(variation_deg) => Ok(wrap_360(tenths / 10.0 + variation_deg)),
+            None => self.true_heading_deg(tenths),
+        }
+    }
+
+    /// The same with the variation of the airport, where the compass is.
+    fn true_heading_deg(&self, tenths: f64) -> Result<f64, LegProblem> {
+        let of_airport = self.airport();
+        let of_airport = of_airport.and_then(|airport| self.places.variation_deg(airport));
+        let variation_deg = of_airport.ok_or(LegProblem::Variation)?;
         Ok(wrap_360(tenths / 10.0 + variation_deg))
     }
 }

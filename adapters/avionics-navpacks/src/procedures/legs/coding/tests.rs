@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use alloc::vec::Vec;
 
-use avionics_base::legs::Code;
+use avionics_base::legs::{By, Code, End, Path};
 use avionics_base::navdata::AltitudeLimit;
 
 use super::{LegProblem, altitude};
@@ -57,6 +57,33 @@ fn a_heading_leads_to_no_fix() {
         assert_eq!(legs[1].leg.code(), Code::Vm);
         assert_eq!((&legs[1].point, legs[1].leg.fix()), (&None, None));
     }
+}
+
+/// The range is set 9 degrees east of true north, and at the airport the compass points 10 degrees
+/// east of it.
+#[test]
+fn a_heading_is_flown_by_the_compass_until_the_radial_of_a_station() {
+    let of = |sequence| ["QQAA", "D", "RADIA1", "1RW09", sequence];
+    let by_range = [(50, "QQV QQ"), (78, "D ")];
+    let to_radial = [&by_range[..], &[(62, "2100"), (70, "0600")]].concat();
+    let to_range = [&by_range[..], &[(70, "0600")]].concat();
+    let mut all = records();
+    all.extend([
+        leg(of("010"), "", "VR", &to_radial),
+        leg(of("020"), "QQV  QQD", "CF", &to_range),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let legs = procedures.legs("QQAA", "RADIA1.RW09", None).unwrap();
+    let [heading, course] = &legs.unwrap()[..] else {
+        panic!("there are two legs");
+    };
+    assert_eq!(*heading.leg.path(), Path::Heading { deg: 70.0 });
+    let End::Radial { deg, .. } = *heading.leg.end() else {
+        panic!("a radial ends it");
+    };
+    assert!((deg - 219.0).abs() < 1e-9, "{deg}");
+    let by = By::To;
+    assert_eq!(*course.leg.path(), Path::Course { deg: 69.0, by });
 }
 
 #[test]
