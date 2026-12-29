@@ -13,7 +13,7 @@ use alloc::collections::BTreeMap;
 
 use avionics_base::navdata::ApproachGuidance;
 
-use super::legs::{ProcedureName, byte, number, text};
+use super::legs::{ProcedureName, byte, slope_deg, text};
 
 /// Service levels by approach.
 #[derive(Debug, Clone, Default)]
@@ -102,7 +102,8 @@ fn record(line: &[u8]) -> Option<(ProcedureName, Record)> {
 /// Whether a line has a descent angle, in hundredths of a degree below the horizon. Zero says
 /// that there is none.
 fn has_angle(line: &[u8]) -> bool {
-    number(line, 102, 106).is_some_and(|angle| angle < 0.0)
+    let angle = line.get(102..106).and_then(slope_deg);
+    angle.is_some_and(|angle| angle < 0.0)
 }
 
 /// The best level a level record authorizes.

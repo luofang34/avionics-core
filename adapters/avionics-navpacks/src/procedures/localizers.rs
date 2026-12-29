@@ -13,7 +13,7 @@ use alloc::vec::Vec;
 
 use avionics_base::navdata::{AirportFrequency, FrequencyUse};
 
-use super::legs::{byte, number, text, vhf_khz};
+use super::legs::{byte, figures, text, vhf_khz};
 
 /// The localizers of a file by their airports, each in the order of the runways.
 #[derive(Debug, Clone, Default)]
@@ -92,9 +92,9 @@ impl Localizer {
         Some(Self {
             end: end.to_owned(),
             ident: text(line, 13, 17).to_owned(),
-            khz: vhf_khz(line)?,
+            khz: vhf_khz(line.get(22..27)?)?,
             category: byte(line, 17),
-            course_deg: number(line, 51, 55).map(|tenths| tenths / 10.0),
+            course_deg: figures(line.get(51..55)?).map(|tenths| tenths / 10.0),
         })
     }
 

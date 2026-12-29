@@ -227,14 +227,23 @@ impl NavDb for Procedures {
 
     fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
         self.covers(ident)?;
-        Ok(self.published.path_point(ident, key))
+        let point = self.published.path_point(ident, key);
+        point.map_err(|_| NavDbError::Unreadable)
     }
 
     fn localizer(&self, ident: &str, near: LatLon) -> Result<Option<LatLon>, NavDbError> {
         if !near.is_on_earth() {
             return Err(NavDbError::NotCovered);
         }
-        let antennas = self.published.localizers(ident).iter().copied();
-        Ok(antennas.min_by(|a, b| a.distance_nm(near).total_cmp(&b.distance_nm(near))))
+        let mut nearest: Option<LatLon> = None;
+        for antenna in self.published.localizers(ident) {
+            // The damaged one can be the one that is asked for.
+            let at = antenna.map_err(|_| NavDbError::Unreadable)?;
+            let is_nearer = |other: LatLon| at.distance_nm(near) < other.distance_nm(near);
+            if nearest.is_none_or(is_nearer) {
+                nearest = Some(at);
+            }
+        }
+        Ok(nearest)
     }
 }

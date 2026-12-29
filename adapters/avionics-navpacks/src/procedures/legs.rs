@@ -4,6 +4,7 @@
 //! end at.
 
 mod coding;
+mod columns;
 mod joined;
 mod path_points;
 mod places;
@@ -25,6 +26,7 @@ use super::{COMMON_PHASE, ENROUTE_PHASE, RUNWAY_PHASE, SatelliteChannel};
 
 pub use coding::LegProblem;
 pub(super) use coding::PublishedLeg;
+pub(super) use columns::{Damaged, byte, figures, slope_deg, text, vhf_khz};
 use path_points::PathPoints;
 use places::Places;
 
@@ -143,8 +145,8 @@ impl PublishedLegs {
     /// Whether the file tells of `airport`, also of one that has no procedure.
     pub(super) fn has_airport(&self, airport: &str) -> bool {
         let known = |airport: [u8; 4]| {
-            let at = |section| self.places.fix(section, &airport, *b"  ", airport);
-            at(*b"PA").or_else(|| at(*b"HA")).is_some()
+            let has = |section| self.places.has(section, &airport, *b"  ", airport);
+            has(*b"PA") || has(*b"HA")
         };
         padded(airport).is_some_and(known)
     }
@@ -152,10 +154,8 @@ impl PublishedLegs {
     /// Whether the airport of a procedure has the runway `end`.
     pub(super) fn has_runway(&self, name: ProcedureName, end: &str) -> bool {
         let ident = format!("RW{end}");
-        let runway = self
-            .places
-            .fix(*b"PG", ident.as_bytes(), *b"  ", name.airport);
-        runway.is_some()
+        self.places
+            .has(*b"PG", ident.as_bytes(), *b"  ", name.airport)
     }
 
     /// The best service level of an approach that satellites guide.
@@ -163,15 +163,19 @@ impl PublishedLegs {
         self.levels.of(approach)
     }
 
-    /// The antennas of the localizers `ident`.
-    pub(super) fn localizers(&self, ident: &str) -> &[LatLon] {
+    /// The antennas of the localizers `ident`, and what is damaged of them.
+    pub(super) fn localizers(&self, ident: &str) -> &[Result<LatLon, Damaged>] {
         self.places.localizers(ident)
     }
 
     /// The path point of the approach `ident` of `airport`.
-    pub(super) fn path_point(&self, airport: &str, ident: &str) -> Option<PathPoint> {
-        let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident)?;
-        self.path_points.of(approach)
+    pub(super) fn path_point(
+        &self,
+        airport: &str,
+        ident: &str,
+    ) -> Result<Option<PathPoint>, Damaged> {
+        let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident);
+        approach.map_or(Ok(None), |approach| self.path_points.of(approach))
     }
 
     /// The channel of the approach `ident` of `airport`.
@@ -308,28 +312,4 @@ fn padded<const N: usize>(name: &str) -> Option<[u8; N]> {
 
 fn shown(name: &[u8]) -> String {
     String::from_utf8_lossy(name).trim_end().to_owned()
-}
-
-/// The byte in a column counted from zero; a blank where the line is shorter.
-pub(super) fn byte(line: &[u8], column: usize) -> u8 {
-    line.get(column).copied().unwrap_or(b' ')
-}
-
-/// The text between two columns counted from zero, without the blanks around it. Nothing where the
-/// line is shorter.
-pub(super) fn text(line: &[u8], first: usize, end: usize) -> &str {
-    let columns = line.get(first..end).unwrap_or_default();
-    core::str::from_utf8(columns).unwrap_or_default().trim()
-}
-
-/// The whole number between two columns.
-pub(super) fn number(line: &[u8], first: usize, end: usize) -> Option<f64> {
-    let digits = text(line, first, end);
-    let number = digits.parse::<i32>().ok()?;
-    Some(f64::from(number))
-}
-
-/// The frequency of a range or a localizer, `11170` for 111.7 megahertz.
-pub(super) fn vhf_khz(line: &[u8]) -> Option<u32> {
-    text(line, 22, 27).parse::<u32>().ok()?.checked_mul(10)
 }

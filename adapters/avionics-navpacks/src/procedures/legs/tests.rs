@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Procedures as published, leg by leg.
 
+mod damaged;
 mod flown;
 mod minimums;
 mod whole_file;

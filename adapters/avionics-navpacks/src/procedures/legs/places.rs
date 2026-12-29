@@ -12,7 +12,8 @@ use alloc::vec::Vec;
 
 use avionics_base::earth::LatLon;
 
-use super::{byte, number, text, vhf_khz};
+use super::columns::{self, Damaged, between, figures, filled};
+use super::{byte, text, vhf_khz};
 
 /// A name in the file: the section it is in, its identifier, the region, and for a name that
 /// only one airport knows, that airport.
@@ -51,11 +52,11 @@ pub(in crate::procedures) struct Facts {
 /// The fixes, stations and airports of a file.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Places {
-    fixes: BTreeMap<Name, LatLon>,
-    stations: BTreeMap<([u8; 4], [u8; 2]), Station>,
+    fixes: BTreeMap<Name, Result<LatLon, Damaged>>,
+    stations: BTreeMap<([u8; 4], [u8; 2]), Result<Station, Damaged>>,
     variations: BTreeMap<[u8; 4], f64>,
     facts: BTreeMap<Name, Facts>,
-    localizers: BTreeMap<String, Vec<LatLon>>,
+    localizers: BTreeMap<String, Vec<Result<LatLon, Damaged>>>,
 }
 
 impl Places {
@@ -87,46 +88,58 @@ impl Places {
             return None;
         }
         let airport = line.get(6..10)?.try_into().ok()?;
-        let at = position(line.get(32..51)?, 9);
         let region = line.get(19..21)?.try_into().ok()?;
         let ident = match kind {
             Kind::Waypoint | Kind::Runway => line.get(13..18)?,
             Kind::Beacon | Kind::Station | Kind::Localizer => line.get(13..17)?,
             Kind::Airport => line.get(6..10)?,
         };
-        match kind {
+        let facts = facts(line, kind);
+        let at = facts.as_ref().map_err(|damaged| *damaged);
+        let at = at.and_then(|_| position_at(line, 32));
+        let at = match kind {
             Kind::Station => {
-                let distance_at = position(line.get(55..74)?, 9);
-                let station = Station {
-                    at: at.or(distance_at)?,
-                    distance_at: distance_at.or(at)?,
-                    variation_deg: variation(line.get(74..79)?),
-                    of_localizer: byte(line, 28) == b'I',
-                };
-                let ident = ident.try_into().ok()?;
-                self.stations.insert((ident, region), station);
+                let station = at.and_then(|at| station(line, at)).transpose()?;
+                self.stations
+                    .insert((ident.try_into().ok()?, region), station);
+                Some(station.map(|station| station.at))
             }
             Kind::Airport => {
-                if let Some(variation_deg) = variation(line.get(51..56)?) {
-                    self.variations.insert(airport, variation_deg);
-                }
+                let variation = filled(between(line, 51, 56), columns::variation_deg);
+                // Where it is damaged the airport has none, and no course is made with it.
+                let variation = variation.ok().flatten();
+                self.variations.extend(variation.map(|deg| (airport, deg)));
+                at.transpose()
             }
             Kind::Localizer => {
-                if let Some(antenna) = at {
-                    let ident = text(line, 13, 17).to_owned();
-                    self.localizers.entry(ident).or_default().push(antenna);
-                }
+                let ident = text(line, 13, 17).to_owned();
+                let antennas = self.localizers.entry(ident).or_default();
+                antennas.extend(at.transpose());
+                at.transpose()
             }
-            Kind::Waypoint | Kind::Runway | Kind::Beacon => {}
-        }
+            Kind::Waypoint | Kind::Runway | Kind::Beacon => at.transpose(),
+        };
         let name = Name::new(section, ident, region, airport)?;
-        self.fixes
-            .insert(name, at.or(position(line.get(55..74)?, 9))?);
-        self.facts.extend(facts(line, kind).map(|it| (name, it)));
+        self.fixes.insert(name, at?);
+        self.facts
+            .extend(facts.ok().flatten().map(|facts| (name, facts)));
         Some(())
     }
 
-    /// The place `ident` of `region` in `section`, for a leg at `airport`.
+    /// Whether the file has that place, also where its line cannot be read.
+    pub(super) fn has(
+        &self,
+        section: [u8; 2],
+        ident: &[u8],
+        region: [u8; 2],
+        airport: [u8; 4],
+    ) -> bool {
+        let name = Name::new(section, ident, region, airport);
+        name.is_some_and(|name| self.fixes.contains_key(&name))
+    }
+
+    /// The place `ident` of `region` in `section`, for a leg at `airport`. None also where its line
+    /// cannot be read.
     pub(super) fn fix(
         &self,
         section: [u8; 2],
@@ -135,7 +148,7 @@ impl Places {
         airport: [u8; 4],
     ) -> Option<LatLon> {
         let name = Name::new(section, ident, region, airport)?;
-        self.fixes.get(&name).copied()
+        self.fixes.get(&name)?.ok()
     }
 
     /// What there is of that place beside where it is.
@@ -151,12 +164,16 @@ impl Places {
 
     /// The station `ident` of `region`. A localizer's distance equipment stands in the file
     /// as a station of the same name.
-    pub(super) fn station(&self, ident: [u8; 4], region: [u8; 2]) -> Option<Station> {
+    pub(super) fn station(
+        &self,
+        ident: [u8; 4],
+        region: [u8; 2],
+    ) -> Option<Result<Station, Damaged>> {
         self.stations.get(&(ident, region)).copied()
     }
 
     /// The antennas of the localizers `ident`. Several airports have one of the same name.
-    pub(super) fn localizers(&self, ident: &str) -> &[LatLon] {
+    pub(super) fn localizers(&self, ident: &str) -> &[Result<LatLon, Damaged>] {
         self.localizers.get(ident).map_or(&[], Vec::as_slice)
     }
 
@@ -199,25 +216,43 @@ impl Name {
     }
 }
 
-fn facts(line: &[u8], kind: Kind) -> Option<Facts> {
-    let station = |khz| Facts {
-        name: text(line, 93, 123).to_owned(),
-        khz,
-        elevation_ft: None,
+/// The station of a `line`, whose bearings are measured from `at`. One that has only its distance
+/// equipment is where that is.
+fn station(line: &[u8], at: Option<LatLon>) -> Result<Option<Station>, Damaged> {
+    let distance_at = position_at(line, 55)?;
+    let variation_deg = filled(between(line, 74, 79), columns::variation_deg)?;
+    let places = at.or(distance_at).zip(distance_at.or(at));
+    Ok(places.map(|(at, distance_at)| Station {
+        at,
+        distance_at,
+        variation_deg,
+        of_localizer: byte(line, 28) == b'I',
+    }))
+}
+
+fn facts(line: &[u8], kind: Kind) -> Result<Option<Facts>, Damaged> {
+    let station = |khz: fn(&[u8]) -> Option<u32>| {
+        Ok(Some(Facts {
+            name: text(line, 93, 123).to_owned(),
+            khz: filled(between(line, 22, 27), khz)?,
+            elevation_ft: None,
+        }))
     };
     match kind {
-        Kind::Station => Some(station(vhf_khz(line))),
-        // Tenths of kilohertz.
-        Kind::Beacon => {
-            let tenths = text(line, 22, 27).parse::<u32>().ok();
-            Some(station(tenths.map(|tenths| tenths / 10)))
-        }
-        Kind::Runway => Some(Facts {
-            elevation_ft: number(line, 66, 71),
+        Kind::Station => station(vhf_khz),
+        Kind::Beacon => station(columns::beacon_khz),
+        Kind::Runway => Ok(Some(Facts {
+            elevation_ft: filled(between(line, 66, 71), columns::height)?,
             ..Facts::default()
-        }),
-        Kind::Waypoint | Kind::Localizer | Kind::Airport => None,
+        })),
+        Kind::Waypoint | Kind::Localizer | Kind::Airport => Ok(None),
     }
+}
+
+/// The place in the columns of a `line` from `first`.
+fn position_at(line: &[u8], first: usize) -> Result<Option<LatLon>, Damaged> {
+    let columns = between(line, first, first.saturating_add(19));
+    filled(columns, |columns| position(columns, 9))
 }
 
 /// `N39404054W075362399`: degrees, minutes, seconds and hundredths, or finer parts of them. The
@@ -226,35 +261,24 @@ pub(super) fn position(columns: &[u8], north: usize) -> Option<LatLon> {
     let (north, east) = columns.split_at_checked(north)?;
     let lat_deg = angle(north, 2, (b'N', b'S'))?;
     let lon_deg = angle(east, 3, (b'E', b'W'))?;
-    Some(LatLon::new(lat_deg, lon_deg))
+    let at = LatLon::new(lat_deg, lon_deg);
+    at.is_on_earth().then_some(at)
 }
 
 fn angle(columns: &[u8], degrees: usize, (plus, minus): (u8, u8)) -> Option<f64> {
     let (side, digits) = columns.split_first()?;
-    let digits = core::str::from_utf8(digits).ok()?;
     let (whole, rest) = digits.split_at_checked(degrees)?;
     let (minutes, seconds) = rest.split_at_checked(2)?;
     let parts = (2..seconds.len()).fold(1.0, |parts, _| parts * 10.0);
-    let number = |digits: &str| digits.parse::<u32>().ok().map(f64::from);
-    let size = number(whole)? + number(minutes)? / 60.0 + number(seconds)? / (3_600.0 * parts);
+    let sixtieths = |of: Option<f64>| of.filter(|size| *size < 60.0);
+    let minutes = sixtieths(figures(minutes))?;
+    let seconds = sixtieths(figures(seconds).map(|size| size / parts))?;
+    let size = figures(whole)? + minutes / 60.0 + seconds / 3_600.0;
     if *side == plus {
         Some(size)
     } else if *side == minus {
         Some(-size)
     } else {
         None
-    }
-}
-
-/// `W0110`: tenths of a degree, east positive. `T` is a zero set to true north.
-fn variation(columns: &[u8]) -> Option<f64> {
-    let (side, digits) = columns.split_first()?;
-    let tenths: u32 = core::str::from_utf8(digits).ok()?.parse().ok()?;
-    let size = f64::from(tenths) / 10.0;
-    match side {
-        b'E' => Some(size),
-        b'W' => Some(-size),
-        b'T' => Some(0.0),
-        _ => None,
     }
 }

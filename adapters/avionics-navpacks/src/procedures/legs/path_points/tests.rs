@@ -6,12 +6,13 @@ use alloc::borrow::ToOwned;
 use alloc::vec::Vec;
 
 use avionics_base::earth::LatLon;
+use avionics_base::navdata::PathPoint;
 
-use super::super::PublishedLegs;
 use super::super::tests::LEG_TEXT;
+use super::super::{Damaged, PublishedLegs};
 
 /// The path point of the runway 01 of Wilmington, with `from` changed to `to` in its lines.
-fn wilmington((from, to): (&str, &str)) -> Option<avionics_base::navdata::PathPoint> {
+fn wilmington((from, to): (&str, &str)) -> Result<Option<PathPoint>, Damaged> {
     let text = core::str::from_utf8(LEG_TEXT).expect("it is text");
     let lines = text.lines().map(|line| {
         if line.starts_with("SUSAP KILGK6PR01") {
@@ -26,9 +27,14 @@ fn wilmington((from, to): (&str, &str)) -> Option<avionics_base::navdata::PathPo
     published.path_point("KILG", "R01")
 }
 
+fn read(change: (&str, &str)) -> PathPoint {
+    let point = wilmington(change).expect("it is readable");
+    point.expect("it leads to the runway")
+}
+
 #[test]
 fn a_path_point_has_the_threshold_the_angle_and_the_height_over_it() {
-    let point = wilmington(("", "")).expect("it has one");
+    let point = read(("", ""));
     let threshold = LatLon::new(39.669_291_8, -75.603_823_3);
     assert!(point.threshold.distance_nm(threshold) < 0.000_1);
     let course = point.threshold.course_deg(point.beyond);
@@ -47,10 +53,10 @@ fn a_path_point_has_the_threshold_the_angle_and_the_height_over_it() {
 #[test]
 fn what_a_path_point_does_not_have_is_not_made_up() {
     // Without vertical guidance its angle is nought.
-    let level = wilmington(("0300N3941", "0000N3941")).expect("it leads to the runway");
+    let level = read(("0300N3941", "0000N3941"));
     assert_eq!(level.angle_deg, None);
     // 52.4 metres.
-    let metres = wilmington(("000524F", "000524M")).expect("it leads to the runway");
+    let metres = read(("000524F", "000524M"));
     assert!((metres.crossing_ft - 171.92).abs() < 0.01);
     for damaged in [
         ("+00229LPV", "      LPV"),
@@ -58,7 +64,7 @@ fn what_a_path_point_does_not_have_is_not_made_up() {
         ("000524F", "000524X"),
         ("10650", "1O650"),
     ] {
-        assert_eq!(wilmington(damaged), None, "{damaged:?}");
+        assert_eq!(wilmington(damaged), Err(Damaged), "{damaged:?}");
     }
 }
 

@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 use alloc::borrow::ToOwned;
 
-use super::{Facts, Places};
+use avionics_base::earth::LatLon;
+
+use super::{Facts, Places, position};
 use crate::procedures::tests::made_up::record;
 
 fn facts(words: &[(usize, &str)], section: [u8; 2], ident: &[u8]) -> Option<Facts> {
@@ -50,4 +52,27 @@ fn the_end_of_a_runway_has_its_elevation_and_a_fix_has_nothing() {
     assert_eq!(facts(&runway, *b"PG", b"RW09 "), Some(threshold));
     let fix = [(4, "EA"), (13, "ALFAA"), (19, "QQ0"), (22, "11340")];
     assert_eq!(facts(&fix, *b"EA", b"ALFAA"), None);
+}
+
+#[test]
+fn a_place_lies_on_the_earth() {
+    let read = |columns: &str| position(columns.as_bytes(), 9);
+    let at = |lat, lon| Some(LatLon::new(lat, lon));
+    assert_eq!(read("N90000000E180000000"), at(90.0, 180.0));
+    assert_eq!(read("S89300000W179300000"), at(-89.5, -179.5));
+    assert!(read("N00595999W000595999").is_some());
+    for nowhere in [
+        "N90000001E000000000",
+        "N00000000W180000001",
+        "N99400000W030000000",
+        "N10600000W030000000",
+        "N10006000W030000000",
+        "N10000000W030600000",
+        "N10000000W030006000",
+        "N10+00000W030000000",
+        "N1000000 W030000000",
+        "X10000000W030000000",
+    ] {
+        assert_eq!(read(nowhere), None, "{nowhere}");
+    }
 }

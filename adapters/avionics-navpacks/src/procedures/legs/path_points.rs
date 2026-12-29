@@ -15,14 +15,15 @@ use alloc::string::String;
 use avionics_base::earth::{FEET_PER_METRE, LatLon};
 use avionics_base::navdata::PathPoint;
 
+use super::columns::{between, five_figures, height};
 use super::places::position;
-use super::{ProcedureName, SatelliteChannel, byte, number};
+use super::{Damaged, ProcedureName, SatelliteChannel, byte, figures};
 
 /// The path points of a file, by their approaches.
 #[derive(Debug, Clone, Default)]
 pub(super) struct PathPoints {
-    paths: BTreeMap<ProcedureName, Path>,
-    elevations_ft: BTreeMap<ProcedureName, f64>,
+    paths: BTreeMap<ProcedureName, Result<Path, Damaged>>,
+    elevations_ft: BTreeMap<ProcedureName, Result<f64, Damaged>>,
     /// What the first line calls the path, and the channel in the second.
     idents: BTreeMap<ProcedureName, String>,
     channels: BTreeMap<ProcedureName, u32>,
@@ -49,14 +50,16 @@ impl PathPoints {
             return;
         };
         if byte(line, 26) == b'2' {
-            let elevation = number(line, 40, 46).map(|decimetres| decimetres / 10.0);
-            let elevation_ft = elevation.map(|metres| metres * FEET_PER_METRE);
+            let elevation = between(line, 40, 46);
+            let above = elevation.strip_prefix(b"+");
+            let decimetres = above.map_or_else(|| height(elevation), figures);
+            let elevation_ft = decimetres.map(|size| size / 10.0 * FEET_PER_METRE);
             self.elevations_ft
-                .extend(elevation_ft.map(|ft| (approach, ft)));
+                .insert(approach, elevation_ft.ok_or(Damaged));
             self.channels
                 .extend(channel(line).map(|channel| (approach, channel)));
         } else {
-            self.paths.extend(path(line).map(|path| (approach, path)));
+            self.paths.insert(approach, path(line).ok_or(Damaged));
             self.idents
                 .extend(ident(line).map(|ident| (approach, ident)));
         }
@@ -70,24 +73,27 @@ impl PathPoints {
         })
     }
 
-    /// That of `approach`, where both of its lines could be read.
-    pub(super) fn of(&self, approach: ProcedureName) -> Option<PathPoint> {
-        let path = self.paths.get(&approach)?;
-        Some(PathPoint {
+    /// That of `approach`, where the file has both of its lines.
+    pub(super) fn of(&self, approach: ProcedureName) -> Result<Option<PathPoint>, Damaged> {
+        let elevation_ft = self.elevations_ft.get(&approach);
+        let Some((path, elevation_ft)) = self.paths.get(&approach).zip(elevation_ft) else {
+            return Ok(None);
+        };
+        let (path, elevation_ft) = ((*path)?, (*elevation_ft)?);
+        Ok(Some(PathPoint {
             threshold: path.threshold,
-            elevation_ft: *self.elevations_ft.get(&approach)?,
+            elevation_ft,
             beyond: path.beyond,
             crossing_ft: path.crossing_ft,
             angle_deg: path.angle_deg,
             half_width_ft: path.half_width_ft,
-        })
+        }))
     }
 }
 
 /// Its channel has five figures; a file has nought where there is none.
 fn channel(line: &[u8]) -> Option<u32> {
-    let digits = core::str::from_utf8(line.get(56..61)?).ok()?;
-    let channel: u32 = digits.parse().ok()?;
+    let channel = five_figures(between(line, 56, 61))?;
     (channel > 0).then_some(channel)
 }
 
@@ -97,8 +103,9 @@ fn ident(line: &[u8]) -> Option<String> {
 }
 
 fn path(line: &[u8]) -> Option<Path> {
-    let crossing = number(line, 102, 108)? / 10.0;
-    let angle_deg = number(line, 66, 70)? / 100.0;
+    let number = |first, end| figures(between(line, first, end));
+    let crossing = number(102, 108)? / 10.0;
+    let angle_deg = number(66, 70)? / 100.0;
     Some(Path {
         threshold: position(line.get(37..60)?, 11)?,
         beyond: position(line.get(70..93)?, 11)?,
@@ -108,6 +115,6 @@ fn path(line: &[u8]) -> Option<Path> {
             _ => return None,
         },
         angle_deg: (angle_deg > 0.0).then_some(angle_deg),
-        half_width_ft: number(line, 93, 98)? / 100.0 * FEET_PER_METRE,
+        half_width_ft: number(93, 98)? / 100.0 * FEET_PER_METRE,
     })
 }
