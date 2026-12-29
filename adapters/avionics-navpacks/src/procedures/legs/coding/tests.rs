@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+use alloc::vec::Vec;
+
+use avionics_base::navdata::AltitudeLimit;
+
+use super::{LegProblem, altitude};
+use crate::procedures::Procedures;
+use crate::procedures::tests::made_up::{file, leg, record, records};
+
+#[test]
+fn the_mark_of_an_altitude_says_whether_it_is_a_minimum() {
+    let told = |mark: &str, second: &str| {
+        let words = [(82, mark), (84, "09000"), (89, second)];
+        altitude(record(&words).as_bytes())
+    };
+    for mark in ["+", "H", "J", "V"] {
+        let minimum = Some(AltitudeLimit::AtOrAbove(9_000.0));
+        assert_eq!(told(mark, "08000"), Ok(minimum), "{mark}");
+    }
+    for mark in ["-", "Y"] {
+        let maximum = Some(AltitudeLimit::AtOrBelow(9_000.0));
+        assert_eq!(told(mark, "     "), Ok(maximum), "{mark}");
+    }
+    for mark in [" ", "@", "G", "I", "X"] {
+        let exact = Some(AltitudeLimit::At(9_000.0));
+        assert_eq!(told(mark, "08000"), Ok(exact), "{mark}");
+    }
+    let between = Some(AltitudeLimit::Between(8_000.0, 9_000.0));
+    assert_eq!(told("B", "08000"), Ok(between));
+    for (mark, second) in [("B", "     "), ("Z", "08000")] {
+        let mark_read = mark.chars().next().unwrap();
+        assert_eq!(
+            told(mark, second),
+            Err(LegProblem::Altitude { mark: mark_read })
+        );
+    }
+}
+
+#[test]
+fn an_altitude_to_cross_on_the_final_approach_is_no_minimum() {
+    let of = |sequence| ["QQAA", "F", "L09", "L", sequence];
+    let limit = |mark, feet, role| [(42, role), (82, mark), (84, feet)];
+    let approach = [
+        leg(of("010"), "ALFAAQQPC", "IF", &limit("+", "03000", "I")),
+        leg(of("020"), "BRAVOQQPC", "TF", &limit(" ", "02000", "F")),
+        leg(of("030"), "RW09 QQPG", "TF", &limit("-", "00150", "M")),
+    ];
+    let mut all = records();
+    all.extend(approach);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let legs = procedures.legs("QQAA", "L09", None).unwrap().unwrap();
+    let limits: Vec<_> = legs.iter().filter_map(|leg| leg.leg.altitude).collect();
+    assert_eq!(
+        limits,
+        [
+            AltitudeLimit::AtOrAbove(3_000.0),
+            AltitudeLimit::At(2_000.0),
+            AltitudeLimit::AtOrBelow(150.0),
+        ]
+    );
+}

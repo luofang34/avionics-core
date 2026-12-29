@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::{Code, Fix, Leg, Path};
-use avionics_base::navdata::{AltitudeLimit, FixRole};
+use avionics_base::navdata::FixRole;
 
 use super::coding::PublishedLeg;
 
@@ -144,13 +144,6 @@ fn with_roles(core: Vec<PublishedLeg>) -> Vec<PublishedLeg> {
         } else {
             FixRole::Enroute
         };
-        // Before the missed approach point an altitude next to the height of a glide path is
-        // a minimum.
-        if !is_past_final(leg.role)
-            && let Some(AltitudeLimit::At(feet)) = leg.altitude
-        {
-            leg.altitude = Some(AltitudeLimit::AtOrAbove(feet));
-        }
         // The missed approach begins behind its point, never beside it.
         leg.overfly |= leg.role == FixRole::MissedApproachPoint;
         on_final |= leg.role == FixRole::Final;

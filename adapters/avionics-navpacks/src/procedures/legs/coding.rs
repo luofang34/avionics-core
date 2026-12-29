@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! A leg out of the columns of its record.
 
+#[cfg(test)]
+mod tests;
+
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 
@@ -33,6 +36,12 @@ pub enum LegProblem {
     /// Neither its station nor its airport has a magnetic variation.
     #[error("nothing tells the magnetic variation of its course")]
     Variation,
+    /// Nobody can say whether its altitude is a minimum.
+    #[error("its altitude has the mark {mark:?}, which says nothing")]
+    Altitude {
+        /// The mark.
+        mark: char,
+    },
     /// Something its kind cannot be without is blank.
     #[error("it does not have its {lacking:?}")]
     Lacks {
@@ -75,7 +84,7 @@ pub(super) fn published(record: &[u8], places: &Places) -> Result<PublishedLeg, 
     // The altitude that ends a leg is no limit at its fix.
     leg.altitude = match code {
         Code::Ca | Code::Fa | Code::Va | Code::Ha => None,
-        _ => altitude(record),
+        _ => altitude(record)?,
     };
     leg.speed = speed(record);
     leg.angle_deg = number(record, 102, 106)
@@ -231,16 +240,23 @@ fn feet(record: &[u8], first: usize) -> Option<f64> {
     number(record, first, first + 5)
 }
 
-/// The marks other than these tell what a second altitude is for; the first is a minimum
-/// or an altitude to cross, which the place of the leg in its procedure decides.
-fn altitude(record: &[u8]) -> Option<AltitudeLimit> {
-    let first = feet(record, 84)?;
-    Some(match (byte(record, 82), feet(record, 89)) {
-        (b'+', _) => AltitudeLimit::AtOrAbove(first),
-        (b'-', _) => AltitudeLimit::AtOrBelow(first),
+/// The letters say of the first altitude the same as one of the signs, and of a second one that it
+/// is on the glide path or on the way down to a step.
+fn altitude(record: &[u8]) -> Result<Option<AltitudeLimit>, LegProblem> {
+    let Some(first) = feet(record, 84) else {
+        return Ok(None);
+    };
+    let mark = byte(record, 82);
+    Ok(Some(match (mark, feet(record, 89)) {
+        (b'+' | b'H' | b'J' | b'V', _) => AltitudeLimit::AtOrAbove(first),
+        (b'-' | b'Y', _) => AltitudeLimit::AtOrBelow(first),
+        (b' ' | b'@' | b'G' | b'I' | b'X', _) => AltitudeLimit::At(first),
         (b'B', Some(second)) => AltitudeLimit::Between(first.min(second), first.max(second)),
-        _ => AltitudeLimit::At(first),
-    })
+        _ => {
+            let mark = char::from(mark);
+            return Err(LegProblem::Altitude { mark });
+        }
+    }))
 }
 
 fn speed(record: &[u8]) -> Option<LegSpeed> {
