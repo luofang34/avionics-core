@@ -5,64 +5,13 @@
 //! The sections are those of the pilot's guide 190-02472-00 Rev. G, and of the supplement
 //! 190-02291-02 Rev. 11.
 
-use avionics_base::command::carry_out;
-use avionics_base::step::Clock;
-use avionics_base::time::{STEP, Time};
+use avionics_base::time::STEP;
 
-use super::super::Autopilot;
-use super::given::{self, NOW, cruise, servos};
-use crate::inputs::{Controller, Given, Inputs};
-use crate::installation::Installation;
+use super::flight::Flight;
+use crate::inputs::Controller;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::{Key, Refusal};
-use crate::shown::{Disconnected, ServoTest, Shown};
-
-/// An autopilot in level flight, and its time.
-struct Flight {
-    autopilot: Autopilot,
-    clock: Clock,
-    now: Time,
-    inputs: Inputs,
-}
-
-impl Flight {
-    fn of(installation: Installation) -> Self {
-        let mut flight = Self {
-            autopilot: Autopilot::tested(installation.checked().unwrap()),
-            clock: Clock::new(),
-            now: NOW,
-            inputs: cruise(),
-        };
-        flight.step();
-        flight
-    }
-
-    /// Flies on by a step, with all that is read as it was.
-    fn step(&mut self) {
-        self.now = self.now.after(STEP);
-        self.inputs = given::read_anew(&self.inputs, self.now);
-        let tick = self.clock.tick(self.now).unwrap();
-        let _answer = self.autopilot.step(&tick, &self.inputs);
-    }
-
-    fn press(&mut self, key: Key) -> Result<(), Refusal> {
-        let given = Given {
-            now: self.now,
-            inputs: &self.inputs,
-        };
-        carry_out(&mut self.autopilot, &key, &given).map(|_| ())
-    }
-
-    fn shown(&self) -> Shown {
-        self.autopilot.shown()
-    }
-
-    /// The servos are ready, or are not, from the next step on.
-    fn find_servos(&mut self, are_ready: bool) {
-        self.inputs.servos = servos(are_ready);
-        self.step();
-    }
-}
+use crate::shown::{Disconnected, ServoTest};
 
 /// An alert as it is given for something that has let go by itself, `steps` after that.
 const fn alert(steps: u32) -> Option<Disconnected> {
