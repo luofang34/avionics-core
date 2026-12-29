@@ -97,7 +97,8 @@ enum Test {
 ///   [stuck trim switch](TrimShown::SwitchStuck). None of these is among the causes either, and no
 ///   key is refused with [`Refusal::TestFailed`].
 ///
-/// Whoever writes a rule takes away what it follows and what it shows.
+/// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
+/// at an input as well.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Autopilot {
     of: CheckedInstallation,

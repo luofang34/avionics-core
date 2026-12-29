@@ -81,6 +81,8 @@ pub enum Event {
     /// The receiver whose course is followed is tuned to another station.
     StationTuned,
     /// The crew has chosen to be led to the final course by the controller.
+    ///
+    /// Nothing follows from it yet.
     VectorsToFinal,
     /// A glide without the engine goes on another way.
     Glide(Glide),
