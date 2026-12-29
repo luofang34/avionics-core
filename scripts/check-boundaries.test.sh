@@ -52,6 +52,8 @@ if run "$(of avionics-scales sim-glass)" $base; then fail "the drawing passes un
 run "$(of glass-instruments avionics-scales)" $base || fail "the scales are refused under what draws them"
 if run "$(of avionics-systems sim-glass)" $base; then fail "the drawing passes under the systems"; fi
 run "$(of avionics-systems avionics-base)" $base || fail "the base is refused under the systems"
+if run "$(of avionics-afcs avionics-plan)" $base; then fail "the plan passes under the autopilot"; fi
+run "$(of avionics-afcs avionics-base)" $base || fail "the base is refused under the autopilot"
 if run "$(of avionics-plan sim-glass)" $base; then fail "the drawing passes under the plan"; fi
 run "$(of avionics-plan avionics-base)" $base || fail "the base is refused under the plan"
 if run "$(of sim-glass cockpit-link)" $base; then fail "the messages to a cockpit pass under the drawing"; fi

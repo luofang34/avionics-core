@@ -22,6 +22,7 @@ members = [
     "adapters/sim-glass-maps",
     "adapters/sim-glass-screen",
     "adapters/sim-glass-view",
+    "crates/avionics-afcs",
     "crates/avionics-base",
     "crates/avionics-plan",
     "crates/avionics-scales",

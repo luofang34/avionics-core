@@ -16,6 +16,7 @@ crate-type = ["staticlib"]
 workspace = true
 
 [dependencies]
+avionics-afcs = { path = "../../crates/avionics-afcs" }
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-plan = { path = "../../crates/avionics-plan" }
 avionics-scales = { workspace = true }
