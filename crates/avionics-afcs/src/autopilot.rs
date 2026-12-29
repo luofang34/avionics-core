@@ -48,7 +48,7 @@ use situation::{Servos, Situation};
 
 #[cfg(doc)]
 use crate::{
-    inputs::{DescentPath, Displays, Plan},
+    inputs::{DescentPath, Plan},
     installation::{Installation, MissingRule},
     keys::Refusal,
     shown::{Director, ServoTest, ServosShown, Shown, SpeedShown, TrimShown},
@@ -88,8 +88,7 @@ enum Test {
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall), the
 ///   [button to steer by hand](Yoke::steering), the [effort of a servo](Servo::effort), the
-///   [number of an arc](Plan::arc), a [flight display that is dark](Displays::Shared) beside
-///   another one, which [end](DescentPath::end) a descent leads to, whether it is
+///   [number of an arc](Plan::arc), which [end](DescentPath::end) a descent leads to, whether it is
 ///   [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on) behind
 ///   it.
 /// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
@@ -155,6 +154,8 @@ pub struct Autopilot {
     way_round: WayRound,
     /// No display showed the flight instruments.
     was_dark: bool,
+    /// The display that they belong to showed nothing.
+    was_flight_dark: bool,
     /// What was read last, as far as the deck is told of it.
     seen: Seen,
 }
@@ -189,6 +190,7 @@ impl Autopilot {
             began_at_ft: None,
             way_round: WayRound::default(),
             was_dark: false,
+            was_flight_dark: false,
             seen: Seen::default(),
         }
     }
@@ -242,10 +244,7 @@ impl Autopilot {
         self.go_on_telling(tick);
         let servos = situation.servos;
         self.go_on_testing(tick, &servos);
-        if situation.is_dark && !self.was_dark {
-            self.lose_display();
-        }
-        self.was_dark = situation.is_dark;
+        self.look_at_displays(situation);
         if self.yaw_damper && !servos.yaw {
             self.yaw_damper = false;
             self.yaw_disconnect = Some(Disconnect::by_itself());
@@ -321,13 +320,20 @@ impl Autopilot {
         self.protection.release();
     }
 
-    /// Without the display there is no director. The autopilot lets go, and can be engaged
-    /// again.
-    fn lose_display(&mut self) {
-        if self.engaged {
+    /// Lets go when a display goes dark. The autopilot can be engaged again, though that stays so.
+    fn look_at_displays(&mut self, situation: &Situation<'_>) {
+        let is_lost = situation.is_dark && !self.was_dark;
+        let is_flight_lost = situation.is_flight_dark && !self.was_flight_dark;
+        self.was_dark = situation.is_dark;
+        self.was_flight_dark = situation.is_flight_dark;
+        let lets_go = situation.of.rules.disconnects_with_flight_display && is_flight_lost;
+        if self.engaged && (is_lost || lets_go) {
             self.drop_out();
         }
-        self.turn_off();
+        // Without any display there is nobody to be directed.
+        if is_lost {
+            self.turn_off();
+        }
     }
 
     /// Everything that it asks for is a number.

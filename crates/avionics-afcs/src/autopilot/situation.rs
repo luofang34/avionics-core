@@ -35,6 +35,8 @@ pub(super) struct Situation<'a> {
     pub(super) servos: Servos,
     /// No display shows the flight instruments.
     pub(super) is_dark: bool,
+    /// The display that they belong to shows nothing.
+    pub(super) is_flight_dark: bool,
     /// The course that the needle shows.
     pub(super) course: Option<Course>,
     /// The plan that leads. One without any guidance where there is none.
@@ -120,6 +122,7 @@ impl<'a> Situation<'a> {
         of: &'a Installation,
     ) -> Self {
         let variation_deg = number(told(inputs.variation, now).east);
+        let displays = inputs.units.displays;
         Self {
             state: state(inputs, now, variation_deg, of),
             above_ground_ft: number(told(inputs.above_ground, now).height),
@@ -127,7 +130,14 @@ impl<'a> Situation<'a> {
             variation_deg,
             on_ground: told(inputs.airframe, now).on_ground.known() == Some(true),
             servos: Servos::read(inputs, controller, now),
-            is_dark: inputs.units.displays == Displays::Dark,
+            is_dark: displays == Displays::Dark,
+            is_flight_dark: matches!(
+                displays,
+                Displays::Dark
+                    | Displays::Shared {
+                        flight_is_dark: true
+                    }
+            ),
             course: inputs.course,
             plan: inputs.plan.unwrap_or_default(),
             descent: inputs.descent,
