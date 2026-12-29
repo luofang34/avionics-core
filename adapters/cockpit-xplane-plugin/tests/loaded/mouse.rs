@@ -47,6 +47,9 @@ pub(crate) fn clicks(xplane: &XPlane, deck: &mut Deck) {
         deck.show(Some(90), None);
         !xplane.frame()[1]
     });
+    // The plugin tells the deck before it draws: a display that has gone dark in between is told of
+    // with the next frame.
+    xplane.frame();
     let at = [100.5, 700.5];
     let expected = [touch(Phase::Down, at), touch(Phase::Cancelled, at)];
     assert_eq!(deck.said(2), expected.map(|said| (Place::RIGHT, said)));
