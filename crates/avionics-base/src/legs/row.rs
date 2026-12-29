@@ -64,6 +64,9 @@ pub struct Row {
     pub missed: bool,
     /// Of a hold, the part that goes round.
     pub round: Option<Round>,
+    /// How much faster than now the aircraft may become before its turns take more bank than they
+    /// are planned with, knots.
+    pub room_kt: f64,
     /// How the next leg is come to.
     pub next: Begin,
 }
@@ -80,7 +83,23 @@ impl Row {
         begin: &Begin,
         pace: &Pace,
     ) -> Result<Option<Self>, Full> {
-        let mut pen = Pen::new(begin.at, begin.course_deg, pace);
+        // A hold is drawn again each time round, and not while it is flown.
+        if matches!(leg.path(), Path::Hold { .. }) {
+            return hold::row(leg, begin, pace, None).transpose();
+        }
+        let draw = |radii_nm| Self::drawn(leg, next, begin, pace, radii_nm);
+        Self::with_room(Pair { leg, next }, begin, pace, draw).transpose()
+    }
+
+    /// The same with turns of `radii_nm`.
+    pub(super) fn drawn(
+        leg: &Leg,
+        next: Option<&Leg>,
+        begin: &Begin,
+        pace: &Pace,
+        radii_nm: [f64; 2],
+    ) -> Option<Drawn> {
+        let mut pen = Pen::new(begin.at, begin.course_deg, radii_nm);
         if let Some(turning) = begin.turning {
             pen.draw(turning);
         }
@@ -90,14 +109,12 @@ impl Row {
             begin,
             pace,
         };
-        let row = match (leg.path(), leg.place()) {
-            (Path::Hold { .. }, _) => hold::row(leg, begin, pace, None),
+        match (leg.path(), leg.place()) {
             (Path::Reversal { .. }, _) => way.reversed(pen),
             (Path::Heading { deg }, _) => way.heading(pen, *deg),
             (_, Some(place)) => way.to_place(pen, place),
             (_, None) => way.along(pen),
-        };
-        row.transpose()
+        }
     }
 
     /// The same way with the turn at its end planned for another speed. None unless the piece
@@ -117,10 +134,9 @@ impl Row {
         if !is_way || turn.len() > 1 {
             return None;
         }
-        let pen = Pen::new(last.start(), last.course_at(0.0), pace);
         let begin = Begin {
             altitude_ft: self.next.altitude_ft,
-            ..Begin::from(pen.at, pen.course_deg)
+            ..Begin::from(last.start(), last.course_at(0.0))
         };
         let way = Way {
             leg,
@@ -128,18 +144,21 @@ impl Row {
             begin: &begin,
             pace,
         };
-        let row = match (leg.place(), leg.path()) {
-            (Some(place), _) => way.cut(place, arc).finish(pen),
-            (None, Path::Reversal { .. }) => way.inbound(pen),
-            (None, _) if *leg.end() == End::NextLeg => way.until_met(pen),
-            _ => return None,
-        };
-        let row = match row.and_then(|row| row.behind(flown)) {
-            Ok(row) => row,
-            Err(full) => return Some(Err(full)),
-        };
-        let straight = row.segments.get(piece)?.length_nm();
-        (straight > along_nm).then_some(Ok(row))
+        Self::with_room(Pair { leg, next }, &begin, pace, |radii_nm| {
+            let pen = Pen::new(begin.at, begin.course_deg, radii_nm);
+            let row = match (leg.place(), leg.path()) {
+                (Some(place), _) => way.cut(place, arc).finish(pen),
+                (None, Path::Reversal { .. }) => way.inbound(pen),
+                (None, _) if *leg.end() == End::NextLeg => way.until_met(pen),
+                _ => return None,
+            };
+            let row = match row.and_then(|row| row.behind(flown)) {
+                Ok(row) => row,
+                Err(full) => return Some(Err(full)),
+            };
+            let straight = row.segments.get(piece)?.length_nm();
+            (straight > along_nm).then_some(Ok(row))
+        })
     }
 
     /// Nautical miles from its beginning to its end.
@@ -159,7 +178,7 @@ pub(super) struct Way<'a> {
 
 impl Leg {
     /// The place it ends at, where it ends at one.
-    fn place(&self) -> Option<LatLon> {
+    pub(super) fn place(&self) -> Option<LatLon> {
         match (self.path(), self.end()) {
             (Path::Course { deg, .. }, End::Length(nm)) => Some(self.fix()?.at.moved(*deg, *nm)),
             _ => self.ends_at().map(|fix| fix.at),
@@ -374,6 +393,7 @@ impl<'a> Cut<'a> {
             open: false,
             missed: false,
             round: None,
+            room_kt: 0.0,
         })
     }
 

@@ -435,7 +435,7 @@ fn a_cut_corner_activated_just_past_its_bisector_stays_active_until_crossed() {
     // Moving well ahead of the corner and then crossing past it sequences to EAST.
     direct.at = LatLon::new(0.1, 0.0);
     assert_eq!(direct.step(), PlanOutcome::default());
-    direct.at = LatLon::new(0.2, 0.01);
+    direct.at = LatLon::new(0.2, 0.008);
     assert!(direct.step().active_changed);
     assert_eq!(direct.goal(), "EAST");
 }

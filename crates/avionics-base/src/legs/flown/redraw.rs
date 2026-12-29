@@ -6,11 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::memory::Full;
 
+use super::super::pace::ROOM_KT;
 use super::{Flown, Leg, Moving, Pace, Pair, Path};
 
-/// The turn ahead is planned again when the speed it was planned for is off by this, knots.
-const REPLAN_KT: f64 = 5.0;
-/// And when the bank it may be flown at is another one by this, degrees.
+/// A turn that is drawn without room for more speed is planned again when the aircraft is faster by
+/// this, knots.
+const CLOSE_KT: f64 = 1.0;
+/// The turn ahead is planned again when the bank it may be flown at is another one by this,
+/// degrees.
 const REPLAN_DEG: f64 = 1.0;
 /// A heading leg is drawn again when the aircraft is this far off its line, nautical miles.
 const REDRAW_NM: f64 = 0.02;
@@ -32,10 +35,14 @@ impl Planned {
         }
     }
 
-    /// Whether `pace` is another one than was planned for.
-    pub(super) fn is_past(&self, pace: &Pace) -> bool {
+    /// Whether `pace` is another one than was planned for, with turns that have room for
+    /// `room_kt` more.
+    pub(super) fn is_past(&self, pace: &Pace, room_kt: f64) -> bool {
         let now = Self::for_pace(pace);
-        (now.kt - self.kt).abs() > REPLAN_KT || (now.limit_deg - self.limit_deg).abs() > REPLAN_DEG
+        let faster_kt = now.kt - self.kt;
+        faster_kt > room_kt.max(CLOSE_KT)
+            || faster_kt < -ROOM_KT
+            || (now.limit_deg - self.limit_deg).abs() > REPLAN_DEG
     }
 }
 

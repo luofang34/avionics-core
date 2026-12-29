@@ -73,7 +73,7 @@ impl Way<'_> {
         }
         let begin = self.begin;
         if begin.turning.is_none() && goal.is_behind(begin.at, begin.course_deg) {
-            let pen = Pen::new(begin.at, begin.course_deg, self.pace);
+            let pen = Pen::new(begin.at, begin.course_deg, self.pace.radii_nm(0.0));
             return Row::ended(pen, None, begin.altitude_ft);
         }
         match goal {
@@ -133,6 +133,7 @@ impl Row {
             open: false,
             missed: false,
             round: None,
+            room_kt: 0.0,
         })
     }
 
