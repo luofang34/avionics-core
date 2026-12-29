@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The modes of the flight director.
 
+use avionics_base::step::Timer;
 use libm::round;
 use serde::{Deserialize, Serialize};
 
 use super::laws::State;
-use super::{Afcs, AfcsKey, FLASH_S};
+use super::{Afcs, AfcsKey};
 
 /// A lateral mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -158,7 +159,7 @@ impl Afcs {
     /// Makes `mode` active because the pilot asked for it.
     pub(super) fn select_lateral(&mut self, mode: Lateral, state: &State) {
         self.lateral = mode;
-        self.flashing.lateral_s = 0.0;
+        self.flashing.lateral = None;
         self.flashing.lost_lateral = None;
         if mode == Lateral::Roll {
             self.reference.roll_deg = held_bank(state.roll_deg);
@@ -169,9 +170,9 @@ impl Afcs {
     /// aircraft does now.
     pub(super) fn select_vertical(&mut self, mode: Vertical, state: &State) {
         self.vertical = mode;
-        self.flashing.vertical_s = 0.0;
+        self.flashing.vertical = None;
         self.flashing.lost_vertical = None;
-        self.flashing.reference_s = FLASH_S;
+        self.flashing.reference = Some(Timer::new());
         let seeks = mode.seeks_altitude() && state.air.is_some();
         self.altitude_armed = seeks.then_some(Vertical::SelectedCapture);
         self.began_at_ft = state.air.map(|air| air.altitude_ft);
@@ -196,14 +197,14 @@ impl Afcs {
     pub(super) fn capture_as_lateral(&mut self, mode: Lateral) {
         self.lateral = mode;
         self.lateral_armed = None;
-        self.flashing.lateral_s = FLASH_S;
+        self.flashing.lateral = Some(Timer::new());
         self.flashing.lost_lateral = None;
     }
 
     pub(super) fn capture_as_vertical(&mut self, mode: Vertical) {
         self.vertical = mode;
-        self.flashing.vertical_s = FLASH_S;
-        self.flashing.reference_s = FLASH_S;
+        self.flashing.vertical = Some(Timer::new());
+        self.flashing.reference = Some(Timer::new());
         self.flashing.lost_vertical = None;
     }
 }

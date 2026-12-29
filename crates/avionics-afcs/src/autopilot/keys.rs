@@ -2,14 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! The keys of the mode controller.
 
+use avionics_base::step::Timer;
 use serde::{Deserialize, Serialize};
 
 use super::capture::within_a_dot;
 use super::laws::State;
 use super::modes::held_bank;
-use super::{
-    Afcs, ArmedDescent, Disconnect, FLASH_S, Guide, Lateral, Refusal, Situation, Vertical,
-};
+use super::{Afcs, ArmedDescent, Disconnect, Guide, Lateral, Refusal, Situation, Vertical};
 
 /// Farthest the wheel moves altitude hold from where it began, feet.
 const ALTITUDE_TRIM_FT: f64 = 200.0;
@@ -136,7 +135,7 @@ impl Afcs {
             AfcsKey::Autopilot => self.engage(situation, &state)?,
             AfcsKey::Director => self.toggle_director(&state)?,
             AfcsKey::YawDamper => {
-                self.yaw_disconnect = self.yaw_damper.then_some(Disconnect::Manual(0.0));
+                self.yaw_disconnect = self.yaw_damper.then_some(Disconnect::Manual(Timer::new()));
                 self.yaw_damper = !self.yaw_damper;
             }
             AfcsKey::Level => self.level(situation, &state)?,
@@ -283,7 +282,7 @@ impl Afcs {
     fn leave_paths(&mut self, situation: &Situation<'_>, state: &State) {
         if !self.on_its_course(situation) {
             self.select_vertical(Vertical::Pitch, state);
-            self.flashing.vertical_s = FLASH_S;
+            self.flashing.vertical = Some(Timer::new());
         }
         self.drop_stray(situation);
     }
@@ -332,7 +331,7 @@ impl Afcs {
     fn capture_at_key(&mut self, situation: &Situation<'_>, state: &State) {
         if within_a_dot(situation) {
             self.capture_lateral(situation, state);
-            self.flashing.lateral_s = 0.0;
+            self.flashing.lateral = None;
         }
     }
 
@@ -426,7 +425,7 @@ impl Afcs {
             return Err(Refusal::DirectorOff);
         }
         let clicks = f64::from(clicks);
-        self.flashing.reference_s = FLASH_S;
+        self.flashing.reference = Some(Timer::new());
         let limits = situation.limits;
         let reference = &mut self.reference;
         match self.vertical {

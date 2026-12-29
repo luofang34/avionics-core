@@ -36,7 +36,7 @@ pub use status::{AutopilotStatus, YawDamperStatus};
 
 use core::time::Duration;
 
-use avionics_base::step::Tick;
+use avionics_base::step::{Tick, Timer};
 use avionics_base::time::STEP;
 use serde::{Deserialize, Serialize};
 
@@ -47,10 +47,10 @@ pub use laws::{BANKED_IN_S, Followed, plan_bank_deg};
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
 const LONGEST: Duration = Duration::from_secs(1);
-/// Seconds a mode change is flashed.
-const FLASH_S: f64 = 10.0;
-/// Seconds the disconnect of the autopilot is flashed.
-const DISCONNECT_S: f64 = 5.0;
+/// How long a change of a mode is flashed.
+const FLASH: Duration = Duration::from_secs(10);
+/// How long a disconnection by hand is flashed.
+const DISCONNECT: Duration = Duration::from_secs(5);
 /// Seconds the servos test themselves after power is applied.
 const PREFLIGHT_TEST_S: f64 = 8.0;
 
@@ -81,27 +81,49 @@ pub struct References {
 }
 
 /// How the autopilot was disconnected.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Disconnect {
-    /// The pilot disconnected it this many seconds ago.
-    Manual(f64),
+    /// The pilot disconnected it so long ago.
+    Manual(Timer),
     /// It disconnected itself; it alerts until acknowledged.
     Automatic,
 }
 
+impl Disconnect {
+    /// Goes on to `tick`, and tells whether it has been told of long enough.
+    fn ends(&mut self, tick: &Tick) -> bool {
+        match self {
+            Self::Manual(since) => since.step(tick, true) >= DISCONNECT,
+            Self::Automatic => false,
+        }
+    }
+}
+
 /// Annunciations that flash for a while.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Flashing {
-    /// Seconds the active lateral mode still flashes.
-    pub lateral_s: f64,
-    /// Seconds the active vertical mode still flashes.
-    pub vertical_s: f64,
-    /// Seconds the reference is still shown after it, or its mode, was changed.
-    pub reference_s: f64,
-    /// A lateral mode lost its data, and how long that still flashes.
-    pub lost_lateral: Option<(Lateral, f64)>,
-    /// A vertical mode lost its data, and how long that still flashes.
-    pub lost_vertical: Option<(Vertical, f64)>,
+    /// How long ago the lateral mode became active by itself.
+    pub lateral: Option<Timer>,
+    /// How long ago the vertical mode became active by itself.
+    pub vertical: Option<Timer>,
+    /// How long ago the reference, or its mode, was changed.
+    pub reference: Option<Timer>,
+    /// A lateral mode lost its data, and how long ago.
+    pub lost_lateral: Option<(Lateral, Timer)>,
+    /// A vertical mode lost its data, and how long ago.
+    pub lost_vertical: Option<(Vertical, Timer)>,
+}
+
+impl Flashing {
+    /// Goes on to `tick`, and ends what has flashed long enough.
+    fn step(&mut self, tick: &Tick) {
+        let ends = |since: &mut Timer| since.step(tick, true) >= FLASH;
+        self.lateral.take_if(ends);
+        self.vertical.take_if(ends);
+        self.reference.take_if(ends);
+        self.lost_lateral.take_if(|(_, since)| ends(since));
+        self.lost_vertical.take_if(|(_, since)| ends(since));
+    }
 }
 
 /// A speed the autopilot will not fly past.
@@ -114,7 +136,7 @@ pub enum SpeedLimit {
 }
 
 /// The automatic flight control system.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Afcs {
     /// The flight director is on.
     pub director: bool,
@@ -183,7 +205,10 @@ impl Afcs {
     ) -> Option<f64> {
         let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
         let dt_s = gone_by.as_secs_f64();
-        self.count_down(dt_s);
+        self.flashing.step(tick);
+        for alert in [&mut self.disconnect, &mut self.yaw_disconnect] {
+            alert.take_if(|alert| alert.ends(tick));
+        }
         let servos = situation.servos;
         self.testing = servos.available && situation.uptime_s < PREFLIGHT_TEST_S;
         self.servos_ready = servos.available;
@@ -207,7 +232,7 @@ impl Afcs {
         } else if servos.trim_switch {
             self.disengage();
         }
-        self.protect(tick, situation, &state, dt_s);
+        self.protect(tick, situation, &state);
         if !self.director {
             self.commands = None;
             self.limit = None;
@@ -230,26 +255,6 @@ impl Afcs {
         self.forget_approach_left();
         self.commands = Some(self.fly(situation, &state, turn_deg, dt_s));
         turn_left_deg
-    }
-
-    fn count_down(&mut self, dt_s: f64) {
-        let flashing = &mut self.flashing;
-        flashing.lateral_s = (flashing.lateral_s - dt_s).max(0.0);
-        flashing.vertical_s = (flashing.vertical_s - dt_s).max(0.0);
-        flashing.reference_s = (flashing.reference_s - dt_s).max(0.0);
-        let older = |left: f64| (left > dt_s).then_some(left - dt_s);
-        flashing.lost_lateral = flashing
-            .lost_lateral
-            .and_then(|(mode, left)| Some((mode, older(left)?)));
-        flashing.lost_vertical = flashing
-            .lost_vertical
-            .and_then(|(mode, left)| Some((mode, older(left)?)));
-        for alert in [&mut self.disconnect, &mut self.yaw_disconnect] {
-            if let Some(Disconnect::Manual(since)) = *alert {
-                let since = since + dt_s;
-                *alert = (since < DISCONNECT_S).then_some(Disconnect::Manual(since));
-            }
-        }
     }
 
     /// Without attitude the director has nothing to command.
@@ -294,7 +299,7 @@ impl Afcs {
     pub fn disconnect_by_hand(&mut self) {
         if self.yaw_damper {
             self.yaw_damper = false;
-            self.yaw_disconnect = Some(Disconnect::Manual(0.0));
+            self.yaw_disconnect = Some(Disconnect::Manual(Timer::new()));
         }
         self.disengage();
     }
@@ -302,7 +307,7 @@ impl Afcs {
     fn disengage(&mut self) {
         if self.engaged {
             self.engaged = false;
-            self.disconnect = Some(Disconnect::Manual(0.0));
+            self.disconnect = Some(Disconnect::Manual(Timer::new()));
         }
     }
 

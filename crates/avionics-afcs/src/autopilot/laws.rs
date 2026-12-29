@@ -3,7 +3,6 @@
 //! The laws that turn the active modes into a pitch and a bank.
 
 use libm::{asin, atan, tan};
-use serde::{Deserialize, Serialize};
 
 use super::limits::{AutopilotLimits, blend};
 use avionics_base::earth::{FEET_PER_NM, wrap_180, wrap_360};
@@ -150,7 +149,7 @@ impl AirState {
 }
 
 /// Quantities the laws carry from step to step.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(super) struct Laws {
     incidence_deg: Option<f64>,
     pitch_deg: Option<f64>,
@@ -170,7 +169,7 @@ struct Line {
 }
 
 /// The localizer that is followed.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Beam {
     /// The course flown along it, degrees magnetic.
     course_deg: f64,

@@ -7,8 +7,10 @@
 //! pitch. An armed one is armed no longer. The annunciation of what was lost flashes until
 //! the pilot answers.
 
+use avionics_base::step::Timer;
+
 use super::laws::State;
-use super::{Afcs, AfcsKey, ArmedDescent, FLASH_S, Guide, Lateral, Situation, Vertical, descent};
+use super::{Afcs, AfcsKey, ArmedDescent, Guide, Lateral, Situation, Vertical, descent};
 
 impl Afcs {
     /// Ends every mode whose source has gone.
@@ -84,7 +86,7 @@ impl Afcs {
         let lateral = self.lateral_armed;
         self.lateral_armed = lateral.filter(|mode| may_wait(*mode, situation));
         if let Some(lost) = lateral.filter(|_| self.lateral_armed.is_none()) {
-            self.flashing.lost_lateral = Some((lost, FLASH_S));
+            self.flashing.lost_lateral = Some((lost, Timer::new()));
         }
         let has_air = state.air.is_some();
         let given = Self::approach_path(situation).map(|(_, path)| path);
@@ -98,7 +100,7 @@ impl Afcs {
             (path, self.path_armed.is_some()),
         ] {
             if let Some(lost) = mode.filter(|_| !waits) {
-                self.flashing.lost_vertical = Some((lost, FLASH_S));
+                self.flashing.lost_vertical = Some((lost, Timer::new()));
             }
         }
         if !has_air {
@@ -109,8 +111,8 @@ impl Afcs {
     /// Rolls the wings level because the lateral mode has nothing to follow any more.
     fn lose_lateral(&mut self, situation: &Situation<'_>) {
         let lost = self.lateral;
-        self.flashing.lost_lateral = Some((lost, FLASH_S));
-        self.flashing.lateral_s = 0.0;
+        self.flashing.lost_lateral = Some((lost, Timer::new()));
+        self.flashing.lateral = None;
         self.lateral = Lateral::Roll;
         self.reference.roll_deg = 0.0;
         // The station may come back, or be another one; the rest is chosen anew.
@@ -122,8 +124,8 @@ impl Afcs {
     /// Holds the pitch because the vertical mode has nothing to follow any more.
     fn lose_vertical(&mut self, situation: &Situation<'_>, state: &State) {
         let lost = self.vertical;
-        self.flashing.lost_vertical = Some((lost, FLASH_S));
-        self.flashing.vertical_s = 0.0;
+        self.flashing.lost_vertical = Some((lost, Timer::new()));
+        self.flashing.vertical = None;
         self.vertical = Vertical::Pitch;
         self.reference.pitch_deg = state.pitch_deg;
         self.altitude_armed = state.air.map(|_| Vertical::SelectedCapture);
@@ -172,7 +174,7 @@ impl Afcs {
         let ahead = |mode: &Lateral| from_plan && mode.follows_localizer();
         if let Some(lost) = self.lateral_armed.filter(|mode| !ahead(mode)) {
             self.lateral_armed = None;
-            self.flashing.lost_lateral = Some((lost, FLASH_S));
+            self.flashing.lost_lateral = Some((lost, Timer::new()));
         }
         self.check_armed(situation, &state);
         if self.lateral.navigates() {

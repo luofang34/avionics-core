@@ -4,7 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::step::Tick;
+use avionics_base::step::{Held, Tick};
 use serde::{Deserialize, Serialize};
 
 use super::limits::AutopilotLimits;
@@ -33,8 +33,8 @@ const _: () = assert!(WINDOW.as_micros() <= window::LONGEST.as_micros());
 const PITCH_MARGIN_DEG: f64 = 5.0;
 /// The force changes over this much either side of a speed limit, knots.
 const SPEED_MARGIN_KT: f64 = 5.0;
-/// Holding the disconnect button this long in flight turns protection off, seconds.
-const HOLD_TO_DISABLE_S: f64 = 5.0;
+/// Holding the disconnect button this long in flight turns protection off.
+const HOLD_TO_DISABLE: Duration = Duration::from_secs(5);
 
 /// Largest share of a control that the servos take against the pilot: enough to feel and to
 /// fly back with, and less than an arm.
@@ -81,7 +81,7 @@ impl EnvelopePush {
 }
 
 /// The state of envelope protection.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EnvelopeProtection {
     /// The pilot has left it on.
     pub enabled: bool,
@@ -89,7 +89,7 @@ pub struct EnvelopeProtection {
     pub armed: bool,
     push: EnvelopePush,
     may_level: bool,
-    held_s: f64,
+    held: Held,
     window: Window,
 }
 
@@ -100,7 +100,7 @@ impl Default for EnvelopeProtection {
             armed: false,
             push: EnvelopePush::default(),
             may_level: false,
-            held_s: 0.0,
+            held: Held::new(),
             window: Window::default(),
         }
     }
@@ -116,6 +116,7 @@ impl EnvelopeProtection {
     pub(super) fn release(&mut self) {
         self.push = EnvelopePush::default();
         self.armed = false;
+        self.held = Held::new();
         self.window.clear();
     }
 
@@ -184,13 +185,7 @@ impl Afcs {
 
     /// Pushes back at the edge of the envelope, which only the attitude and the airspeed
     /// together show.
-    pub(super) fn protect(
-        &mut self,
-        tick: &Tick,
-        situation: &Situation<'_>,
-        state: &State,
-        dt_s: f64,
-    ) {
+    pub(super) fn protect(&mut self, tick: &Tick, situation: &Situation<'_>, state: &State) {
         let Some(air) = &state.air else {
             self.protection.release();
             return;
@@ -198,12 +193,9 @@ impl Afcs {
         let servos = situation.servos;
         let guard = &mut self.protection;
         guard.arm(situation.above_ground_ft);
-        guard.held_s = if servos.disconnect_held && !situation.on_ground {
-            guard.held_s + dt_s
-        } else {
-            0.0
-        };
-        if guard.held_s >= HOLD_TO_DISABLE_S {
+        let is_held = servos.disconnect_held && !situation.on_ground;
+        let held = guard.held.step(tick, is_held);
+        if held.is_some_and(|held| held >= HOLD_TO_DISABLE) {
             guard.enabled = false;
         }
         let watches = self.watches(situation, state);
