@@ -231,8 +231,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 false
             }
             Change::DirectToLeg(place, direct) => {
-                if let Some(leg) = self.plan.legs().get(place) {
-                    let leg = leg.flown(Some(direct));
+                if let Some(leg) = self.plan.flown(place, Some(direct)) {
                     self.fly_direct(leg, direct, here.at);
                     self.joined_inside = self.is_inside_final(place);
                     self.joined_direct = true;

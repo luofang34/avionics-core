@@ -70,6 +70,29 @@ pub struct PlanLeg {
     is_locked: bool,
 }
 
+/// The limit that keeps to both of these. Where none can, the higher one counts.
+fn both(one: AltitudeLimit, other: AltitudeLimit) -> AltitudeLimit {
+    let ends = |limit| match limit {
+        AltitudeLimit::At(ft) => (ft, ft),
+        AltitudeLimit::AtOrAbove(ft) => (ft, f64::INFINITY),
+        AltitudeLimit::AtOrBelow(ft) => (f64::NEG_INFINITY, ft),
+        AltitudeLimit::Between(low, high) => (low, high),
+    };
+    let (of_one, of_other) = (ends(one), ends(other));
+    let (low, high) = (of_one.0.max(of_other.0), of_one.1.min(of_other.1));
+    if low > high {
+        if of_one.0 > of_other.0 { one } else { other }
+    } else if low == high {
+        AltitudeLimit::At(low)
+    } else if high.is_infinite() {
+        AltitudeLimit::AtOrAbove(low)
+    } else if low.is_infinite() {
+        AltitudeLimit::AtOrBelow(high)
+    } else {
+        AltitudeLimit::Between(low, high)
+    }
+}
+
 impl PlanLeg {
     /// Fills the places of a plan that have no leg. Nothing shows it.
     pub(crate) const SPARE: Self = {
@@ -173,6 +196,26 @@ impl PlanLeg {
         self.altitude = altitude;
     }
 
+    /// The hold with the altitude that counts when the aircraft gets to its fix, to which the leg
+    /// before `comes`: what the crew says of that one, or else what keeps to both as published.
+    pub(crate) fn held_from(&self, comes: &Self) -> Self {
+        let mut hold = self.clone();
+        match comes.altitude {
+            CrewAltitude::Published => {
+                let limits = [self, comes].map(|leg| leg.leg.altitude);
+                hold.leg.altitude = limits.into_iter().flatten().reduce(both);
+            }
+            CrewAltitude::Off => {}
+            crew => hold.altitude = crew,
+        }
+        hold
+    }
+
+    /// It ends at the fix round which `hold` goes, if that is one.
+    pub(crate) fn comes_to_hold(&self, hold: &Self) -> bool {
+        hold.is_hold() && self.is_at(hold)
+    }
+
     /// It stands in the enroute part from now on.
     pub(crate) const fn join_enroute(&mut self) {
         self.part = Part::Enroute;
@@ -200,9 +243,12 @@ impl PlanLeg {
 
     /// It ends at the point where `other` does, and both go round it or neither.
     pub(crate) fn ends_as(&self, other: &Self) -> bool {
+        self.is_at(other) && self.is_hold() == other.is_hold()
+    }
+
+    fn is_at(&self, other: &Self) -> bool {
         let ends = self.ends_at().zip(other.ends_at());
-        let is_there = ends.is_some_and(|(a, b)| a.ident == b.ident && a.at == b.at);
-        is_there && self.is_hold() == other.is_hold()
+        ends.is_some_and(|(a, b)| a.ident == b.ident && a.at == b.at)
     }
 
     /// It stands in the same part, and is flown alike to the same point at the same altitude.
