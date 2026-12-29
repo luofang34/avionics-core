@@ -56,6 +56,12 @@ pub enum MissingRule {
     /// A next descent of the plan that is armed by itself where one ends
     /// ([`arms_next`](super::DescentRules::arms_next)).
     NextDescentArmed,
+    /// A descent whose altitude is changed while it is captured
+    /// ([`ends_when_changed`](super::DescentRules::ends_when_changed)).
+    DescentChanged,
+    /// An airspeed that never leads away from the selected altitude
+    /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
+    AirspeedNeverAway,
     /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
     /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,

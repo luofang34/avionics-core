@@ -74,7 +74,9 @@ pub(crate) const FIRST: Installation = Installation {
             lost_when_fast_ft: Some(200.0),
             ends_with_display: false,
             arms_next: false,
+            ends_when_changed: false,
         },
+        airspeed_never_leads_away: false,
         go_around: GoAround {
             pitch_deg: 7.0,
             stays_engaged: true,
@@ -230,7 +232,9 @@ pub(super) const SECOND: Installation = Installation {
             lost_when_fast_ft: Some(200.0),
             ends_with_display: true,
             arms_next: true,
+            ends_when_changed: true,
         },
+        airspeed_never_leads_away: true,
         go_around: GoAround {
             pitch_deg: 7.0,
             stays_engaged: true,

@@ -57,13 +57,20 @@ pub struct DescentRules {
     /// on, however fast.
     pub lost_when_fast_ft: Option<f64>,
     /// It is lost when a display goes dark and another one shows both, but not where it is
-    /// [direct](crate::inputs::DescentPath::is_direct).
+    /// [direct](crate::inputs::DescentPath::is_direct). It is met again like one that was
+    /// interrupted. That is assumed: the aircraft is still on its path, and would take it up again
+    /// at once.
     pub ends_with_display: bool,
     /// Where one has led to its altitude and the plan
     /// [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is armed by itself
     /// as [`Vertical::Altitude`](crate::modes::Vertical::Altitude) begins there. Otherwise the crew
     /// presses the key again for each.
     pub arms_next: bool,
+    /// When the crew changes its [altitude](crate::inputs::DescentPath::target_ft) while
+    /// [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture) leads there, that gives
+    /// way to [`Vertical::Pitch`](crate::modes::Vertical::Pitch), and the descent is armed again.
+    /// Otherwise the aircraft levels off at the altitude that was captured.
+    pub ends_when_changed: bool,
 }
 
 /// What becomes of an [arc](crate::inputs::Plan::arc) of the plan.
@@ -105,6 +112,11 @@ pub struct Rules {
     pub arc: ArcRules,
     /// A descent of the plan.
     pub descent: DescentRules,
+    /// [`Vertical::Airspeed`](crate::modes::Vertical::Airspeed) does not lead away from the
+    /// selected altitude. Where the airspeed asks for that, the aircraft flies level until the
+    /// power or the airspeed that is kept has changed. Otherwise it follows the airspeed whichever
+    /// way that leads.
+    pub airspeed_never_leads_away: bool,
     /// Going around.
     pub go_around: GoAround,
     /// The autopilot disconnects by itself when the display with the flight instruments goes dark,
@@ -189,7 +201,7 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 9] {
+    pub(super) fn missing(&self) -> [Asked; 11] {
         let descent = self.descent;
         [
             (
@@ -208,6 +220,11 @@ impl Rules {
                 MissingRule::DescentLostWithDisplay,
             ),
             (descent.arms_next, MissingRule::NextDescentArmed),
+            (descent.ends_when_changed, MissingRule::DescentChanged),
+            (
+                self.airspeed_never_leads_away,
+                MissingRule::AirspeedNeverAway,
+            ),
             (self.go_around.is_one_mode, MissingRule::GoAroundAsOne),
             (
                 self.disconnects_with_flight_display,
