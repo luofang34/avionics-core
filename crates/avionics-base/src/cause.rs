@@ -7,10 +7,12 @@
 //! it any more has ended. The list has room for every cause that the part can give at once, and
 //! a test of the part holds that.
 
+mod autopilot;
 #[cfg(test)]
 mod tests;
 mod unit;
 
+pub use autopilot::AutopilotCause;
 pub use unit::FaultKind;
 
 use crate::readings::Unit;
@@ -43,6 +45,8 @@ pub enum About {
 pub enum What {
     /// Something is wrong with a unit.
     Unit(FaultKind),
+    /// The autopilot has something to tell.
+    Autopilot(AutopilotCause),
 }
 
 impl What {
@@ -50,13 +54,14 @@ impl What {
     #[must_use]
     pub const fn stages(self) -> u8 {
         match self {
-            Self::Unit(_) => 1,
+            Self::Unit(_) | Self::Autopilot(_) => 1,
         }
     }
 
     /// Every one there is, for the test of a deck that none is without its line.
     pub fn all() -> impl Iterator<Item = Self> {
-        FaultKind::ALL.into_iter().map(Self::Unit)
+        let units = FaultKind::ALL.into_iter().map(Self::Unit);
+        units.chain(AutopilotCause::ALL.into_iter().map(Self::Autopilot))
     }
 }
 

@@ -38,6 +38,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
     [ "$found" = $'\n' ] || fail "$crate depends on $(xargs <<<"$found")"
 }
 
+check avionics-afcs avionics-base none
 check avionics-base none none
 check avionics-memory none none
 check avionics-msfs avionics-base none
@@ -66,7 +67,7 @@ check sim-glass-screen sim-glass 'indicate-.*'
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
 check frame-picture 'sim-glass|sim-glass-view' '.*'
-check no-allocator 'avionics-base|avionics-plan|avionics-scales|avionics-systems|cockpit-link' none
+check no-allocator 'avionics-(afcs|base|plan|scales|systems)|cockpit-link' none
 check rows none none
 check source-rules rows none
 

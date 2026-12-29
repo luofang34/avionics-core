@@ -75,6 +75,11 @@ pub enum Part {
     Sources,
     /// The model of the magnetic field of the Earth.
     FieldModel,
+    /// What works the altitude that the crew reads, the true airspeed and the change of the
+    /// airspeed out of the air data.
+    AirData,
+    /// The heights of the ground, which stand in a database.
+    Terrain,
 }
 
 /// Who says it. A rate is taken only between two messages of the same source: two units that

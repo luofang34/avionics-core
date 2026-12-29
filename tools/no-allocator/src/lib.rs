@@ -7,6 +7,7 @@
 //! then. It is built for that and never run.
 #![cfg_attr(target_os = "none", no_std)]
 
+use avionics_afcs as _;
 use avionics_base as _;
 use avionics_plan as _;
 use avionics_scales as _;

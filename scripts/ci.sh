@@ -29,7 +29,8 @@ for check in scripts/check-*.sh; do
 done
 gate cargo fmt --check
 # The avionics stay fit for a computer without an operating system.
-gate cargo check --locked -p avionics-base -p avionics-plan -p avionics-systems --target thumbv7em-none-eabihf
+gate cargo check --locked -p avionics-afcs -p avionics-base -p avionics-plan -p avionics-systems \
+    --target thumbv7em-none-eabihf
 # Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -53,8 +54,9 @@ fi
 # devices at once.
 gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-picture --all-targets
 # Examples are no target. Those of the base show what must not compile, that of the recordings the
-# bytes of a digest.
-gate cargo test --locked -p avionics-base -p avionics-msfs -p avionics-record -p avionics-simulate -p avionics-xplane \
+# bytes of a digest, that of the autopilot how a set of modes is written down.
+gate cargo test --locked -p avionics-afcs -p avionics-base -p avionics-msfs -p avionics-record -p avionics-simulate \
+    -p avionics-xplane \
     --features avionics-msfs/stand-in,avionics-xplane/stand-in --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --release --workspace
