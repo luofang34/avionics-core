@@ -127,11 +127,17 @@ impl Row<'_> {
             Code::Rf => self.place("centre", [106, 111, 112, 114])?,
             _ => None,
         };
+        // A heading ends at no fix. The one it can be published with is where it begins, or only
+        // the airport that it leads towards.
+        let fix = match code {
+            Code::Va | Code::Vd | Code::Vi | Code::Vm | Code::Vr => None,
+            _ => self.place("fix", [29, 34, 34, 36])?,
+        };
         let is_bearing = matches!(code, Code::Cr | Code::Vr);
         let course = number(self.record, 70, 74);
         let bearing = number(self.record, 62, 66).filter(|_| is_bearing);
         Ok(Given {
-            fix: self.place("fix", [29, 34, 34, 36])?,
+            fix,
             course_deg: course.map(|tenths| self.true_deg(tenths)).transpose()?,
             turn: match byte(self.record, 43) {
                 b'L' => Some(Side::Left),

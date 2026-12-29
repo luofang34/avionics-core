@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use alloc::vec::Vec;
 
+use avionics_base::legs::Code;
 use avionics_base::navdata::AltitudeLimit;
 
 use super::{LegProblem, altitude};
@@ -34,6 +35,27 @@ fn the_mark_of_an_altitude_says_whether_it_is_a_minimum() {
             told(mark, second),
             Err(LegProblem::Altitude { mark: mark_read })
         );
+    }
+}
+
+/// Of the two arrivals one names the airport with its last leg, the other the fix before it.
+#[test]
+fn a_heading_leads_to_no_fix() {
+    let of = |name, sequence| ["QQAA", "E", name, "2", sequence];
+    let vectors = [(70, "1021")];
+    let mut all = records();
+    all.extend([
+        leg(of("VECTO1", "010"), "ALFAAQQPC", "IF", &[]),
+        leg(of("VECTO1", "020"), "QQAA QQPA", "VM", &vectors),
+        leg(of("VECTO2", "010"), "ALFAAQQPC", "IF", &[]),
+        leg(of("VECTO2", "020"), "ALFAAQQPC", "VM", &vectors),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    for name in ["VECTO1", "VECTO2"] {
+        let legs = procedures.legs("QQAA", name, None).unwrap().unwrap();
+        assert_eq!(legs.len(), 2);
+        assert_eq!(legs[1].leg.code(), Code::Vm);
+        assert_eq!((&legs[1].point, legs[1].leg.fix()), (&None, None));
     }
 }
 

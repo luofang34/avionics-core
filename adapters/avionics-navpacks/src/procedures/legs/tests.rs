@@ -358,7 +358,7 @@ fn an_arrival_joins_its_branches_where_they_meet() {
         told(&legs),
         [
             "IF PSB", "TF HAR", "TF LRP", "TF TRAGG", "TF BUNTS", "TF SCOOL", "TF BOJID",
-            "TF HIFAL", "TF EYRIE", "TF FERUS", "VM KPHL"
+            "TF HIFAL", "TF EYRIE", "TF FERUS", "VM"
         ]
     );
     assert_eq!(*legs[10].end(), End::Crew);
