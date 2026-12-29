@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the autopilot does when it is about to fly too slow or too fast.
 
+use super::capture::THERE_FT;
 use super::laws::AirState;
 use super::{Autopilot, Situation};
 use crate::installation::{SlowEnd, SlowSign, SpeedLimits};
@@ -26,6 +27,27 @@ impl Autopilot {
     pub(super) fn is_too_fast(&self, situation: &Situation<'_>, air: Option<&AirState>) -> bool {
         let fastest = situation.of.speeds.fast.from_kt;
         self.limit == Some(SpeedLimit::Fastest) || air.is_some_and(|air| air.ias_kt >= fastest)
+    }
+
+    /// The `pitch` that keeps an airspeed, but the one to fly level by where that would lead away
+    /// from the selected altitude and the installation does not have it.
+    pub(super) fn not_away(&self, pitch: f64, situation: &Situation<'_>, air: &AirState) -> f64 {
+        let is_bound = situation.of.rules.airspeed_never_leads_away;
+        let selected_ft = situation.selected.altitude_ft.filter(|_| is_bound);
+        let Some(to_go_ft) = selected_ft.map(|selected| selected - air.altitude_ft) else {
+            return pitch;
+        };
+        let level = self.laws.pitch_for_climb(air, 0.0);
+        let not_down = if to_go_ft > -THERE_FT {
+            pitch.max(level)
+        } else {
+            pitch
+        };
+        if to_go_ft < THERE_FT {
+            not_down.min(level)
+        } else {
+            not_down
+        }
     }
 
     /// The pitch of the vertical mode, unless the autopilot has come to the slowest or the

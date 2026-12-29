@@ -195,7 +195,7 @@ impl Laws {
     }
 
     /// Pitch that climbs at `vs_fpm`.
-    fn pitch_for_climb(&self, air: &AirState, vs_fpm: f64) -> f64 {
+    pub(super) fn pitch_for_climb(&self, air: &AirState, vs_fpm: f64) -> f64 {
         self.incidence_deg.unwrap_or(0.0) + air.climb_deg(vs_fpm)
     }
 
@@ -373,9 +373,11 @@ impl Autopilot {
                 toward_height(reference.altitude_ft, air.vs_fpm.abs().max(HOLD_LIMIT_FPM))
             }
             Vertical::VerticalSpeed => climb(reference.vs_fpm),
-            Vertical::Airspeed | Vertical::Glide => {
-                self.laws.pitch_for_speed(air, reference.ias_kt)
+            Vertical::Airspeed => {
+                let pitch = self.laws.pitch_for_speed(air, reference.ias_kt);
+                self.not_away(pitch, situation, air)
             }
+            Vertical::Glide => self.laws.pitch_for_speed(air, reference.ias_kt),
             Vertical::Descent => situation
                 .descent_path()
                 .map_or(reference.pitch_deg, |path| {

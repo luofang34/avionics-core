@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, Installation, MissingRule, Named, Pair};
+use super::{Installation, Named, Pair};
 
 /// The steepest attitude in which the servos take or keep the controls, either way.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -212,12 +212,5 @@ impl Rules {
                 ["rules.go_around.pitch_deg", "ranges.pitch_deg"],
             ),
         ]
-    }
-
-    pub(super) fn missing(&self) -> [Asked; 1] {
-        [(
-            self.airspeed_never_leads_away,
-            MissingRule::AirspeedNeverAway,
-        )]
     }
 }

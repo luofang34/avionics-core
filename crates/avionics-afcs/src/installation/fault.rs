@@ -24,9 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// An airspeed that never leads away from the selected altitude
-    /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
-    AirspeedNeverAway,
     /// A fast limit for some modes only, or for a pilot who flies by hand too
     /// ([`FastLimit`](super::FastLimit)).
     FastInSomeModes,
