@@ -35,6 +35,7 @@ use crate::{
 
 mod date_line;
 mod refined;
+mod signs;
 
 const RECT: Rect = Rect::new(0.0, 0.0, 400.0, 300.0);
 const SIZE: [u32; 2] = [1280, 800];
