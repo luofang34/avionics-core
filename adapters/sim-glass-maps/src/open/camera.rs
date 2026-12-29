@@ -30,8 +30,8 @@ const REST: Duration = Duration::from_secs(1);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GroundState {
-    /// All there is: no request for it is open, and none has failed. A tile that a server says it
-    /// does not have counts as empty, and so do the places in it.
+    /// All there is: no request for it is open, none has failed, and its names have come up. A tile
+    /// that a server says it does not have counts as empty, and so do the places in it.
     Whole,
     /// More of it is on its way.
     Coming,

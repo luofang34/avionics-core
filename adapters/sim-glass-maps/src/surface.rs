@@ -184,10 +184,12 @@ impl Map {
     }
 
     /// Whether drawing the same view again would leave the picture as it is, as far as the
-    /// engine tells. The ground ahead must be whole besides.
+    /// engine tells. The ground ahead must be whole besides. With all its tiles the engine may
+    /// still have names to place, and to let come up over some drawings.
     pub(crate) fn settled(&self) -> bool {
         let whole = self.ground().is_none_or(Ground::is_whole);
         whole
+            && !self.surface.has_ready_work()
             && self.drawn_at.is_some_and(|at| {
                 !self.surface.awaits_tiles() && at.saturating_sub(self.busy_at) >= REFINES_FOR
             })

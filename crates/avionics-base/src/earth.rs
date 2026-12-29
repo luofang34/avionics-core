@@ -134,8 +134,12 @@ impl LatLon {
         let arc = nm / EARTH_RADIUS_NM;
         let sin_lat = sin(lat1) * cos(arc) + cos(lat1) * sin(arc) * cos(course);
         let lat2 = asin(sin_lat.clamp(-1.0, 1.0));
-        let y = sin(course) * sin(arc) * cos(lat1);
-        let lon = self.lon_deg.to_radians() + atan2(y, cos(arc) - sin(lat1) * sin(lat2));
+        // Both parts without the factor that is nothing at a pole and would take the course away.
+        let (y, x) = (
+            sin(course) * sin(arc),
+            cos(lat1) * cos(arc) - sin(lat1) * sin(arc) * cos(course),
+        );
+        let lon = self.lon_deg.to_radians() + atan2(y, x);
         Self::new(lat2.to_degrees(), wrap_180(lon.to_degrees()))
     }
 

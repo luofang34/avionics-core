@@ -53,7 +53,7 @@ pub(crate) enum Progress {
     Coming,
     /// Tiles did not come. The engine asks for them again after this time.
     Lacking(Duration),
-    /// Everything there is has come.
+    /// Everything there is has come, and is drawn.
     Whole,
 }
 
