@@ -1,0 +1,68 @@
+begins tested
+rows 33570
+done 65:Autopilot 66:Navigation 67:Altitude 68:Descent
+~ pitch_deg 0:2 31978:1.95 31999:1.52 32030:0.4 32095:-2.5 32119:-3.15 32149:-3.53 32187:-3.57 32248:-3.11 32355:-2.13 32440:-1.75 32582:-1.68 33569:-1.73
+~ bank_deg 0:0 78:-0.1 142:-0.5 777:-0 33569:0
+@ heading_deg 0:101 650:100.5 33569:100.8
+~ airspeed_kt 0:99.9 49:99.9 50:96.8 32014:96.9 32069:97.6 32136:99.4 32265:103.4 32374:106 32586:109.6 32911:114.3 33251:118.5 33569:121.7
+~ climb_fpm 0:0 31986:-4 32007:-38 32028:-111 32051:-231 32079:-419 32115:-680 32138:-812 32161:-906 32185:-964 32212:-991 32245:-979 32293:-914 32391:-748 32454:-680 32527:-645 32673:-639 33569:-616
+~ altitude_ft 0:3000 49:3000 50:5000 32036:4999 32095:4992 32160:4976 32334:4922 32471:4888 33352:4702 33569:4657
+~ true_airspeed_kt 0:104.4 49:104.4 51:104.2 32012:104.3 32065:105 32125:106.7 32259:111.1 32362:113.7 32541:117 32864:122.1 33185:126.3 33538:130.1 33569:130.4
+~ acceleration_kt_s 0:0 49:0 50:-2.59 65:-2.05 71:-1.95 101:-1.18 142:-0.6 204:-0.21 338:-0.02 32008:0.05 32069:0.45 32156:1.26 32224:1.48 32339:1.26 32521:0.88 33569:0.48
+@ track_deg 0:90 650:89.5 33569:89.8
+~ ground_speed_kt 0:105 32012:105.1 32065:105.8 32125:107.5 32259:111.9 32362:114.5 32540:117.9 32862:123 33182:127.2 33533:131 33569:131.3
+~ above_ground_ft 0:2950 49:2950 50:4950 32036:4949 32095:4942 32160:4926 32334:4872 32471:4838 33352:4652 33569:4607
+= variation_deg 0:-11
+= on_ground 0:0
+= servos_ready 0:1
+= trim_ready 0:1
+= disconnect_held 0:0
+= trim_armed 0:0
+= powered 0:1
+= lit 0:1
+= guide 0:0
+@ course_deg 0:0 49:0 50:100.54 32969:100.8 32970:0 33569:0
+~ needle 0:- 50:-0 32969:0 32970:-
+~ beside_nm 0:- 50:0 32969:-0 32970:-
+~ station_nm 0:-
+= is_heading 0:0
+= no_position 0:0
+~ slope_up 0:-
+~ runway_nm 0:-
+= slope_deg 0:-
+@ line_deg 0:- 50:89.54 32969:89.8 32970:-
+~ line_beside_nm 0:- 50:0 32969:-0 32970:-
+~ bend_nm 0:-
+@ led_heading_deg 0:-
+= by_bank 0:1
+= approach 0:-
+~ glidepath_up 0:-
+~ glidepath_up_ft 0:-
+~ glidepath_fpm 0:-
+= glidepath_lost 0:0
+= localizer_ahead 0:0
+= changed_to_localizer 0:0
+= past_final_fix 0:0
+= suspended 0:0
+= descent_barred 0:- 55:0 32970:-
+= descent_ft 0:- 55:2000 32970:-
+~ descent_above_ft 0:- 28719:-499.9 32003:47.4 32029:51.1 32050:53.4 32069:54.8 32087:55.3 32105:55.1 32124:54 32146:51.9 32173:48.5 32233:39.4 32276:33.2 32312:28.7 32347:25.1 32384:22.1 32426:19.6 32478:17.4 32556:15.1 32762:10.4 32909:7.7 32969:6.9 32970:-
+~ descent_fpm 0:- 55:-500 32076:-505 32476:-556 32969:-593 32970:-
+= selected_ft 0:- 50:5000 55:6000 31970:1000
+@ bug_deg 0:360 33569:360
+~ bug_turn_deg 0:0 69:0 70:-101 440:-100.56 1122:-100.48 10157:-100.62 33569:-100.8
+= led_side 0:-
+= course_held 0:0
+= descent_end 0:- 55:1 32970:-
+= descent_near_end 0:- 55:0 32970:-
+= descent_along_plan 0:- 55:1 32970:-
+sum 0xbb8beec4e5b541cb
+> 0 off watches
+> 65 AP Roll Pitch+SelectedCapture trims
+> 66 AP Gps Pitch+SelectedCapture trims
+> 67 AP Gps Altitude trims
+> 68 AP Gps Altitude+Descent trims
+> 28719 AP Gps Altitude+Descent trims waits
+> 31970 AP Gps Descent+DescentCapture trims
+> 32970 AP Roll Pitch+SelectedCapture trims lost:Gps lost:Descent
+> 32971 AP Roll Pitch+SelectedCapture trims

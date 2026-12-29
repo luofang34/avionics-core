@@ -1,0 +1,271 @@
+begins tested
+rows 15111
+done 55:Autopilot 56:Heading 57:Altitude 358:Autopilot 359:Heading 560:Disconnect 561:Acknowledge 562:Director 613:Autopilot 614:Track 615:VerticalSpeed 916:Autopilot 917:Heading 1118:Disconnect 1119:Acknowledge 1120:Director 1171:Autopilot 1172:Navigation 1173:Airspeed 1474:Autopilot 1475:Heading 1676:Disconnect 1677:Acknowledge 1678:Director 1729:Autopilot 1730:Heading 1731:Altitude 2032:Autopilot 2033:Heading 2234:Disconnect 2235:Acknowledge 2236:Director 2287:Autopilot 2288:Track 2289:VerticalSpeed 2590:Autopilot 2591:Heading 2792:Disconnect 2793:Acknowledge 2794:Director 2845:Autopilot 2846:Navigation 2847:Airspeed 3148:Autopilot 3149:Heading 3350:Disconnect 3351:Acknowledge 3352:Director 3403:Autopilot 3404:Heading 3405:Altitude 3706:Autopilot 3707:Heading 3908:Disconnect 3909:Acknowledge 3910:Director 3961:Autopilot 3962:Track 3963:VerticalSpeed 4264:Autopilot 4265:Heading 4466:Disconnect 4467:Acknowledge 4468:Director 4519:Autopilot 4520:Navigation 4521:Airspeed 4822:Autopilot 4823:Heading 5024:Disconnect 5025:Acknowledge 5026:Director 5077:Autopilot 5078:Heading 5079:Altitude 5380:Autopilot 5381:Heading 5582:Disconnect 5583:Acknowledge 5584:Director 5635:Autopilot 5636:Track 5637:VerticalSpeed 5938:Autopilot 5939:Heading 6140:Disconnect 6141:Acknowledge 6142:Director 6193:Autopilot 6194:Navigation 6195:Airspeed 6496:Autopilot 6497:Heading 6698:Disconnect 6699:Acknowledge 6700:Director 6751:Autopilot 6752:Heading 6753:Altitude 7054:Autopilot 7055:Heading 7256:Disconnect 7257:Acknowledge 7258:Director 7309:Autopilot 7310:Track 7311:VerticalSpeed 7612:Autopilot 7613:Heading 7814:Disconnect 7815:Acknowledge 7816:Director 7867:Autopilot 7868:Navigation 7869:Airspeed 8170:Autopilot 8171:Heading 8372:Disconnect 8373:Acknowledge 8374:Director 8425:Autopilot 8426:Heading 8427:Altitude 8728:Autopilot 8729:Heading 8930:Disconnect 8931:Acknowledge 8932:Director 8983:Autopilot 8984:Track 8985:VerticalSpeed 9286:Autopilot 9287:Heading 9488:Disconnect 9489:Acknowledge 9490:Director 9541:Autopilot 9542:Navigation 9543:Airspeed 9844:Autopilot 9845:Heading 10046:Disconnect 10047:Acknowledge 10048:Director 10099:Autopilot 10100:Heading 10101:Altitude 10402:Acknowledge 10403:Heading 10604:Disconnect 10605:Acknowledge 10606:Director 10657:Autopilot 10658:Track 10659:VerticalSpeed 10960:Acknowledge 10961:Heading 11162:Disconnect 11163:Acknowledge 11164:Director 11215:Autopilot 11216:Navigation 11217:Airspeed 11518:Acknowledge 11519:Heading 11720:Disconnect 11721:Acknowledge 11722:Director 11773:Autopilot 11774:Heading 11775:Altitude 12076:Autopilot 12077:Heading 12278:Disconnect 12279:Acknowledge 12280:Director 12331:Autopilot 12332:Track 12333:VerticalSpeed 12634:Autopilot 12635:Heading 12836:Disconnect 12837:Acknowledge 12838:Director 12889:Autopilot 12890:Navigation 12891:Airspeed 13192:Autopilot 13193:Heading 13394:Disconnect 13395:Acknowledge 13396:Director 13447:Autopilot 13448:Heading 13449:Altitude 13750:Autopilot 13951:Disconnect 13952:Acknowledge 14003:Autopilot 14304:Autopilot 14505:Disconnect 14506:Acknowledge 14557:Autopilot 14858:Autopilot 15059:Disconnect 15060:Acknowledge
+~ pitch_deg 0:2 257:2 258:- 410:2 815:2 816:- 968:2 1373:1.97 1374:- 1526:1.97 2352:2 3461:2.02 5128:2.02 6798:2.02 8464:2.01 10147:2.02 11809:2.01 13488:2.01 15110:2
+~ bank_deg 0:0 65:-0.1 84:-1 110:-3.1 153:-7.6 200:-12.9 220:-14.3 248:-15.2 257:-15.4 258:- 410:-15.4 623:-15.3 642:-14.5 668:-12.4 711:-7.8 815:4.4 816:- 968:4.5 1174:4.5 1185:3.5 1198:3.1 1214:3.4 1235:4.7 1266:7.6 1324:14 1373:19.8 1374:- 1526:19.9 1739:19.9 1758:19 1782:17.5 1813:16.6 1870:16.1 2855:15.9 2874:15 2900:12.9 2943:8.4 3048:-3.9 3413:-3.8 3432:-3 3458:-0.9 3501:3.6 3580:12.8 3599:14.1 3626:15.2 3671:15.8 3784:15.9 4171:15.9 4190:15 4216:12.9 4259:8.4 4264:8 4280:7.9 4529:7.8 4548:6.9 4574:4.8 4617:0.3 4727:-12.6 4739:-13.2 4754:-13.2 4773:-12.2 4800:-10 4822:-7.9 4853:-7.8 5087:-7.7 5106:-6.8 5132:-4.7 5175:-0.2 5284:12.5 5296:13.2 5311:13.1 5330:12.2 5357:10 5380:7.8 5410:7.6 5645:7.7 5664:8.6 5690:10.7 5719:13.5 5741:14.7 5774:15.5 5839:15.9 7877:16.1 7896:17 7922:19.1 7956:22.4 7978:23.6 8010:24.4 8071:24.9 8435:24.8 8454:23.9 8480:21.8 8513:18.6 8535:17.4 8567:16.6 8629:16.1 9551:15.9 9570:15 9596:12.9 9639:8.4 9766:-6.6 9843:-15.8 9861:-15.9 10109:-15.8 10128:-15 10154:-12.9 10197:-8.3 10302:4 10667:3.9 10686:3 10712:0.9 10755:-3.6 10795:-8.1 10811:-9 10832:-9.4 10870:-9.1 11225:-9 11244:-8.1 11270:-6 11313:-1.5 11418:10.9 11783:11 11802:11.8 11834:14.1 11861:15.2 11906:15.8 12037:16 12899:15.9 12918:15 12944:12.9 12987:8.4 13092:-3.9 13457:-3.8 13476:-3 13502:-0.9 13545:3.6 13624:12.8 13643:14.1 13652:14.5 15110:14.5
+@ heading_deg 0:101 103:100.8 149:100.1 192:98.5 257:95.1 258:- 410:86.4 560:77.9 575:77.2 613:75 629:74.2 679:71.8 723:70.3 766:69.7 809:69.9 815:70 816:- 968:72.5 1191:76 1253:76.9 1297:78.3 1339:80.4 1373:82.6 1374:- 1526:94 1676:105.3 1681:105.5 1729:109 1734:109.2 1793:113.4 2031:127.7 2043:128.3 2234:139.6 2246:140.2 2287:142.6 2299:143.2 2590:160.5 2792:172.4 2804:173 2845:175.4 2857:176 2909:178.7 2953:180.3 2996:181 3039:181 3436:175.5 3484:175.4 3527:176 3569:177.5 3629:180.5 3706:185 3908:196.8 3920:197.4 3961:199.8 3973:200.4 4204:214 4249:216 4519:223.6 4582:225 4626:225.3 4669:224.8 4711:223.5 4798:219.6 4987:214.2 5118:210.7 5164:210.1 5207:210.3 5249:211.2 5279:212.3 5280:- 5432:218 5635:223.5 5686:225.1 5735:227.4 5837:233.2 5838:- 5990:242.2 6140:251.1 6152:251.7 6193:254.1 6205:254.7 6395:266 6396:- 6548:275 6698:283.8 6710:284.4 6751:286.8 6763:287.4 7054:304.7 7256:316.6 7268:317.2 7309:319.6 7321:320.2 7612:337.5 7814:349.4 7826:350 7867:352.4 7879:353 7930:356.4 7978:360.4 8170:378.7 8372:398 8376:398.2 8425:402.8 8429:403 8482:407.8 8528:411.2 8678:420.3 8728:423.3 8930:435.2 8942:435.8 8983:438.2 8995:438.8 9286:456 9488:468 9500:468.6 9541:470.9 9553:471.5 9605:474.3 9649:475.8 9692:476.6 9735:476.5 9777:475.7 9819:474.1 9861:471.8 10046:460.9 10058:460.3 10099:458 10112:457.3 10163:454.7 10207:453.1 10250:452.4 10293:452.5 10690:458.1 10738:458.2 10781:457.5 11132:446 11256:442.2 11302:441.4 11345:441.3 11388:442.1 11440:444 11721:455 11774:457 11827:459.3 11934:465.4 12076:473.8 12278:485.7 12290:486.3 12331:488.6 12343:489.2 12634:506.5 12836:518.4 12848:519 12889:521.4 12901:522 12953:524.8 12997:526.3 13040:527 13083:527 13480:521.5 13528:521.4 13571:522.1 13613:523.5 13690:527.4 13951:541.3 14505:570.9 15059:600.4 15110:603.1
+~ airspeed_kt 0:99.9 1931:99.9 1932:- 2084:99.9 2489:99.9 2490:- 2642:99.9 3047:99.9 3048:- 3200:100 7284:99.9 8974:99.9 10579:99.9 12190:99.9 13885:99.9 15110:99.9
+~ climb_fpm 0:0 1781:-0 1931:6 1932:- 2084:6 2489:-1 2490:- 2642:-1 3047:-6 3048:- 3200:-5 3477:2 4037:1 5117:-1 5365:5 6775:-3 7018:7 8438:-5 8651:7 10110:-4 10344:7 11783:-5 11997:8 13451:-5 13673:7 15110:-0
+~ altitude_ft 0:3000 1931:2999 1932:- 2084:3000 2489:3000 2490:- 2642:3000 3047:3000 3048:- 3200:3000 7377:3000 10518:3000 12321:3000 13947:3000 15110:3000
+~ true_airspeed_kt 0:104.4 1931:104.5 1932:- 2084:104.4 2489:104.4 2490:- 2642:104.4 3047:104.4 3048:- 3200:104.5 7264:104.4 8953:104.4 10562:104.4 12177:104.4 13870:104.4 15110:104.4
+~ acceleration_kt_s 0:0 1931:-0.01 1932:- 2084:0 2489:0 2490:- 2642:0 3047:0.01 3048:- 3200:0 15110:0
+@ track_deg 0:90 57:90 58:82.3 113:82 156:81.1 197:79.4 273:75 358:70 560:58.3 574:57.6 613:55.4 629:54.6 679:52.1 723:50.7 766:50.1 809:50.3 1189:56.3 1252:57.2 1296:58.6 1337:60.6 1377:63.4 1474:70.8 1635:83.6 1676:86.9 1681:87.1 1729:91 1734:91.3 1791:95.7 2032:112 2234:125.8 2241:126.1 2287:129.2 2294:129.6 2590:150.3 2792:164.2 2799:164.6 2845:167.7 2852:168 2902:171.2 2943:173 2983:174 3023:174.3 3089:173.3 3433:167.8 3478:167.6 3519:168.2 3558:169.6 3602:171.9 3605:172.1 3606:- 3758:182.2 3908:192.1 3916:192.5 3961:195.4 3969:195.8 4163:208.4 4164:- 4316:215 4519:221 4581:222.5 4625:222.7 4667:222.2 4708:221 4721:220.4 4722:- 4874:214.4 5077:208.4 5139:206.9 5182:206.7 5223:207.1 5264:208.4 5355:212.8 5417:214.6 5635:220.9 5686:222.5 5734:224.8 5938:236.8 6140:248.5 6155:249.3 6193:251.4 6209:252.2 6495:268.2 6517:269.3 6698:279.1 6726:280.5 6752:281.8 7054:297.7 7256:308.2 7305:310.6 7321:311.3 7612:326.3 7814:336.7 7868:339.3 7921:342.2 7969:345.6 8093:356 8170:362.5 8346:377.7 8372:379.9 8376:380.1 8425:384.4 8429:384.6 8484:389.2 8535:392.6 8728:403.8 8930:415.5 8942:416.1 8983:418.5 8994:419.1 9275:436.4 9286:437 9488:449.8 9496:450.2 9541:453.1 9549:453.5 9601:456.6 9643:458.3 9684:459.3 9724:459.4 9764:458.8 9804:457.3 9844:455.2 10046:442.2 10055:441.8 10099:439.1 10108:438.6 10159:435.7 10202:434.1 10244:433.2 10286:433.2 10693:439.2 10739:439.2 10781:438.6 11163:425.5 11256:422.6 11302:421.8 11345:421.7 11387:422.5 11435:424.2 11721:435.9 11774:438 11825:440.4 11911:445.6 12076:456.2 12278:469.6 12285:470 12331:473 12338:473.4 12634:493.8 12836:507.8 12842:508.1 12889:511.3 12895:511.6 12945:514.8 12986:516.7 13026:517.8 13065:518 13117:517.3 13475:511.5 13520:511.2 13560:511.8 13599:513.1 13641:515.3 13951:534.6 14307:556 14505:567.5 14857:587.3 15059:598.1 15110:600.7
+~ ground_speed_kt 0:105 57:105 58:96.9 158:97.2 260:98.4 677:104.7 760:105.2 865:104.9 1280:103.1 1360:102 1666:96.1 1838:93.5 2051:91.3 2252:89.9 2454:89.2 2656:89.4 2880:90.4 3009:90.9 3511:90.3 3605:90.7 3606:- 3758:91.9 4017:94.9 4163:96.9 4164:- 4316:98.5 4594:100.4 4678:100.2 4721:99.9 4722:- 4874:98.4 5150:96.6 5238:96.7 5403:98.3 5700:100.5 5931:104.1 6357:110.8 6639:114.7 6894:117.4 7134:119.3 7363:120.4 7596:120.8 7834:120.4 7974:119.6 8117:118 8264:115.6 8470:111.4 8617:108.8 9316:97.7 9542:94.5 9645:93.6 9741:93.4 9832:94.1 10185:98.8 10269:99.1 10725:97.5 10813:97.9 11286:102 11369:102 11553:100.2 11846:97.1 12121:93.4 12330:91.2 12549:89.8 12753:89.2 12969:89.4 13203:89.5 13639:89.4 13863:90.3 14091:92 14371:95 14697:99.3 15110:105.3
+~ above_ground_ft 0:2950 3605:2949 3606:- 3758:2950 4163:2950 4164:- 4316:2950 4721:2950 4722:- 4874:2949 8417:2949 11677:2949 13357:2949 15110:2950
+= variation_deg 0:-11
+= on_ground 0:0
+= servos_ready 0:1 6954:0 7106:1 7512:0 7664:1 8070:0 8222:1 11976:0 12128:1 12534:0 12686:1 13092:0 13244:1
+= trim_ready 0:1 8628:- 8780:1 9186:- 9338:1 9744:- 9896:1
+= disconnect_held 0:0
+= trim_armed 0:0 10302:1 10454:0 10860:1 11012:0 11418:1 11570:0
+= powered 0:1 11976:0 12128:1 12534:0 12686:1 13092:0 13244:1
+= lit 0:1 13650:0
+= guide 0:0
+@ course_deg 0:0 49:0 50:100.73 3605:100.75 3606:0 3757:0 3758:100.75 4163:100.75 4164:0 4315:0 4316:100.75 4721:100.74 4722:0 4873:0 4874:100.74 15110:100.75
+~ needle 0:- 50:-0 453:0.027 1424:0.181 1752:0.196 2132:0.169 2547:0.1 3605:-0.153 3606:- 3758:-0.191 4163:-0.291 4164:- 4316:-0.325 4721:-0.409 4722:- 4874:-0.442 5767:-0.64 6181:-0.7 6558:-0.717 6922:-0.694 7328:-0.625 7808:-0.496 8496:-0.286 8900:-0.198 9286:-0.154 9663:-0.152 10071:-0.157 11125:-0.085 11719:-0.02 12103:-0.014 12491:-0.048 12974:-0.139 14051:-0.385 14769:-0.557 15110:-0.616
+~ beside_nm 0:- 50:0 261:-0.018 426:-0.047 611:-0.097 829:-0.175 1139:-0.281 1388:-0.354 1528:-0.38 1672:-0.392 1824:-0.388 1991:-0.368 2157:-0.333 2340:-0.28 2544:-0.202 2756:-0.108 2933:-0.024 3402:0.207 3605:0.306 3606:- 3758:0.382 3961:0.483 4163:0.581 4164:- 4316:0.65 4519:0.736 4721:0.819 4722:- 4874:0.885 5184:1.027 5468:1.157 5636:1.227 5866:1.316 6047:1.37 6194:1.402 6366:1.427 6530:1.434 6692:1.425 6841:1.405 7006:1.366 7164:1.315 7350:1.24 7546:1.143 7733:1.037 7931:0.919 8299:0.682 8424:0.61 8646:0.497 8809:0.428 8958:0.377 9142:0.331 9300:0.306 9462:0.296 9632:0.301 9887:0.319 10054:0.315 10227:0.295 10558:0.248 10908:0.209 11119:0.171 11311:0.126 11522:0.074 11719:0.041 11914:0.024 12080:0.026 12246:0.044 12401:0.074 12583:0.125 12763:0.189 12953:0.268 13394:0.466 13701:0.601 14088:0.79 14494:0.992 14784:1.12 15003:1.2 15110:1.232
+~ station_nm 0:-
+= is_heading 0:0
+= no_position 0:0 3606:1 3758:0 4164:1 4316:0 4722:1 4874:0
+~ slope_up 0:-
+~ runway_nm 0:-
+= slope_deg 0:-
+@ line_deg 0:- 50:89.73 3605:89.75 3606:- 3758:89.75 4163:89.75 4164:- 4316:89.75 4721:89.74 4722:- 4874:89.74 15110:89.75
+~ line_beside_nm 0:- 50:0 261:-0.018 426:-0.047 611:-0.097 829:-0.175 1139:-0.281 1388:-0.354 1528:-0.38 1672:-0.392 1824:-0.388 1991:-0.368 2157:-0.333 2340:-0.28 2544:-0.202 2756:-0.108 2933:-0.024 3402:0.207 3605:0.306 3606:- 3758:0.382 3961:0.483 4163:0.581 4164:- 4316:0.65 4519:0.736 4721:0.819 4722:- 4874:0.885 5184:1.027 5468:1.157 5636:1.227 5866:1.316 6047:1.37 6194:1.402 6366:1.427 6530:1.434 6692:1.425 6841:1.405 7006:1.366 7164:1.315 7350:1.24 7546:1.143 7733:1.037 7931:0.919 8299:0.682 8424:0.61 8646:0.497 8809:0.428 8958:0.377 9142:0.331 9300:0.306 9462:0.296 9632:0.301 9887:0.319 10054:0.315 10227:0.295 10558:0.248 10908:0.209 11119:0.171 11311:0.126 11522:0.074 11719:0.041 11914:0.024 12080:0.026 12246:0.044 12401:0.074 12583:0.125 12763:0.189 12953:0.268 13394:0.466 13701:0.601 14088:0.79 14494:0.992 14784:1.12 15003:1.2 15110:1.232
+~ bend_nm 0:-
+@ led_heading_deg 0:-
+= by_bank 0:1
+= approach 0:-
+~ glidepath_up 0:-
+~ glidepath_up_ft 0:-
+~ glidepath_fpm 0:-
+= glidepath_lost 0:0
+= localizer_ahead 0:0
+= changed_to_localizer 0:0
+= past_final_fix 0:0
+= suspended 0:0
+= descent_barred 0:-
+= descent_ft 0:-
+~ descent_above_ft 0:-
+~ descent_fpm 0:-
+= selected_ft 0:- 50:5000
+@ bug_deg 0:360 57:360 58:400 615:400 616:440 1173:440 1174:480 1731:480 1732:520 2289:520 2290:560 2847:560 2848:600 3405:600 3406:640 3963:640 3964:680 4521:680 4522:720 5079:720 5080:760 5637:760 5638:800 6195:800 6196:840 6753:840 6754:880 7311:880 7312:920 7869:920 7870:960 8427:960 8428:1000 8985:1000 8986:1040 9543:1040 9544:1080 10101:1080 10102:1120 10659:1120 10660:1160 11217:1160 11218:1200 11775:1200 11776:1240 12333:1240 12334:1280 12891:1280 12892:1320 13449:1320 13450:1360 15110:1360
+~ bug_turn_deg 0:0 57:0 58:40 59:-61 102:-60.87 135:-60.4 166:-59.58 196:-58.4 238:-56.23 258:-55.1 563:-55.1 564:-37.85 613:-35.04 615:-35.04 616:4.96 617:13.68 659:15.95 691:17.31 722:18.26 752:18.78 782:18.93 812:18.7 835:18.64 1121:18.64 1122:5.08 1173:4.27 1174:44.27 1241:43.37 1274:42.56 1305:41.42 1334:39.98 1363:38.15 1374:37.36 1679:37.36 1680:14.67 1729:10.98 1731:10.98 1732:50.98 1775:47.88 1840:43.78 2032:32.3 2035:32.24 2234:20.36 2289:20.36 2290:60.36 2291:59.69 2590:38.75 2592:38.75 2593:39.43 2792:27.57 2847:27.57 2848:67.57 2849:64.54 2891:62.17 2923:60.72 2954:59.7 2984:59.1 3014:58.89 3044:59.07 3353:63.41 3405:63.41 3406:103.41 3407:104.13 3450:104.62 3483:104.62 3514:104.25 3544:103.51 3574:102.37 3613:100.4 3706:95.01 3709:94.96 3908:83.16 3963:83.16 3964:123.16 3965:113.49 4164:100.57 4165:100.57 4166:108.17 4208:105.81 4240:104.38 4265:103.56 4467:97.83 4521:97.83 4522:137.83 4523:136.37 4566:135.27 4599:134.79 4630:134.72 4660:135.04 4690:135.74 4719:136.79 4787:139.96 4820:141.13 4860:142.21 5025:146.86 5079:146.86 5080:186.86 5081:188.31 5124:189.39 5157:189.86 5188:189.92 5218:189.6 5248:188.89 5277:187.82 5281:187.69 5432:187.69 5433:182.03 5583:177.87 5637:177.87 5638:217.87 5639:208.06 5682:206.67 5714:205.28 5762:202.65 5938:192.16 5941:192.1 6140:180.47 6195:180.47 6196:220.47 6197:225.86 6396:214.01 6548:214.01 6549:205.02 6698:196.15 6753:196.15 6754:236.15 6755:233.11 7054:215.3 7057:215.24 7256:203.37 7311:203.37 7312:243.37 7313:238.17 7612:222.67 7614:222.67 7615:222.45 7814:210.6 7869:210.6 7870:250.6 7871:247.56 7913:244.92 7944:242.62 7981:239.4 8064:231.54 8170:221.31 8172:221.31 8372:202.03 8427:202.03 8428:242.03 8429:237.11 8470:233.3 8501:230.79 8540:228.11 8637:222.17 8728:216.74 8731:216.68 8930:204.82 8985:204.82 8986:244.82 8987:250.42 9187:238.2 9286:232 9288:232 9289:223.9 9488:212.04 9543:212.04 9544:252.04 9545:249 9587:246.63 9619:245.19 9650:244.17 9680:243.57 9710:243.36 9740:243.53 9770:244.1 9799:245.02 9828:246.32 9844:247.21 9847:247.27 10046:259.06 10101:259.06 10102:299.06 10103:302.08 10145:304.43 10177:305.87 10208:306.88 10238:307.47 10268:307.68 10298:307.49 10607:303.07 10659:303.07 10660:343.07 10661:-9.73 10703:-10.24 10735:-10.28 10765:-9.94 10794:-9.23 10961:-3.41 10962:-3.41 10963:-11.66 11163:-5.06 11217:-5.06 11218:34.94 11219:36.63 11262:37.92 11295:38.54 11326:38.75 11356:38.56 11386:38 11416:37.03 11519:32.96 11721:24.98 11775:24.98 11776:64.98 11777:62.95 11820:61.1 11869:58.47 12076:46.23 12079:46.17 12278:34.33 12333:34.33 12334:74.33 12335:75.9 12597:57.78 12634:55.2 12636:55.2 12637:53.42 12836:41.56 12891:41.56 12892:81.56 12893:78.52 12935:76.16 12967:74.71 12998:73.69 13028:73.09 13058:72.88 13088:73.05 13397:77.4 13449:77.4 13450:117.4 13451:118.13 13494:118.61 13527:118.62 13558:118.25 13588:117.5 13618:116.37 13651:114.77 14004:114.77 14005:95.93 14304:79.87 14318:79.17 14505:69.12 14508:69.07 14557:66.44 14571:65.74 14858:50.33 14872:49.63 15059:39.58 15062:39.53 15110:36.95
+= led_side 0:-
+= course_held 0:0
+= descent_end 0:-
+= descent_near_end 0:-
+= descent_along_plan 0:-
+sum 0x474479d99c81b118
+> 0 off watches
+> 55 AP Roll Pitch+SelectedCapture trims
+> 56 AP Heading Pitch+SelectedCapture trims
+> 57 AP Heading Altitude trims
+> 258 off no-attitude let-go
+> 358 off no-attitude
+> 359 off no-attitude refused:NoAttitude
+> 360 off no-attitude
+> 410 off watches
+> 562 Roll Pitch+SelectedCapture watches
+> 613 AP Roll Pitch+SelectedCapture trims
+> 614 AP Track Pitch+SelectedCapture trims
+> 615 AP Track VerticalSpeed+SelectedCapture trims
+> 816 off no-attitude let-go
+> 916 off no-attitude
+> 917 off no-attitude refused:NoAttitude
+> 918 off no-attitude
+> 968 off watches
+> 1120 Roll Pitch+SelectedCapture watches
+> 1171 AP Roll Pitch+SelectedCapture trims
+> 1172 AP Gps Pitch+SelectedCapture trims
+> 1173 AP Gps Airspeed+SelectedCapture trims
+> 1374 off no-attitude let-go
+> 1474 off no-attitude
+> 1475 off no-attitude refused:NoAttitude
+> 1476 off no-attitude
+> 1526 off watches
+> 1678 Roll Pitch+SelectedCapture watches
+> 1729 AP Roll Pitch+SelectedCapture trims
+> 1730 AP Heading Pitch+SelectedCapture trims
+> 1731 AP Heading Altitude trims
+> 1932 Heading Pitch let-go lost:Altitude
+> 1933 Heading Pitch let-go
+> 2032 Heading Pitch
+> 2033 Roll Pitch
+> 2084 Roll Pitch+SelectedCapture watches
+> 2236 off watches
+> 2287 AP Roll Pitch+SelectedCapture trims
+> 2288 AP Track Pitch+SelectedCapture trims
+> 2289 AP Track VerticalSpeed+SelectedCapture trims
+> 2490 Track Pitch let-go lost:VerticalSpeed
+> 2491 Track Pitch let-go
+> 2590 Track Pitch
+> 2591 Heading Pitch
+> 2642 Heading Pitch+SelectedCapture watches
+> 2794 off watches
+> 2845 AP Roll Pitch+SelectedCapture trims
+> 2846 AP Gps Pitch+SelectedCapture trims
+> 2847 AP Gps Airspeed+SelectedCapture trims
+> 3048 Gps Pitch let-go lost:Airspeed
+> 3049 Gps Pitch let-go
+> 3148 Gps Pitch
+> 3149 Heading Pitch
+> 3200 Heading Pitch+SelectedCapture watches
+> 3352 off watches
+> 3403 AP Roll Pitch+SelectedCapture trims
+> 3404 AP Heading Pitch+SelectedCapture trims
+> 3405 AP Heading Altitude trims
+> 3706 Heading Altitude watches disconnected
+> 3707 Roll Altitude watches disconnected
+> 3708 Roll Altitude watches
+> 3910 off watches
+> 3961 AP Roll Pitch+SelectedCapture trims
+> 3962 AP Track Pitch+SelectedCapture trims
+> 3963 AP Track VerticalSpeed+SelectedCapture trims
+> 4164 AP Roll VerticalSpeed+SelectedCapture trims lost:Track
+> 4165 AP Roll VerticalSpeed+SelectedCapture trims
+> 4264 Roll VerticalSpeed+SelectedCapture watches disconnected
+> 4265 Heading VerticalSpeed+SelectedCapture watches disconnected
+> 4266 Heading VerticalSpeed+SelectedCapture watches
+> 4468 off watches
+> 4519 AP Roll Pitch+SelectedCapture trims
+> 4520 AP Gps Pitch+SelectedCapture trims
+> 4521 AP Gps Airspeed+SelectedCapture trims
+> 4722 AP Roll Airspeed+SelectedCapture trims lost:Gps
+> 4723 AP Roll Airspeed+SelectedCapture trims
+> 4822 Roll Airspeed+SelectedCapture watches disconnected
+> 4823 Heading Airspeed+SelectedCapture watches disconnected
+> 4824 Heading Airspeed+SelectedCapture watches
+> 5026 off watches
+> 5077 AP Roll Pitch+SelectedCapture trims
+> 5078 AP Heading Pitch+SelectedCapture trims
+> 5079 AP Heading Altitude trims
+> 5280 AP Roll Altitude trims lost:Heading
+> 5281 AP Roll Altitude trims
+> 5380 Roll Altitude watches disconnected
+> 5382 Roll Altitude watches
+> 5584 off watches
+> 5635 AP Roll Pitch+SelectedCapture trims
+> 5636 AP Track Pitch+SelectedCapture trims
+> 5637 AP Track VerticalSpeed+SelectedCapture trims
+> 5938 Track VerticalSpeed+SelectedCapture watches disconnected
+> 5939 Track VerticalSpeed+SelectedCapture watches disconnected refused:NoHeading
+> 5940 Track VerticalSpeed+SelectedCapture watches
+> 6142 off watches
+> 6193 AP Roll Pitch+SelectedCapture trims
+> 6194 AP Roll+Gps Pitch+SelectedCapture trims
+> 6195 AP Roll+Gps Airspeed+SelectedCapture trims
+> 6496 Roll+Gps Airspeed+SelectedCapture watches disconnected
+> 6497 Roll+Gps Airspeed+SelectedCapture watches disconnected refused:NoHeading
+> 6498 Roll+Gps Airspeed+SelectedCapture watches
+> 6700 off watches
+> 6751 AP Roll Pitch+SelectedCapture trims
+> 6752 AP Heading Pitch+SelectedCapture trims
+> 6753 AP Heading Altitude trims
+> 6954 Heading Altitude no-servos let-go
+> 7054 Heading Altitude no-servos
+> 7055 Roll Altitude no-servos
+> 7106 Roll Altitude watches
+> 7258 off watches
+> 7309 AP Roll Pitch+SelectedCapture trims
+> 7310 AP Track Pitch+SelectedCapture trims
+> 7311 AP Track VerticalSpeed+SelectedCapture trims
+> 7512 Track VerticalSpeed+SelectedCapture no-servos let-go
+> 7612 Track VerticalSpeed+SelectedCapture no-servos
+> 7613 Heading VerticalSpeed+SelectedCapture no-servos
+> 7664 Heading VerticalSpeed+SelectedCapture watches
+> 7816 off watches
+> 7867 AP Roll Pitch+SelectedCapture trims
+> 7868 AP Gps Pitch+SelectedCapture trims
+> 7869 AP Gps Airspeed+SelectedCapture trims
+> 8070 Gps Airspeed+SelectedCapture no-servos let-go
+> 8170 Gps Airspeed+SelectedCapture no-servos
+> 8171 Heading Airspeed+SelectedCapture no-servos
+> 8222 Heading Airspeed+SelectedCapture watches
+> 8374 off watches
+> 8425 AP Roll Pitch+SelectedCapture trims
+> 8426 AP Heading Pitch+SelectedCapture trims
+> 8427 AP Heading Altitude trims
+> 8628 AP Heading Altitude no-trim
+> 8728 Heading Altitude watches no-trim disconnected
+> 8729 Roll Altitude watches no-trim disconnected
+> 8730 Roll Altitude watches no-trim
+> 8780 Roll Altitude watches
+> 8932 off watches
+> 8983 AP Roll Pitch+SelectedCapture trims
+> 8984 AP Track Pitch+SelectedCapture trims
+> 8985 AP Track VerticalSpeed+SelectedCapture trims
+> 9186 AP Track VerticalSpeed+SelectedCapture no-trim
+> 9286 Track VerticalSpeed+SelectedCapture watches no-trim disconnected
+> 9287 Heading VerticalSpeed+SelectedCapture watches no-trim disconnected
+> 9288 Heading VerticalSpeed+SelectedCapture watches no-trim
+> 9338 Heading VerticalSpeed+SelectedCapture watches
+> 9490 off watches
+> 9541 AP Roll Pitch+SelectedCapture trims
+> 9542 AP Gps Pitch+SelectedCapture trims
+> 9543 AP Gps Airspeed+SelectedCapture trims
+> 9744 AP Gps Airspeed+SelectedCapture no-trim
+> 9844 Gps Airspeed+SelectedCapture watches no-trim disconnected
+> 9845 Heading Airspeed+SelectedCapture watches no-trim disconnected
+> 9846 Heading Airspeed+SelectedCapture watches no-trim
+> 9896 Heading Airspeed+SelectedCapture watches
+> 10048 off watches
+> 10099 AP Roll Pitch+SelectedCapture trims
+> 10100 AP Heading Pitch+SelectedCapture trims
+> 10101 AP Heading Altitude trims
+> 10302 Heading Altitude watches disconnected
+> 10303 Heading Altitude watches
+> 10403 Roll Altitude watches
+> 10606 off watches
+> 10657 AP Roll Pitch+SelectedCapture trims
+> 10658 AP Track Pitch+SelectedCapture trims
+> 10659 AP Track VerticalSpeed+SelectedCapture trims
+> 10860 Track VerticalSpeed+SelectedCapture watches disconnected
+> 10861 Track VerticalSpeed+SelectedCapture watches
+> 10961 Heading VerticalSpeed+SelectedCapture watches
+> 11164 off watches
+> 11215 AP Roll Pitch+SelectedCapture trims
+> 11216 AP Gps Pitch+SelectedCapture trims
+> 11217 AP Gps Airspeed+SelectedCapture trims
+> 11418 Gps Airspeed+SelectedCapture watches disconnected
+> 11419 Gps Airspeed+SelectedCapture watches
+> 11519 Heading Airspeed+SelectedCapture watches
+> 11722 off watches
+> 11773 AP Roll Pitch+SelectedCapture trims
+> 11774 AP Heading Pitch+SelectedCapture trims
+> 11775 AP Heading Altitude trims
+> 11976 Heading Altitude no-servos let-go
+> 12076 Heading Altitude no-servos let-go refused:NoAutopilot
+> 12077 Roll Altitude no-servos let-go
+> 12128 Roll Altitude watches let-go
+> 12278 Roll Altitude watches
+> 12280 off watches
+> 12331 AP Roll Pitch+SelectedCapture trims
+> 12332 AP Track Pitch+SelectedCapture trims
+> 12333 AP Track VerticalSpeed+SelectedCapture trims
+> 12534 Track VerticalSpeed+SelectedCapture no-servos let-go
+> 12634 Track VerticalSpeed+SelectedCapture no-servos let-go refused:NoAutopilot
+> 12635 Heading VerticalSpeed+SelectedCapture no-servos let-go
+> 12686 Heading VerticalSpeed+SelectedCapture watches let-go
+> 12836 Heading VerticalSpeed+SelectedCapture watches
+> 12838 off watches
+> 12889 AP Roll Pitch+SelectedCapture trims
+> 12890 AP Gps Pitch+SelectedCapture trims
+> 12891 AP Gps Airspeed+SelectedCapture trims
+> 13092 Gps Airspeed+SelectedCapture no-servos let-go
+> 13192 Gps Airspeed+SelectedCapture no-servos let-go refused:NoAutopilot
+> 13193 Heading Airspeed+SelectedCapture no-servos let-go
+> 13244 Heading Airspeed+SelectedCapture watches let-go
+> 13394 Heading Airspeed+SelectedCapture watches
+> 13396 off watches
+> 13447 AP Roll Pitch+SelectedCapture trims
+> 13448 AP Heading Pitch+SelectedCapture trims
+> 13449 AP Heading Altitude trims
+> 13650 off watches let-go
+> 13750 off watches
+> 14003 AP Roll Pitch+SelectedCapture trims
+> 14304 Roll Pitch+SelectedCapture watches disconnected
+> 14305 Roll Pitch+SelectedCapture watches
+> 14557 AP Roll Pitch+SelectedCapture trims
+> 14858 Roll Pitch+SelectedCapture watches disconnected
+> 14859 Roll Pitch+SelectedCapture watches

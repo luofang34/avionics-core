@@ -1,0 +1,78 @@
+begins new yaw-damper
+rows 4863
+done 1:Autopilot 452:TakeoffGoAround 453:Heading 454:TakeoffGoAround 455:YawDamper 606:Autopilot 1607:Airspeed 4608:YawDamper 4609:YawDamper 4660:Disconnect 4761:Acknowledge 4762:YawDamper
+~ pitch_deg 0:2 22:1.09 46:0.54 84:0.18 173:0.01 606:0 607:7 1619:7.05 1719:7.18 3381:7.02 3432:6.51 3581:4.41 3674:3.5 3804:2.72 4061:1.75 4349:1.09 4692:0.7 4862:0.7
+~ bank_deg 0:0 4862:0
+@ heading_deg 0:101 4862:101
+~ airspeed_kt 0:104.9 72:105.5 452:109.9 606:111.5 617:111.4 1288:112.7 1730:113.1 3435:113.1 3527:113.8 3634:115.6 3796:119.2 4102:127.3 4522:138.6 4760:144.4 4862:146.6
+~ climb_fpm 0:0 14:-19 73:-215 107:-286 150:-331 222:-351 607:-330 614:-106 621:82 629:259 638:421 648:562 660:690 674:799 691:888 713:959 744:1012 795:1046 956:1066 1632:1099 1735:1127 3392:1124 3429:1086 3474:995 3604:657 3670:523 3742:419 3839:325 4010:216 4217:125 4458:63 4703:35 4862:53
+~ altitude_ft 0:50 85:47 606:-11 607:50 638:51 691:64 864:122 1662:409 3461:1085 3556:1114 3658:1136 3792:1156 3977:1174 4204:1187 4520:1196 4862:1201
+~ true_airspeed_kt 0:105 73:105.5 452:109.9 619:111.5 1355:113.3 1747:113.8 3434:114.9 3526:115.7 3632:117.5 3793:121.2 4099:129.5 4514:140.9 4750:146.7 4862:149.2
+~ acceleration_kt_s 0:4.14 4:3.94 23:2.93 47:2.1 79:1.46 127:0.99 216:0.7 606:0.51 608:0.41 731:0.16 2268:-0 3429:0.05 3719:1.02 3967:1.31 4439:1.33 4862:1.12
+@ track_deg 0:90 4862:90
+~ ground_speed_kt 0:105 73:105.6 452:109.9 621:111.5 1366:113.4 1750:113.9 3434:115.1 3526:115.9 3632:117.7 3793:121.5 4100:129.8 4513:141.2 4748:147 4862:149.6
+~ above_ground_ft 0:0 637:1 689:13 852:68 1598:336 2243:578 3462:1035 3557:1064 3659:1086 3794:1106 3980:1124 4208:1137 4527:1146 4862:1151
+= variation_deg 0:-11
+= on_ground 0:1 607:0
+= servos_ready 0:1 4763:0
+= trim_ready 0:1
+= disconnect_held 0:0
+= trim_armed 0:0
+= powered 0:1
+= lit 0:1
+= guide 0:0
+@ course_deg 0:0 4862:0
+~ needle 0:-
+~ beside_nm 0:-
+~ station_nm 0:-
+= is_heading 0:0
+= no_position 0:0
+~ slope_up 0:-
+~ runway_nm 0:-
+= slope_deg 0:-
+@ line_deg 0:-
+~ line_beside_nm 0:-
+~ bend_nm 0:-
+@ led_heading_deg 0:-
+= by_bank 0:1
+= approach 0:-
+~ glidepath_up 0:-
+~ glidepath_up_ft 0:-
+~ glidepath_fpm 0:-
+= glidepath_lost 0:0
+= localizer_ahead 0:0
+= changed_to_localizer 0:0
+= past_final_fix 0:0
+= suspended 0:0
+= descent_barred 0:-
+= descent_ft 0:-
+~ descent_above_ft 0:-
+~ descent_fpm 0:-
+= selected_ft 0:- 452:1200
+@ bug_deg 0:360 4862:360
+~ bug_turn_deg 0:0 456:0 457:-101 4862:-101
+= led_side 0:-
+= course_held 0:0
+= descent_end 0:-
+= descent_near_end 0:-
+= descent_along_plan 0:-
+sum 0xe5123823764820f2
+> 0 off tests
+> 1 off tests refused:TestRuns
+> 2 off tests
+> 401 off
+> 452 Takeoff Takeoff+SelectedCapture
+> 453 Heading Takeoff+SelectedCapture
+> 454 Takeoff Takeoff+SelectedCapture
+> 455 YD Takeoff Takeoff+SelectedCapture
+> 606 AP YD Takeoff Takeoff+SelectedCapture
+> 607 AP YD Takeoff Takeoff+SelectedCapture trims
+> 1607 AP YD Takeoff Airspeed+SelectedCapture trims
+> 3269 AP YD Takeoff SelectedCapture+Altitude trims
+> 3752 AP YD Takeoff Altitude trims
+> 4608 AP Takeoff Altitude trims undamped
+> 4609 AP YD Takeoff Altitude trims
+> 4660 Takeoff Altitude watches disconnected undamped
+> 4661 Takeoff Altitude watches
+> 4762 YD Takeoff Altitude watches
+> 4763 Takeoff Altitude no-servos yaw-let-go
