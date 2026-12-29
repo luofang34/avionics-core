@@ -187,7 +187,6 @@ impl Installation {
         ];
         let rules = of_fitted.into_iter();
         let rules = rules
-            .chain(self.ranges.missing())
             .chain(self.rules.missing())
             .chain(self.alerts.missing())
             .chain(self.speeds.missing())

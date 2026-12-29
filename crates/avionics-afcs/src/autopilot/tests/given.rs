@@ -80,6 +80,22 @@ pub(in crate::autopilot::tests) fn magnetic_deg(true_deg: f64) -> f64 {
     wrap_360(true_deg - VARIATION_DEG)
 }
 
+/// Sets how fast the aircraft rolls along the runway.
+pub(in crate::autopilot::tests) fn rolls(inputs: &mut Inputs, airspeed_kt: f64) {
+    let air = AirData {
+        airspeed: reads(airspeed_kt),
+        vertical_speed: reads(0.0),
+        ..AirData::default()
+    };
+    let track = Track {
+        true_track: reads(EAST_DEG),
+        ground_speed: reads(airspeed_kt),
+    };
+    inputs.air = says(UnitKind::AirData, air);
+    inputs.ground = says(UnitKind::SatelliteReceiver, track);
+    inputs.airframe = wheels(true);
+}
+
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
     airs(inputs, [altitude_ft, vs_fpm], 100.0);

@@ -34,9 +34,6 @@ pub enum MissingRule {
     /// selected altitude which is reached meanwhile is held: letting go gives no new reference
     /// then.
     SteeringByHand,
-    /// The present airspeed for the airspeed key on the ground
-    /// ([`AirspeedOnGround::Present`](super::AirspeedOnGround::Present)).
-    PresentAirspeedOnGround,
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,
