@@ -15,10 +15,10 @@ mod along;
 mod missed;
 mod phase;
 mod reach;
-mod waits;
+pub(crate) mod waits;
 
 /// How far it flies between two steps, nautical miles.
-const STEP_NM: f64 = 0.02;
+pub(crate) const STEP_NM: f64 = 0.02;
 
 const PACE: Pace = Pace {
     airspeed_kt: 120.0,
@@ -39,15 +39,15 @@ const PACE: Pace = Pace {
 };
 
 #[derive(Clone)]
-struct Flight {
-    plan: Small,
-    at: LatLon,
+pub(crate) struct Flight {
+    pub(crate) plan: Small,
+    pub(crate) at: LatLon,
     track_deg: f64,
     altitude_ft: Option<f64>,
 }
 
 impl Flight {
-    fn new(plan: Small, lat_deg: f64, lon_deg: f64, track_deg: f64) -> Self {
+    pub(crate) fn new(plan: Small, lat_deg: f64, lon_deg: f64, track_deg: f64) -> Self {
         Self {
             plan,
             at: LatLon::new(lat_deg, lon_deg),
@@ -67,7 +67,7 @@ impl Flight {
         }
     }
 
-    fn step(&mut self) -> PlanOutcome {
+    pub(crate) fn step(&mut self) -> PlanOutcome {
         let moving = self.moving();
         self.plan.step(&moving)
     }
@@ -78,7 +78,7 @@ impl Flight {
     }
 
     /// Flies `nm` along what it is guided on. The points that became active meanwhile.
-    fn fly(&mut self, nm: f64) -> Vec<Ident> {
+    pub(crate) fn fly(&mut self, nm: f64) -> Vec<Ident> {
         let mut passed = Vec::new();
         let mut left_nm = nm;
         while left_nm > 0.0 {
@@ -105,7 +105,7 @@ impl Flight {
         self.plan.guidance(self.at).unwrap().across_nm.unwrap()
     }
 
-    fn command(&mut self, command: &PlanCommand) {
+    pub(crate) fn command(&mut self, command: &PlanCommand) {
         let here = Here { at: Some(self.at) };
         assert_eq!(can(&self.plan, command, &here), Ok(()));
         assert!(carry_out(&mut self.plan, command, &here).is_ok());
@@ -124,7 +124,7 @@ fn names<const N: usize>(names: [&str; N]) -> Vec<Ident> {
 }
 
 /// North over ONE, and there a right angle to the east.
-fn corner() -> Small {
+pub(crate) fn corner() -> Small {
     let mut flown = Small::new(RULES, UnitNumber::ONLY);
     let points = [
         fix("START", 0.0),
@@ -140,7 +140,7 @@ fn corner() -> Small {
     flown
 }
 
-fn with_approach(rules: PlanRules) -> Small {
+pub(crate) fn with_approach(rules: PlanRules) -> Small {
     let mut flown = small_by(rules);
     let loaded = procedure(ProcedureKind::Approach, "BBBB", "KEY");
     flown

@@ -14,6 +14,7 @@ extern crate std;
 
 mod altitude;
 mod catalogue;
+mod descent;
 mod ends;
 mod figures;
 mod leg;
@@ -29,6 +30,10 @@ mod stored;
 
 pub use altitude::{CrewAltitude, StoredAltitude};
 pub use catalogue::{Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Shelf};
+pub use descent::{
+    Aircraft, AtEnd, Crossing, Descent, DescentPath, DescentRefusal, DescentRules, NoDescent,
+    Profile, Unfit,
+};
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};

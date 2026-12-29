@@ -8,7 +8,7 @@ mod follow;
 mod phase;
 mod replace;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod underway;
 
 use avionics_base::earth::LatLon;
@@ -248,7 +248,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
 
     /// The first place that is still ahead. None when the plan does not go on behind the active
     /// leg, because a point outside it was chosen.
-    fn first_ahead(&self) -> Option<usize> {
+    pub(crate) fn first_ahead(&self) -> Option<usize> {
         let active = self.active.as_ref()?;
         let place = self.active_place()?;
         // Flown direct to its fix, a hold itself is still ahead.

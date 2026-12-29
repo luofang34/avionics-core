@@ -17,21 +17,21 @@ mod direct;
 mod edits;
 mod locked;
 mod replaced;
-mod underway;
+pub(crate) mod underway;
 mod whole;
 
-type Small = Navigation<12>;
+pub(crate) type Small = Navigation<12>;
 
-const NOWHERE: Here = Here { at: None };
+pub(crate) const NOWHERE: Here = Here { at: None };
 
-fn at(lat_deg: f64) -> Here {
+pub(crate) fn at(lat_deg: f64) -> Here {
     Here {
         at: Some(LatLon::new(lat_deg, 0.0)),
     }
 }
 
 /// From AAAA at the equator over ONE and TWO to BBBB four degrees north of it.
-fn small() -> Small {
+pub(crate) fn small() -> Small {
     small_by(RULES)
 }
 
@@ -47,22 +47,22 @@ fn small_by(rules: PlanRules) -> Small {
     flown
 }
 
-fn id(flown: &Small, place: usize) -> LegId {
+pub(crate) fn id(flown: &Small, place: usize) -> LegId {
     flown.plan().legs()[place].id()
 }
 
-fn activate(flown: &mut Small, place: usize, here: Here) {
+pub(crate) fn activate(flown: &mut Small, place: usize, here: Here) {
     let command = PlanCommand::Activate(id(flown, place));
     let outcome = carry_out(flown, &command, &here).unwrap();
     assert!(!outcome.plan_changed);
     assert_eq!(flown.active_place(), Some(place));
 }
 
-fn close(one: f64, other: f64) {
+pub(crate) fn close(one: f64, other: f64) {
     assert!((one - other).abs() < 0.01, "{one} is not {other}");
 }
 
-fn degree_nm() -> f64 {
+pub(crate) fn degree_nm() -> f64 {
     LatLon::new(0.0, 0.0).distance_nm(LatLon::new(1.0, 0.0))
 }
 
