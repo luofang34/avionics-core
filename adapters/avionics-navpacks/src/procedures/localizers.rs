@@ -22,12 +22,16 @@ pub(super) struct Localizers {
 }
 
 /// A localizer, or a facility that is flown like one.
+///
+/// One that nobody can read stays here too: the others are not to be taken for it.
 #[derive(Debug, Clone, PartialEq)]
 struct Localizer {
-    /// The runway end that it leads to, `04R`.
-    end: String,
+    /// The runway end that it leads to, `04R`. None: its columns are blank or damaged, so it can be
+    /// any.
+    end: Option<String>,
     ident: String,
-    khz: u32,
+    /// None: the file has none, or its columns are damaged.
+    khz: Option<u32>,
     /// What it is, by the letter or figure of its performance.
     category: u8,
     /// Magnetic, degrees.
@@ -60,23 +64,30 @@ impl Localizers {
             && byte(line, 4) == b'P'
             && byte(line, 5) == b' '
             && byte(line, 12) == b'I'
-            && matches!(byte(line, 21), b'0' | b'1');
-        let Some(localizer) = Localizer::of(line).filter(|_| is_localizer) else {
+            && byte(line, 21) != b'2';
+        if !is_localizer {
             return;
-        };
+        }
         let airport = text(line, 6, 10).to_owned();
-        self.of_airports.entry(airport).or_default().push(localizer);
+        self.of_airports
+            .entry(airport)
+            .or_default()
+            .push(Localizer::of(line));
     }
 
-    /// Lends those of `airport` as frequencies.
+    /// Lends those of `airport` as frequencies, but for those that nobody can read.
     pub(super) fn lend<T>(
         &self,
         airport: &str,
         take: impl FnOnce(&[AirportFrequency<'_>]) -> T,
     ) -> T {
         let all = self.of_airports.get(airport).map_or(&[][..], Vec::as_slice);
+        let is_sure = all.iter().all(|one| one.end.is_some());
         let of_ends = all.chunk_by(|one, other| one.end == other.end);
-        let told = of_ends.flat_map(|same| same.iter().map(|one| one.told(same.len())));
+        let told = of_ends.flat_map(|same| {
+            let is_alone = is_sure && same.len() == 1;
+            same.iter().filter_map(move |one| one.told(is_alone))
+        });
         let told: Vec<_> = told.collect();
         let notes: Vec<Vec<&str>> = told
             .iter()
@@ -98,20 +109,24 @@ impl Localizers {
 }
 
 impl Localizer {
-    /// That of a `line`. None where it names no runway or no frequency.
-    fn of(line: &[u8]) -> Option<Self> {
-        let end = text(line, 27, 32).strip_prefix("RW")?;
-        Some(Self {
-            end: end.to_owned(),
+    /// That of a `line`.
+    fn of(line: &[u8]) -> Self {
+        // One that does not say which of its lines this is can have its frequency elsewhere.
+        let is_first = matches!(byte(line, 21), b'0' | b'1');
+        Self {
+            end: runway_end(text(line, 27, 32)).map(ToOwned::to_owned),
             ident: text(line, 13, 17).to_owned(),
-            khz: vhf_khz(line.get(22..27)?)?,
+            khz: line.get(22..27).filter(|_| is_first).and_then(vhf_khz),
             category: byte(line, 17),
-            course_deg: figures(line.get(51..55)?).map(|tenths| tenths / 10.0),
-        })
+            course_deg: line
+                .get(51..55)
+                .and_then(figures)
+                .map(|tenths| tenths / 10.0),
+        }
     }
 
-    fn order(&self) -> (&str, &str) {
-        (&self.end, &self.ident)
+    fn order(&self) -> (Option<&str>, &str) {
+        (self.end.as_deref(), &self.ident)
     }
 
     /// What a pilot calls it, and its category where a glideslope belongs to it.
@@ -126,28 +141,42 @@ impl Localizer {
         }
     }
 
-    /// An approach finds its localizer by the runway that the service ends with. Where two lead to
-    /// one runway, that would be the wrong one for some, so theirs end with their identifiers:
-    /// `of_end` is how many do.
-    fn told(&self, of_end: usize) -> Told {
+    /// What is told of it. None where nobody can read its runway or its frequency.
+    ///
+    /// An approach finds its localizer by the runway that the service ends with. Where another can
+    /// lead to the same runway, that would be the wrong one for some, so it ends with its identifier
+    /// unless it `is_alone`.
+    fn told(&self, is_alone: bool) -> Option<Told> {
         let (what, category) = self.kind();
-        let end = &self.end;
+        let end = self.end.as_deref()?;
         let course = self
             .course_deg
             .map(|deg| format!("Course: {deg:03.0}\u{b0}"));
         let category = category.map(|category| format!("Category: {category}"));
         let identifier = format!("Identifier: {}", self.ident);
-        Told {
-            service: if of_end > 1 {
-                format!("{what} {end} {}", self.ident)
-            } else {
+        Some(Told {
+            service: if is_alone {
                 format!("{what} {end}")
+            } else {
+                format!("{what} {end} {}", self.ident)
             },
-            khz: self.khz,
+            khz: self.khz?,
             notes: [Some(identifier), course, category]
                 .into_iter()
                 .flatten()
                 .collect(),
-        }
+        })
     }
+}
+
+/// The end `04R` of the runway `RW04R`.
+fn runway_end(runway: &str) -> Option<&str> {
+    let end = runway.strip_prefix("RW")?;
+    let (number, side) = end.split_at_checked(2)?;
+    let is_number = number.bytes().all(|figure| figure.is_ascii_digit())
+        && number
+            .parse()
+            .is_ok_and(|number: u8| (1..=36).contains(&number));
+    let is_end = is_number && matches!(side, "" | "L" | "C" | "R");
+    is_end.then_some(end)
 }

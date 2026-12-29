@@ -123,8 +123,9 @@ impl Procedures {
     }
 
     /// Lends the localizers of `airport` as its frequencies have them: `ILS 04R`, by runway. Where
-    /// two lead to one runway, each has its identifier behind it. None at all where the file has
-    /// none for that airport.
+    /// two lead to one runway, each has its identifier behind it. One that nobody can read is left
+    /// out, and the others that could be taken for it have theirs too. None at all where the file
+    /// has none for that airport.
     pub fn localizers<T>(
         &self,
         airport: &str,
