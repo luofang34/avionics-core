@@ -7,7 +7,8 @@ use super::given;
 use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::Key;
-use crate::modes::Vertical;
+use crate::modes::{Vertical, VerticalModes};
+use crate::shown::{SpeedLimit, SpeedShown};
 
 /// The aircraft flies level in these tests, at this altitude and with the nose so high.
 const LEVEL_FT: f64 = 3_000.0;
@@ -58,6 +59,65 @@ fn an_airspeed_leads_away_from_the_selected_altitude_only_where_the_installation
                 assert!(up_deg.abs() < 1e-9, "{case:?}");
             } else {
                 assert!(up_deg * faster_kt > 5.0, "{case:?}");
+            }
+        }
+    }
+}
+
+/// What is shown while the nose goes up or down for the airspeed.
+fn acts(limit: SpeedLimit) -> SpeedShown {
+    SpeedShown {
+        beyond: Some(limit),
+        acts: true,
+        ..SpeedShown::default()
+    }
+}
+
+/// Section 7.6, "Overspeed Protection": it is for some of the modes, and the director shows it to a
+/// pilot who flies by hand too.
+#[test]
+fn the_nose_goes_up_for_the_fastest_airspeed_in_the_modes_of_the_installation() {
+    let mut of: Installation = FIRST;
+    let both = VerticalModes::NONE
+        .and(Vertical::Pitch)
+        .and(Vertical::VerticalSpeed);
+    for (modes, by_hand) in [
+        (VerticalModes::ALL, false),
+        (both, false),
+        (VerticalModes::ALL, true),
+        (both, true),
+    ] {
+        of.speeds.fast.modes = modes;
+        of.speeds.fast.by_hand = by_hand;
+        for engages in [false, true] {
+            let mut flight = Flight::of(of);
+            flies_at(&mut flight, 160.0);
+            let key = if engages {
+                Key::Autopilot
+            } else {
+                Key::Director
+            };
+            flight.press(key).unwrap();
+            for (key, mode) in [
+                (None, Vertical::Pitch),
+                (Some(Key::VerticalSpeed), Vertical::VerticalSpeed),
+                (Some(Key::Altitude), Vertical::Altitude),
+            ] {
+                if let Some(key) = key {
+                    flight.press(key).unwrap();
+                }
+                let up_deg = asked_up_deg(&mut flight);
+                let shown = flight.shown();
+                assert_eq!(shown.director.unwrap().vertical, mode);
+                let is_kept_slow = modes.has(mode) && (engages || by_hand);
+                let case = (mode, by_hand, engages, up_deg);
+                if is_kept_slow {
+                    assert_eq!(shown.speed, acts(SpeedLimit::Fastest), "{case:?}");
+                    assert!(up_deg > 0.5, "{case:?}");
+                } else {
+                    assert_eq!(shown.speed, SpeedShown::default(), "{case:?}");
+                    assert!(up_deg.abs() < 0.5, "{case:?}");
+                }
             }
         }
     }

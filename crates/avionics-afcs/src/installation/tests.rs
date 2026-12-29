@@ -4,7 +4,6 @@ use std::string::ToString;
 use std::vec::Vec;
 
 use super::*;
-use crate::modes::{Vertical, VerticalModes};
 use crate::shown::SetBack;
 
 mod contradictions;
@@ -36,7 +35,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::ModesSetBack,
         MissingRule::SlowToldBefore,
         MissingRule::SlowInSomeModes,
-        MissingRule::FastInSomeModes,
         MissingRule::ProtectionBySpeed,
         MissingRule::UnevenPush,
         MissingRule::SlowPushLater,
@@ -135,18 +133,12 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 5] = [
+    let asked: [(MissingRule, contradictions::Change); 3] = [
         (MissingRule::SlowToldBefore, |of| {
             spoils::slow(of).rule.told_at_kt = 62.0;
         }),
         (MissingRule::ModesSetBack, |of| {
             spoils::slow(of).rule.sets_back = Some(SetBack::Vertical);
-        }),
-        (MissingRule::FastInSomeModes, |of| {
-            of.speeds.fast.by_hand = true
-        }),
-        (MissingRule::FastInSomeModes, |of| {
-            of.speeds.fast.modes = VerticalModes::NONE.and(Vertical::Pitch);
         }),
         (MissingRule::UnevenPush, |of| {
             spoils::stability(of).nose_down_deg.until = -13.0;

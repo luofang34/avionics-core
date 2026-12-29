@@ -53,7 +53,7 @@ impl Autopilot {
     /// The pitch of the vertical mode, unless the autopilot has come to the slowest or the
     /// fastest speed it flies at. From there it brings the speed well inside again before
     /// the mode goes on, whatever the mode wants. A pilot who flies by hand is not held back
-    /// here.
+    /// from the slowest, and from the fastest only where the installation has it so.
     pub(super) fn within_speeds(
         &mut self,
         pitch: f64,
@@ -61,22 +61,24 @@ impl Autopilot {
         air: Option<&AirState>,
     ) -> f64 {
         let held = self.limit.take();
-        let flies = self.engaged && !situation.on_ground && !situation.servos.is_steered;
-        let Some(air) = air.filter(|_| flies) else {
+        let directs = !situation.on_ground && !situation.servos.is_steered;
+        let Some(air) = air.filter(|_| directs) else {
             return pitch;
         };
         let speeds = &situation.of.speeds;
-        let (slow, fast) = (slowest_kt(speeds), speeds.fast);
+        let slow = slowest_kt(speeds).filter(|_| self.engaged);
+        let fast = speeds.fast;
+        let has_fastest = fast.modes.has(self.vertical) && (self.engaged || fast.by_hand);
         self.limit = if slow.is_some_and(|[slowest, _]| air.ias_kt <= slowest) {
             Some(SpeedLimit::Slowest)
-        } else if air.ias_kt >= fast.from_kt {
+        } else if has_fastest && air.ias_kt >= fast.from_kt {
             Some(SpeedLimit::Fastest)
         } else {
             held.filter(|limit| match limit {
                 SpeedLimit::Slowest => {
                     slow.is_some_and(|[_, quick_again]| air.ias_kt < quick_again + PAST_KT)
                 }
-                SpeedLimit::Fastest => air.ias_kt > fast.until_kt - PAST_KT,
+                SpeedLimit::Fastest => has_fastest && air.ias_kt > fast.until_kt - PAST_KT,
             })
         };
         match (self.limit, slow) {
