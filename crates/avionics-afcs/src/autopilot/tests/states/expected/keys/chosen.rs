@@ -4,15 +4,29 @@
 
 use super::super::super::facts::Fact::{GlidepathAhead, GpsSource, Heading, Near};
 use super::super::super::facts::Facts;
+use super::super::super::facts::Fitted::RadialApproach;
 use super::super::{LOC, Modes, course_given};
-use crate::modes::Lateral::Gps;
+use crate::modes::Lateral::{self, Gps, Vor, VorApproach};
 use crate::modes::Vertical::{self, Glidepath, Glideslope};
 
 /// The course of the source, active within a dot and armed further off.
 pub(super) fn navigates(modes: &mut Modes, facts: Facts) {
+    follows(modes, facts, course_given(facts));
+}
+
+/// The same for an approach without a path.
+pub(super) fn approaches_without_path(modes: &mut Modes, facts: Facts) {
+    let course = match course_given(facts) {
+        Vor if facts.is_fitted(RadialApproach) => VorApproach,
+        course => course,
+    };
+    follows(modes, facts, course);
+    modes.approach_course = Some(course);
+}
+
+fn follows(modes: &mut Modes, facts: Facts, course: Lateral) {
     modes.director = true;
     modes.approach_course = None;
-    let course = course_given(facts);
     if facts.has(Near) {
         (modes.lateral, modes.lateral_armed) = (course, None);
     } else {

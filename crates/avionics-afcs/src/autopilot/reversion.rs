@@ -118,7 +118,7 @@ impl Autopilot {
         self.lateral = Lateral::Roll;
         self.reference.roll_deg = 0.0;
         // The station may come back, or be another one; the rest is chosen anew.
-        if lost == Lateral::Vor && may_wait(lost, situation) {
+        if lost.follows_radial() && may_wait(lost, situation) {
             self.lateral_armed = Some(lost);
         }
     }

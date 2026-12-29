@@ -8,7 +8,7 @@ use super::capture::within_a_dot;
 use super::laws::State;
 use super::{Autopilot, Situation};
 use crate::inputs::Guide;
-use crate::keys::Refusal;
+use crate::keys::{Key, Refusal};
 use crate::modes::{Lateral, Vertical};
 
 impl Autopilot {
@@ -22,24 +22,55 @@ impl Autopilot {
             self.leave_approach_path(state);
             return Ok(());
         }
+        // A radial that the approach key follows more closely goes on as any other.
+        if self.is_on(Lateral::VorApproach) {
+            self.follow_radial(Lateral::Vor, state);
+            return Ok(());
+        }
         // The next one takes off the course: first the one armed, then the one flown.
         if self.lateral_armed.take().is_none() {
             if self.lateral.navigates() {
                 self.select_lateral(Lateral::Roll, state);
             } else {
-                return self.arm_course(situation, state);
+                return self.arm_course(Key::Navigation, situation, state);
             }
         }
         self.leave_paths(situation, state);
         Ok(())
     }
 
-    /// Arms the course of the selected source, or flies it where it is near.
-    fn arm_course(&mut self, situation: &Situation<'_>, state: &State) -> Result<(), Refusal> {
+    /// The mode `course` is flown or armed.
+    fn is_on(&self, course: Lateral) -> bool {
+        self.lateral == course || self.lateral_armed == Some(course)
+    }
+
+    /// Follows the radial that is flown or armed by `mode`. There is nothing to wait for that is
+    /// not waited for already.
+    fn follow_radial(&mut self, mode: Lateral, state: &State) {
+        if self.lateral.follows_radial() {
+            self.select_lateral(mode, state);
+        } else {
+            self.lateral_armed = Some(mode);
+            self.flashing.lost_lateral = None;
+        }
+    }
+
+    /// Arms the course of the selected source for `key`, or flies it where it is near.
+    fn arm_course(
+        &mut self,
+        key: Key,
+        situation: &Situation<'_>,
+        state: &State,
+    ) -> Result<(), Refusal> {
         if situation.guide() != Some(Guide::Gps) {
             situation.may_receive()?;
         }
         let mode = Self::lateral_for_source(situation, state).ok_or(Refusal::NoGuidance)?;
+        let is_closer = key == Key::Approach && situation.of.fitted.vor_approach;
+        let mode = match mode {
+            Lateral::Vor if is_closer => Lateral::VorApproach,
+            _ => mode,
+        };
         self.turn_on(state);
         self.flashing.lost_lateral = None;
         self.lateral_armed = Some(mode);
@@ -102,7 +133,8 @@ impl Autopilot {
     }
 
     /// Flies an approach without a path by its course, and leaves it at the next press. A course
-    /// that another key has chosen is flown already, and stays.
+    /// that another key has chosen is flown already, and stays, but a radial is followed more
+    /// closely from now on where the installation has that.
     fn approach_by_course(
         &mut self,
         situation: &Situation<'_>,
@@ -117,10 +149,15 @@ impl Autopilot {
             self.leave_paths(situation, state);
             return Ok(());
         }
+        if situation.of.fitted.vor_approach && self.is_on(Lateral::Vor) {
+            self.follow_radial(Lateral::VorApproach, state);
+            self.approach_course = Some(Lateral::VorApproach);
+            return Ok(());
+        }
         if self.lateral.navigates() || self.lateral_armed.is_some() {
             return Err(Refusal::NoPath);
         }
-        self.arm_course(situation, state)?;
+        self.arm_course(Key::Approach, situation, state)?;
         self.approach_course = self.lateral_armed.or(Some(self.lateral));
         Ok(())
     }
@@ -151,7 +188,6 @@ impl Autopilot {
     /// The course that the approach key has chosen is that key's only as long as it is flown or
     /// armed.
     pub(super) fn forget_approach_left(&mut self) {
-        let on = |course: &Lateral| self.lateral == *course || self.lateral_armed == Some(*course);
-        self.approach_course = self.approach_course.filter(on);
+        self.approach_course = self.approach_course.filter(|course| self.is_on(*course));
     }
 }

@@ -74,7 +74,7 @@ impl Autopilot {
             return;
         }
         let mode = match (armed, shown.guide) {
-            (Lateral::Gps, Guide::Gps) | (Lateral::Vor, Guide::Vor) => armed,
+            (Lateral::Gps, Guide::Gps) | (Lateral::Vor | Lateral::VorApproach, Guide::Vor) => armed,
             (Lateral::Localizer | Lateral::BackCourse, Guide::Localizer) => {
                 let Some(course) = localizer_course(state, shown.course_deg) else {
                     return;

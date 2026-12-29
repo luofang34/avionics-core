@@ -22,7 +22,7 @@ use crate::installation::{CheckedInstallation, Installation};
 use crate::keys::{Key, Refusal};
 use crate::modes::{Lateral, Vertical};
 use expected::{Modes, pressed, sourceless, stepped};
-use facts::Fitted::{self, FliesGoAround, LevelKey, TakeoffMode, TrackMode};
+use facts::Fitted::{self, FliesGoAround, LevelKey, RadialApproach, TakeoffMode, TrackMode};
 use rules::{broken_rule, broken_rule_of_step};
 use worlds::World;
 
@@ -167,12 +167,17 @@ fn answers_a_loss(key: Key, autopilot: &Autopilot) -> bool {
     match key {
         Key::Heading => lateral == Some(Lateral::Heading),
         Key::Track => lateral == Some(Lateral::Track),
-        Key::Navigation => lateral.is_some_and(Lateral::navigates),
+        Key::Navigation => {
+            lateral.is_some_and(|mode| mode.navigates() && mode != Lateral::VorApproach)
+        }
         Key::Altitude => vertical == Some(Vertical::Altitude),
         Key::VerticalSpeed => vertical == Some(Vertical::VerticalSpeed),
         Key::Airspeed => vertical == Some(Vertical::Airspeed),
         Key::Descent => vertical == Some(Vertical::Descent),
-        Key::Approach => vertical.is_some_and(Vertical::is_approach_path),
+        Key::Approach => {
+            lateral == Some(Lateral::VorApproach)
+                || vertical.is_some_and(Vertical::is_approach_path)
+        }
         Key::Level => vertical == Some(Vertical::Level),
         _ => false,
     }
@@ -267,6 +272,20 @@ const BARE: (Installation, &[Fitted]) = {
     (of, &[])
 };
 
+/// The first one with more modes for the course of a receiver.
+const BY_RADIO: (Installation, &[Fitted]) = {
+    let mut of = FIRST;
+    of.fitted.vor_approach = true;
+    let fitted = &[
+        LevelKey,
+        TrackMode,
+        TakeoffMode,
+        FliesGoAround,
+        RadialApproach,
+    ];
+    (of, fitted)
+};
+
 fn search((of, holds): (Installation, &[Fitted])) -> Search {
     let worlds = worlds::all(holds);
     let search = explore(of.checked().unwrap(), &worlds);
@@ -333,13 +352,26 @@ fn every_state_and_every_key_do_what_the_table_says() {
 #[test]
 fn what_is_not_installed_is_never_reached() {
     let search = search(BARE);
-    for mode in [Lateral::Level, Lateral::Track, Lateral::Takeoff] {
+    for mode in [
+        Lateral::Level,
+        Lateral::Track,
+        Lateral::Takeoff,
+        Lateral::VorApproach,
+    ] {
         assert!(
             !search.reached(&|autopilot| autopilot.lateral == mode),
             "{mode:?}"
         );
     }
     assert!(search.reached(&|autopilot| autopilot.lateral == Lateral::GoAround));
+}
+
+#[test]
+fn the_modes_of_an_approach_by_radio_do_what_the_table_says() {
+    let search = search(BY_RADIO);
+    let mode = Lateral::VorApproach;
+    assert!(search.reached(&|autopilot| autopilot.lateral == mode));
+    assert!(search.reached(&|autopilot| autopilot.lateral_armed == Some(mode)));
 }
 
 /// From every state the button takes the autopilot off, the level key levels where there is

@@ -180,10 +180,7 @@ impl Installation {
     /// The rules that it asks for and that nobody has written.
     fn missing(&self) -> impl Iterator<Item = MissingRule> + use<> {
         let fitted = self.fitted;
-        let of_fitted = [
-            (fitted.back_course_key, MissingRule::BackCourseKey),
-            (fitted.vor_approach, MissingRule::VorApproach),
-        ];
+        let of_fitted = [(fitted.back_course_key, MissingRule::BackCourseKey)];
         let rules = of_fitted.into_iter();
         let rules = rules
             .chain(self.rules.missing())

@@ -38,6 +38,11 @@ impl Lateral {
         )
     }
 
+    /// The mode follows a radial, on an approach or not.
+    pub(super) const fn follows_radial(self) -> bool {
+        matches!(self, Self::Vor | Self::VorApproach)
+    }
+
     /// The mode follows a localizer, on either course.
     pub(super) const fn follows_localizer(self) -> bool {
         matches!(self, Self::Localizer | Self::BackCourse)

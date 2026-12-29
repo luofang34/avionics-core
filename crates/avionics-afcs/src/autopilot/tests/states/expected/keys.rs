@@ -6,16 +6,17 @@
 use super::super::facts::Fact::*;
 use super::super::facts::Facts;
 use super::super::facts::Fitted::*;
-use super::{Alert, LOC, Modes, course_given};
+use super::{Alert, LOC, Modes};
 use crate::inputs::ReceiverBar;
 use crate::keys::{Key, Refusal};
 use crate::modes::Lateral::{GoAround, Gps, Heading as Hdg, Level, Roll, Takeoff, Track as Trk};
 use crate::modes::Vertical::{self, Glidepath, Glideslope, Pitch};
 
 mod chosen;
+mod courses;
 mod descent;
 
-use chosen::{approaches, chooses, navigates};
+use chosen::{approaches, approaches_without_path, chooses, navigates};
 
 /// What a key does.
 enum Does {
@@ -380,10 +381,7 @@ const KEYS: &[Row] = &[
         Key::Approach,
         WITHOUT_PATH,
         |_, f| !approach_given(f),
-        Does::Changes(|m, f| {
-            navigates(m, f);
-            m.approach_course = Some(course_given(f));
-        }),
+        Does::Changes(approaches_without_path),
     ),
     row(Key::Approach, WITH_PATH, always, Does::Changes(approaches)),
     // The vertical modes.
@@ -458,7 +456,7 @@ pub(in super::super) fn pressed(
     modes: Modes,
     facts: Facts,
 ) -> Option<(&'static str, Result<Modes, Refusal>)> {
-    let mut rows = KEYS.iter().chain(descent::KEY);
+    let mut rows = courses::KEYS.iter().chain(KEYS).chain(descent::KEY);
     let row = rows.find(|row| same_key(row.key, key) && (row.when)(&modes, facts))?;
     let after = match row.does {
         Does::Refuses(why) => Err(why),

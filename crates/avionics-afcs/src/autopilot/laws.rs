@@ -23,6 +23,10 @@ const MAX_INTERCEPT_DEG: f64 = 45.0;
 const NEARLY_ROUND_DEG: f64 = 45.0;
 /// Time constant of closing on a course, seconds.
 const COURSE_TAU_S: f64 = 22.0;
+/// So many times as much counts a distance beside a radial on an approach, which is closed on in as
+/// much less time. Basis: assumed. The guide 190-02177-03_b has more sensitivity there than on
+/// another radial, in section 7.4, and no figure.
+const CLOSER_ON_APPROACH: f64 = 1.5;
 /// Time constant of finding what the track has to differ from the course of a localizer by,
 /// seconds.
 const TRIM_TAU_S: f64 = 2.0 * COURSE_TAU_S;
@@ -321,8 +325,10 @@ impl Autopilot {
                 let most = self.plan_limit_deg((situation, state), settled);
                 follow_plan(situation, state, most).unwrap_or(0.0)
             }
-            (Lateral::Vor | Lateral::VorApproach, Some(radial)) => {
-                let course = (radial.course_deg, radial.across_nm.unwrap_or(0.0));
+            (mode @ (Lateral::Vor | Lateral::VorApproach), Some(radial)) => {
+                let is_approach = mode == Lateral::VorApproach;
+                let share = if is_approach { CLOSER_ON_APPROACH } else { 1.0 };
+                let course = (radial.course_deg, radial.across_nm.unwrap_or(0.0) * share);
                 let most = self.course_limit_deg((situation, state), course, settled);
                 course_bank(state, course.0, course.1).clamp(-most, most)
             }

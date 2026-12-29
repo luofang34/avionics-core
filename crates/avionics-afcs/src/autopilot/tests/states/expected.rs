@@ -4,7 +4,8 @@
 //! every combination of modes, as the guides have it.
 //!
 //! A section alone is one of the pilot's guide 190-02472-00 Rev. G. The supplement is that of the
-//! autopilot, 190-02291-02 Rev. 11.
+//! autopilot, 190-02291-02 Rev. 11. What a deck has that the first one has not goes by the pilot's
+//! guide 190-02177-03_b.
 //!
 //! The table goes by the facts of a world alone; it asks the director nothing.
 
@@ -13,7 +14,7 @@ use super::super::super::modes::ArmedDescent;
 use super::facts::Fact::*;
 use super::facts::{Down, Facts};
 use crate::keys::Refusal;
-use crate::modes::Lateral::{self, BackCourse, Gps, Roll, Vor};
+use crate::modes::Lateral::{self, BackCourse, Gps, Roll, Vor, VorApproach};
 use crate::modes::Vertical::{self, Glidepath, Glideslope, Pitch};
 pub(super) use keys::pressed;
 pub(super) use steps::{sourceless, stepped};
@@ -80,7 +81,10 @@ impl Modes {
 
     fn on_a_course(&self) -> bool {
         self.lateral_armed.is_some()
-            || matches!(self.lateral, Gps | Vor | Lateral::Localizer | BackCourse)
+            || matches!(
+                self.lateral,
+                Gps | Vor | VorApproach | Lateral::Localizer | BackCourse
+            )
     }
 
     /// The path of an approach is flown or armed.

@@ -26,8 +26,6 @@ pub enum Fault {
 pub enum MissingRule {
     /// The back course by a key of its own ([`back_course_key`](super::Fitted::back_course_key)).
     BackCourseKey,
-    /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
-    VorApproach,
     /// A radial that is not armed again when its signal is lost
     /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
     RadialEndsWithSignal,

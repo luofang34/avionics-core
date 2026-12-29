@@ -34,7 +34,6 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
         MissingRule::BackCourseKey,
-        MissingRule::VorApproach,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,
         MissingRule::Descent(MissingDescentRule::AfterTime),
@@ -197,13 +196,13 @@ fn a_fault_says_what_is_wrong() {
             value: "alerts.tone",
             with: "alerts.flash",
         },
-        Fault::NoRule(MissingRule::VorApproach),
+        Fault::NoRule(MissingRule::UnevenPush),
     ]
     .map(|fault| fault.to_string());
     let expected = [
         "effort.share is no finite number",
         "alerts.tone does not fit alerts.flash",
-        "there is no rule yet for VorApproach",
+        "there is no rule yet for UnevenPush",
     ];
     assert_eq!(words, expected);
 }
