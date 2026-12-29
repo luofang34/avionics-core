@@ -19,6 +19,11 @@ pub(super) fn lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     lines.map(|line| line.strip_suffix(b"\r").unwrap_or(line))
 }
 
+/// The cycle that a file is of which begins with `head`, if it is such a file.
+pub(super) fn cycle_of(head: &[u8]) -> Option<[u16; 2]> {
+    told(head).map(|told| told.cycle)
+}
+
 /// The cycle of `text`, the two figures of its year and its number in that year, if `text` is
 /// such a file and all of it is there.
 pub(super) fn cycle_of_whole(text: &[u8]) -> Result<[u16; 2], ProcedureError> {

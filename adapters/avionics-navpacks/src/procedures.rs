@@ -10,7 +10,7 @@ mod legs;
 mod levels;
 mod localizers;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod title;
 
 use alloc::string::String;
@@ -24,6 +24,7 @@ use avionics_base::navdata::{
 };
 
 use crate::dates::{self, Dates};
+use crate::sums::is_listed;
 
 pub use error::ProcedureError;
 pub use legs::LegProblem;
@@ -61,12 +62,17 @@ pub struct Procedures {
 }
 
 impl Procedures {
-    /// Those of `text`, a file that the host has read. The text itself is not kept.
+    /// Those of `text`, a file that the host has read. The text itself is not kept. `sha256_hex` is
+    /// what a list says of the file, in 64 hexadecimal digits, where there is one.
     ///
     /// # Errors
     ///
-    /// It is of another kind, not as long as its first line says, or has no procedure.
-    pub fn read(text: &[u8]) -> Result<Self, ProcedureError> {
+    /// It is not the listed file, of another kind, not as long as its first line says, or has no
+    /// procedure.
+    pub fn read(text: &[u8], sha256_hex: Option<&str>) -> Result<Self, ProcedureError> {
+        if !is_listed(text, sha256_hex) {
+            return Err(ProcedureError::Sum);
+        }
         let cycle = header::cycle_of_whole(text)?;
         let mut localizers = Localizers::default();
         for line in header::lines(text) {
@@ -77,6 +83,14 @@ impl Procedures {
             localizers,
             dates: Dates::of_cycle(cycle),
         })
+    }
+
+    /// From when until when a file is in force that begins with `head`, its first line, in seconds
+    /// from 1970. None where it is of another kind, or of a cycle that there is not.
+    #[must_use]
+    pub fn window_utc_s(head: &[u8]) -> Option<[i64; 2]> {
+        let dates = header::cycle_of(head).and_then(Dates::of_cycle)?;
+        Some(dates.window_utc_s())
     }
 
     /// The legs of the procedure `key` of `airport` from or to `transition`, as

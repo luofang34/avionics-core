@@ -29,7 +29,7 @@ live in Sim3X and come over one by one.
 | `adapters/avionics-screens` | The displays of a deck on the screens of the cockpit that the simulator draws, on the graphics card from beginning to end |
 | `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys, knobs and lamps in the cockpit, and the hands on them |
 | `adapters/avionics-variation` | How far magnetic north lies from true north at any place, by the published model of the field; one date for everything in a cockpit |
-| `adapters/avionics-navpacks` | Airports, runways, radio frequencies, navaids and fixes from the packs of a flight bag, as the avionics ask for them |
+| `adapters/avionics-navpacks` | Airports, runways, radio frequencies, navaids and fixes from the packs of a flight bag, and terminal procedures from the text file they are published in, as the avionics ask for them |
 | `adapters/avionics-navfiles` | Finds those packs in the folders of a computer, by the cycle that is in force, and opens them as one database |
 | `adapters/avionics-memory` | What a unit remembers without power, in a file: never half written, a damaged one put aside, each entry that cannot be read lost alone and named |
 | `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |

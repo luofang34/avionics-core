@@ -28,10 +28,10 @@
 //! [`Procedures`] answers from the text file in which the American aviation authority publishes
 //! departures, arrivals and approaches.
 //!
-//! [`Packs`] is the airports with the navaids and fixes as one database.
+//! [`Packs`] is the airports with the navaids and fixes and the procedures as one database.
 //!
 //! The airports are made from data of the American aviation authority and of the project
-//! `OurAirports`, the navaids and fixes from data of the former. None of it is for real navigation.
+//! `OurAirports`, all the others from data of the former. None of it is for real navigation.
 #![no_std]
 
 extern crate alloc;
@@ -43,6 +43,7 @@ mod dates;
 mod packs;
 mod procedures;
 mod search;
+mod sums;
 mod waypoints;
 
 pub use airports::Airports;

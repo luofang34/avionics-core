@@ -100,6 +100,11 @@ impl Dates {
         (dates.cycle == format!("{year:02}{number:02}")).then_some(dates)
     }
 
+    /// From when until when it is in force, seconds from 1970.
+    pub(crate) const fn window_utc_s(&self) -> [i64; 2] {
+        [self.span_utc_s.0, self.span_utc_s.1]
+    }
+
     pub(crate) fn edition<'a>(&'a self, coverage: &'a str) -> Edition<'a> {
         Edition {
             holds: Holds::Navigation,

@@ -9,6 +9,9 @@ use super::legs::LegProblem;
 /// Procedures that cannot be used.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProcedureError {
+    /// It is not the file that is listed.
+    #[error("the sum of the text file is not the one that is listed")]
+    Sum,
     /// Its first line is not that of such a file.
     #[error("the text file does not begin as one of procedures")]
     Header,

@@ -5,19 +5,20 @@
 #[cfg(test)]
 mod tests;
 
+use alloc::vec::Vec;
 use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
     Airport, Count, Database, Edition, Ended, Found, NavDb, NavDbError, NavPoint, NavaidMark,
-    PointKind, Surface,
+    PathPoint, PointKind, ProcedureHead, ProcedureLeg, Surface,
 };
 
 use crate::search::{Wanted, give, nearer_first};
-use crate::{Airports, Waypoints};
+use crate::{Airports, Procedures, Waypoints};
 
-/// The airports of one pack and the navaids and fixes of another, for a deck that asks one
-/// database.
+/// The airports of one pack, the navaids and fixes of another and the procedures of a text file, for
+/// a deck that asks one database.
 ///
 /// Each pack has an edition of its own, and they need not be of the same cycle: see
 /// [`NavDb::editions`]. No airport comes twice, for [`Waypoints`] tells of none.
@@ -26,6 +27,8 @@ pub struct Packs {
     airports: Airports,
     /// None where the host has no such pack; the program carries none within itself.
     waypoints: Option<Waypoints>,
+    /// None where the host has no such file.
+    procedures: Option<Procedures>,
 }
 
 impl Packs {
@@ -35,7 +38,25 @@ impl Packs {
         Self {
             airports,
             waypoints,
+            procedures: None,
         }
+    }
+
+    /// The same with these procedures. The frequencies of an airport then have its localizers behind
+    /// the others.
+    #[must_use]
+    pub fn with_procedures(self, procedures: Option<Procedures>) -> Self {
+        Self { procedures, ..self }
+    }
+
+    /// What the procedures were read into, for what a deck has no question for, such as a
+    /// [channel](Procedures::satellite_channel).
+    ///
+    /// # Errors
+    ///
+    /// [`NavDbError::Missing`] without them.
+    pub fn published(&self) -> Result<&Procedures, NavDbError> {
+        self.procedures.as_ref().ok_or(NavDbError::Missing)
     }
 
     fn waypoints(&self) -> Result<&Waypoints, NavDbError> {
@@ -58,10 +79,12 @@ impl Packs {
         Ok(waypoints.found(give(both, |(_, point)| point, most, each)))
     }
 
-    /// Both packs, the airports first.
+    /// All that there are, the airports first.
     fn each(&self) -> impl Iterator<Item = &dyn NavDb> {
         let waypoints = self.waypoints.iter().map(|pack| pack as &dyn NavDb);
-        core::iter::once(&self.airports as &dyn NavDb).chain(waypoints)
+        let procedures = self.procedures.iter().map(|read| read as &dyn NavDb);
+        let airports = core::iter::once(&self.airports as &dyn NavDb);
+        airports.chain(waypoints).chain(procedures)
     }
 }
 
@@ -86,7 +109,19 @@ impl NavDb for Packs {
     }
 
     fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
-        self.airports.airport(ident, take)
+        let Some(procedures) = &self.procedures else {
+            return self.airports.airport(ident, take);
+        };
+        procedures.localizers(ident, |localizers| {
+            self.airports.airport(ident, &mut |airport| {
+                let all = airport.frequencies.iter().chain(localizers);
+                let frequencies: Vec<_> = all.copied().collect();
+                take(&Airport {
+                    frequencies: &frequencies,
+                    ..airport.clone()
+                });
+            })
+        })
     }
 
     fn surface(&self, ident: &str) -> Result<Option<Surface>, NavDbError> {
@@ -177,5 +212,32 @@ impl NavDb for Packs {
         each: &mut dyn FnMut(&NavaidMark) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
         self.waypoints()?.navaid_marks(corners, most, each)
+    }
+
+    fn localizer(&self, ident: &str, near: LatLon) -> Result<Option<LatLon>, NavDbError> {
+        self.published()?.localizer(ident, near)
+    }
+
+    fn procedures(
+        &self,
+        ident: &str,
+        most: usize,
+        each: &mut dyn FnMut(&ProcedureHead<'_>) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        self.published()?.procedures(ident, most, each)
+    }
+
+    fn procedure(
+        &self,
+        ident: &str,
+        key: &str,
+        transition: Option<&str>,
+        each: &mut dyn FnMut(&ProcedureLeg),
+    ) -> Result<bool, NavDbError> {
+        self.published()?.procedure(ident, key, transition, each)
+    }
+
+    fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
+        self.published()?.path_point(ident, key)
     }
 }

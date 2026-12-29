@@ -10,8 +10,9 @@ use flightbag_core::AirportDatabase;
 
 use super::Packs;
 use crate::airports::tests::made_up::{NORTH_MEADOW, records};
+use crate::procedures::tests::made_up as made_up_procedures;
 use crate::waypoints::tests::made_up::{ENTRIES, packed};
-use crate::{Airports, Listed, Waypoints};
+use crate::{Airports, Listed, Procedures, Waypoints};
 
 const HERE: LatLon = LatLon::new(NORTH_MEADOW.0, NORTH_MEADOW.1);
 const AROUND: [LatLon; 2] = [LatLon::new(9.0, -31.0), LatLon::new(11.0, -29.0)];
@@ -187,6 +188,108 @@ fn without_waypoints_the_airports_are_there() {
     assert_eq!(vors, missing);
     let marks = alone.navaid_marks(AROUND, 9, &mut |_| ControlFlow::Continue(()));
     assert_eq!(marks, missing);
+}
+
+fn with_procedures() -> Packs {
+    let text = made_up_procedures::file(&made_up_procedures::records(), "\r\n");
+    let procedures = Procedures::read(text.as_bytes(), None).unwrap();
+    both().with_procedures(Some(procedures))
+}
+
+#[test]
+fn the_procedures_are_a_part_with_dates_of_its_own() {
+    let packs = with_procedures();
+    let mut cycles = Vec::new();
+    let found = packs.editions(&mut |edition| {
+        cycles.push((edition.coverage.to_string(), edition.cycle.to_string()));
+        ControlFlow::Continue(())
+    });
+    assert_eq!(found.unwrap().ended, Ended::All);
+    let last = ("Procedures, US".to_string(), "2613".to_string());
+    assert_eq!((cycles.len(), cycles.last()), (3, Some(&last)));
+    let mut procedures = Vec::new();
+    let found = packs.procedures("QQAA", 9, &mut |head| {
+        procedures.push(head.key.to_string());
+        ControlFlow::Continue(())
+    });
+    assert_eq!(found.unwrap().ended, Ended::All);
+    assert_eq!(procedures.len(), 7);
+    let mut legs = 0;
+    assert_eq!(
+        packs.procedure("QQAA", "I09", None, &mut |_| legs += 1),
+        Ok(true)
+    );
+    assert_eq!(legs, 2);
+    assert!(packs.path_point("QQAA", "R27-Y").unwrap().is_some());
+    assert!(packs.localizer("IQQA", HERE).unwrap().is_some());
+    let channel = packs.published().unwrap();
+    assert!(channel.satellite_channel("QQAA", "R27-Y").is_some());
+    // What else is asked is answered as without them.
+    let (found, _) = idents(|each| packs.within(AROUND, &KINDS, 99, each));
+    let (without, _) = idents(|each| both().within(AROUND, &KINDS, 99, each));
+    assert_eq!(found, without);
+}
+
+#[test]
+fn without_procedures_nobody_says_that_there_are_none() {
+    let packs = both();
+    let missing = NavDbError::Missing;
+    let asked = packs.procedures("QQAA", 9, &mut |_| ControlFlow::Continue(()));
+    assert_eq!(asked, Err(missing));
+    let asked = packs.procedure("QQAA", "I09", None, &mut |_| {});
+    assert_eq!(asked, Err(missing));
+    assert_eq!(packs.path_point("QQAA", "R27-Y"), Err(missing));
+    assert_eq!(packs.localizer("IQQA", HERE), Err(missing));
+    assert_eq!(packs.published().unwrap_err(), missing);
+}
+
+#[test]
+fn a_localizer_comes_behind_the_other_frequencies_of_its_airport() {
+    let list = |packs: &Packs, ident: &str| {
+        let mut list = Vec::new();
+        let known = packs.airport(ident, &mut |airport| {
+            let told = airport.frequencies.iter();
+            list.extend(told.map(|one| (one.service.to_string(), one.khz)));
+        });
+        assert_eq!(known, Ok(true));
+        list
+    };
+    let (without, with) = (both(), with_procedures());
+    let mut expected = list(&without, "QQAA");
+    assert!(!expected.is_empty());
+    expected.push(("ILS 09".to_string(), 110_300));
+    assert_eq!(list(&with, "QQAA"), expected);
+    assert_eq!(list(&with, "QQAB"), list(&without, "QQAB"));
+    let unknown = with.airport("QQZZ", &mut |_| {});
+    assert_eq!(unknown, Err(NavDbError::NotCovered));
+}
+
+/// The approach from the other side is flown on the back of the same localizer.
+#[test]
+fn an_approach_finds_the_radio_aid_it_is_flown_on() {
+    let packs = with_procedures();
+    let mut found = Vec::new();
+    let asked = packs.procedures("QQAA", 9, &mut |head| {
+        let mut legs = Vec::new();
+        let read = packs.procedure("QQAA", head.key, None, &mut |leg| legs.push(leg.clone()));
+        assert_eq!(read, Ok(true));
+        let known = packs.airport("QQAA", &mut |airport| {
+            let aid = head.aid(airport, &legs);
+            found.extend(aid.map(|aid| (head.title.to_string(), aid.to_string(), aid.khz())));
+        });
+        assert_eq!(known, Ok(true));
+        ControlFlow::Continue(())
+    });
+    assert!(asked.is_ok());
+    let aid = |title: &str, aid: &str, khz| (title.to_string(), aid.to_string(), khz);
+    assert_eq!(
+        found,
+        [
+            aid("ILS 09", "ILS 09", 110_300),
+            aid("LOC BC 27", "ILS 09", 110_300),
+            aid("VOR-A", "VOR QQV", 113_400),
+        ]
+    );
 }
 
 #[test]

@@ -17,11 +17,13 @@ use avionics_base::navdata::{
     ApproachGuidance, Database, Ended, Found, NavDb, NavDbError, ProcedureKind,
 };
 
+use sha2::{Digest as _, Sha256};
+
 use super::{LegProblem, ProcedureError, Procedures, SatelliteChannel};
 use made_up::{damaged, file, file_of_cycle, leg, records};
 
 fn read(records: &[String]) -> Procedures {
-    Procedures::read(file(records, "\r\n").as_bytes()).unwrap()
+    Procedures::read(file(records, "\r\n").as_bytes(), None).unwrap()
 }
 
 type Told = (
@@ -365,10 +367,37 @@ fn a_procedure_longer_than_the_avionics_take_is_refused_as_a_whole() {
 }
 
 #[test]
+fn only_the_file_that_is_listed_is_read() {
+    let text = file(&records(), "\n");
+    let sum = flightbag_core::lower_hex(&Sha256::digest(&text));
+    for listed in [None, Some(sum.to_uppercase()), Some(sum)] {
+        assert!(Procedures::read(text.as_bytes(), listed.as_deref()).is_ok());
+    }
+    for wrong in ["", &"0".repeat(64)] {
+        let read = Procedures::read(text.as_bytes(), Some(wrong));
+        assert_eq!(read.unwrap_err(), ProcedureError::Sum);
+    }
+}
+
+#[test]
+fn the_first_line_alone_tells_when_the_file_is_in_force() {
+    let text = file(&records(), "\r\n");
+    let window = Some([1_798_102_860, 1_800_522_060]);
+    for head in [&text[..], &text[..132], &text[..39]] {
+        assert_eq!(Procedures::window_utc_s(head.as_bytes()), window);
+    }
+    for other in [&text[..38], &text[1..], ""] {
+        assert_eq!(Procedures::window_utc_s(other.as_bytes()), None);
+    }
+    let no_cycle = file_of_cycle(&records(), "\n", "2614");
+    assert_eq!(Procedures::window_utc_s(no_cycle.as_bytes()), None);
+}
+
+#[test]
 fn the_edition_is_the_one_that_the_first_line_names() {
     let edition = |cycle: &str| {
         let text = file_of_cycle(&records(), "\n", cycle);
-        let procedures = Procedures::read(text.as_bytes()).unwrap();
+        let procedures = Procedures::read(text.as_bytes(), None).unwrap();
         assert!(procedures.has(Database::Navigation));
         assert!(!procedures.has(Database::Terrain));
         let mut told = Vec::new();
