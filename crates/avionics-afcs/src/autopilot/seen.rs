@@ -40,6 +40,7 @@ impl Autopilot {
         let has_attitude = situation.state().is_some();
         let works = servos.controller == Controller::Works;
         let trims = has_attitude && servos.trims;
+        let is_stuck = self.trim_switch.is_stuck;
         let [roll, pitch, yaw, trim] = servos.failed;
         self.seen = Seen {
             has_attitude,
@@ -52,7 +53,7 @@ impl Autopilot {
                 yaw.filter(|_| situation.of.fitted.yaw_damper),
                 trim,
             ],
-            trim: match servos.trim_asked.filter(|_| trims) {
+            trim: match servos.trim_asked.filter(|_| trims && !is_stuck) {
                 Some(way) => TrimDemand::ByHand { way, rate: 1.0 },
                 None if trims && self.engaged && !situation.on_ground => TrimDemand::Automatic,
                 None => TrimDemand::Off,
@@ -118,6 +119,8 @@ impl Autopilot {
             has_system_failed: self.seen.has_system_failed,
             trim: if trim {
                 TrimShown::Failed
+            } else if self.trim_switch.is_stuck {
+                TrimShown::SwitchStuck
             } else {
                 TrimShown::Works
             },
@@ -190,6 +193,7 @@ impl Autopilot {
                 SpeedLimit::Fastest => Of::TooFast,
             }),
             self.protection.levels.then_some(Of::LevelsByItself),
+            self.trim_switch.is_stuck.then_some(Of::TrimSwitchStuck),
             seen.has_system_failed.then_some(Of::SystemFailed),
             match self.test {
                 Test::Runs(_) => Some(Of::TestRuns),

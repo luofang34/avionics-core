@@ -180,6 +180,16 @@ pub(in crate::autopilot::tests) fn yoke(disconnect: bool, arm: bool) -> Option<M
     says(UnitKind::Yoke, body)
 }
 
+/// The yoke with nothing held but this of the trim switch.
+pub(in crate::autopilot::tests) fn switch(switch: TrimSwitch) -> Option<Message<Yoke>> {
+    let body = Yoke {
+        disconnect: Reading::told(false),
+        trim: Reading::told(switch),
+        ..Yoke::default()
+    };
+    says(UnitKind::Yoke, body)
+}
+
 /// `inputs` with all that is read in them, read again at `now` and found the same.
 pub(in crate::autopilot::tests) fn read_anew(inputs: &Inputs, now: Time) -> Inputs {
     fn anew<T: Told>(message: Option<Message<T>>, now: Time) -> Option<Message<T>> {

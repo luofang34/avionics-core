@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What the autopilot finds out about its servos.
+//! What the autopilot finds out about its servos and about the trim switch.
 
 use core::time::Duration;
 
 use avionics_base::cause::{AutopilotCause, What};
+use avionics_base::readings::{TrimSwitch, TrimWay};
 use avionics_base::time::STEP;
 
 use super::flight::Flight;
 use super::given;
+use crate::demand::TrimDemand;
 use crate::inputs::Controller;
 use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::{Key, Refusal};
-use crate::shown::ServoTest;
+use crate::shown::{ServoTest, TrimShown};
 
 /// An aircraft whose servos have to pass their test within a minute, with nobody at the disconnect
 /// button.
@@ -104,7 +106,7 @@ fn servos_that_are_late_fail_their_test_where_it_has_an_end() {
     assert_eq!(test(&flight), ServoTest::Passed);
 }
 
-/// Section 7.1 of 190-02177-03: nobody presses the disconnect button during the test, and only new
+/// 190-02177-03_b, section 7.6: nobody presses the disconnect button during the test, and only new
 /// power for the servos begins another one.
 #[test]
 fn the_disconnect_button_fails_the_test_where_the_rules_say_so() {
@@ -129,4 +131,86 @@ fn the_disconnect_button_fails_the_test_where_the_rules_say_so() {
     let mut flight = powered_anew(FIRST);
     flight.inputs.yoke = given::yoke(true, false);
     assert_eq!(outcome(&mut flight), (ServoTest::Passed, steps(runs)));
+}
+
+const FREE: TrimSwitch = TrimSwitch {
+    arm: false,
+    up: false,
+    down: false,
+};
+const ARM: TrimSwitch = TrimSwitch { arm: true, ..FREE };
+const UP: TrimSwitch = TrimSwitch { up: true, ..FREE };
+const BOTH: TrimSwitch = TrimSwitch { arm: true, ..UP };
+
+const RUNS_UP: TrimDemand = TrimDemand::ByHand {
+    way: TrimWay::NoseUp,
+    rate: 1.0,
+};
+
+/// Flies on for `time` with the trim switch held like this. Whether the trim runs then, and how it
+/// is shown.
+fn hold(flight: &mut Flight, switch: TrimSwitch, time: Duration) -> (TrimDemand, TrimShown) {
+    flight.inputs.yoke = given::switch(switch);
+    for _ in 0..steps(time) {
+        flight.step();
+    }
+    (flight.autopilot.demand().trim, flight.shown().servos.trim)
+}
+
+/// 190-02177-03_b, section 7.2: one half of the switch that is held alone for too long takes the
+/// trim from both, until both are free.
+#[test]
+fn half_a_trim_switch_that_sticks_takes_the_trim_away_until_all_of_it_is_free() {
+    let after = Duration::from_secs(3);
+    let mut of = FIRST;
+    of.alerts.switch_stuck_after = Some(after);
+    let (stuck, off) = (TrimShown::SwitchStuck, TrimDemand::Off);
+    for (half, rest) in [(ARM, UP), (UP, ARM)] {
+        let mut flight = Flight::of(of);
+        // A crew that moves both halves is never quite at once with them.
+        assert_eq!(hold(&mut flight, half, after), (off, TrimShown::Works));
+        assert_eq!(hold(&mut flight, BOTH, STEP), (RUNS_UP, TrimShown::Works));
+        assert_eq!(hold(&mut flight, half, after), (off, TrimShown::Works));
+        assert_eq!(hold(&mut flight, half, STEP), (off, stuck));
+        let told = What::Autopilot(AutopilotCause::TrimSwitchStuck);
+        assert!(flight.causes().iter().any(|cause| cause.what() == told));
+        for switch in [BOTH, rest, half] {
+            assert_eq!(hold(&mut flight, switch, STEP), (off, stuck), "{switch:?}");
+        }
+        assert_eq!(hold(&mut flight, FREE, STEP), (off, TrimShown::Works));
+        assert_eq!(hold(&mut flight, BOTH, STEP), (RUNS_UP, TrimShown::Works));
+    }
+}
+
+#[test]
+fn a_trim_switch_that_nobody_watches_does_not_stick() {
+    let mut flight = Flight::of(FIRST);
+    let long = Duration::from_secs(60);
+    let works = TrimShown::Works;
+    assert_eq!(hold(&mut flight, UP, long), (TrimDemand::Off, works));
+    assert_eq!(hold(&mut flight, BOTH, STEP), (RUNS_UP, works));
+}
+
+/// The trim that the autopilot runs by itself does not come through the switch.
+#[test]
+fn a_stuck_trim_switch_leaves_the_trim_to_the_autopilot() {
+    let mut of = FIRST;
+    of.alerts.switch_stuck_after = Some(Duration::from_secs(3));
+    let mut flight = Flight::of(of);
+    flight.press(Key::Autopilot).unwrap();
+    let held = hold(&mut flight, UP, Duration::from_secs(4));
+    assert_eq!(held, (TrimDemand::Automatic, TrimShown::SwitchStuck));
+}
+
+/// What the autopilot has watched is forgotten without power, like all that it knows.
+#[test]
+fn new_power_watches_the_trim_switch_anew() {
+    let mut of = FIRST;
+    of.alerts.switch_stuck_after = Some(Duration::from_secs(3));
+    let mut flight = Flight::of(of);
+    hold(&mut flight, UP, Duration::from_secs(4));
+    give_new_power(&mut flight);
+    assert_eq!(flight.shown().servos.trim, TrimShown::Works);
+    hold(&mut flight, UP, Duration::from_secs(4));
+    assert_eq!(flight.shown().servos.trim, TrimShown::SwitchStuck);
 }

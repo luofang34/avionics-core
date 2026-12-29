@@ -40,7 +40,7 @@ use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
-use checks::Test;
+use checks::{SwitchWatch, Test};
 use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
@@ -52,7 +52,7 @@ use situation::Situation;
 use crate::{
     inputs::{DescentPath, Plan},
     installation::{Installation, MissingRule},
-    shown::{Director, ServosShown, Shown, SpeedShown, TrimShown},
+    shown::{Director, ServosShown, Shown, SpeedShown},
 };
 #[cfg(doc)]
 use avionics_base::readings::{Servo, Yoke};
@@ -83,9 +83,8 @@ const LONGEST: Duration = Duration::from_secs(1);
 ///   it.
 /// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
 ///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
-///   [set back](Director::set_back), the effort [in roll](ServosShown::roll_effort) and
-///   [in pitch](ServosShown::pitch_effort), and a [stuck trim switch](TrimShown::SwitchStuck). None
-///   of these is among the causes either.
+///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
+///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
 ///
 /// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
 /// at an input as well.
@@ -100,6 +99,8 @@ pub struct Autopilot {
     yaw_damper: bool,
     /// The test of the servos.
     test: Test,
+    /// The trim switch.
+    trim_switch: SwitchWatch,
     /// It has worked out something that is no number, and does nothing more until new power.
     has_failed: bool,
     /// The active lateral mode.
@@ -159,6 +160,7 @@ impl Autopilot {
             engaged: false,
             yaw_damper: false,
             test: Test::NotBegun,
+            trim_switch: SwitchWatch::default(),
             has_failed: false,
             lateral: Lateral::default(),
             vertical: Vertical::default(),
@@ -233,6 +235,7 @@ impl Autopilot {
         self.go_on_telling(tick);
         let servos = situation.servos;
         self.go_on_testing(tick, &servos);
+        self.watch_trim_switch(tick, &servos);
         self.look_at_displays(situation);
         if self.yaw_damper && !servos.yaw {
             self.yaw_damper = false;

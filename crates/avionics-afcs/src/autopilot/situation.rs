@@ -65,6 +65,8 @@ pub(super) struct Servos {
     /// The half of the trim switch that gives it power is held, which takes the controls from the
     /// autopilot.
     pub(super) trim_armed: bool,
+    /// The other half is held, the one that says which way.
+    pub(super) trim_way_held: bool,
     /// Where the switch of the pitch trim is held to.
     pub(super) trim_asked: Option<TrimWay>,
     /// Those that have failed: that of the roll, of the pitch, of the yaw and of the trim.
@@ -99,13 +101,15 @@ impl Servos {
         // Without power it does not hear the button.
         let hears = controller != Controller::Unpowered;
         let switch = yoke.trim.known();
+        let heard = switch.filter(|_| hears).unwrap_or_default();
         Self {
             controller,
             fly: works && roll.0 && pitch.0,
             yaw: works && yaw.0,
             trims: works && trim.0,
             disconnect_held: hears && yoke.disconnect.known() == Some(true),
-            trim_armed: hears && switch.is_some_and(|switch| switch.arm),
+            trim_armed: heard.arm,
+            trim_way_held: heard.up || heard.down,
             trim_asked: switch.and_then(|switch| switch.asks()),
             failed: [roll.1, pitch.1, yaw.1, trim.1],
         }

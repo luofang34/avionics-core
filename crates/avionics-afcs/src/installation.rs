@@ -188,7 +188,6 @@ impl Installation {
         let rules = of_fitted.into_iter();
         let rules = rules
             .chain(self.rules.missing())
-            .chain(self.alerts.missing())
             .chain(self.speeds.missing())
             .chain(self.stability.into_iter().flat_map(|of| of.missing()))
             .chain([

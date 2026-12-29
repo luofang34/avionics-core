@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 
 /// The test of the servos after they were given power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,13 +55,6 @@ impl AlertTimes {
                 ["alerts.test.fails_after", "alerts.test.runs"],
             ),
         ]
-    }
-
-    pub(super) const fn missing(&self) -> [Asked; 1] {
-        [(
-            self.switch_stuck_after.is_some(),
-            MissingRule::StuckTrimSwitch,
-        )]
     }
 }
 
