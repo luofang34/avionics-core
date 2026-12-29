@@ -49,7 +49,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
         MissingRule::AirspeedNeverAway,
         MissingRule::GoAroundAsOne,
-        MissingRule::FailingTest,
         MissingRule::StuckTrimSwitch,
         MissingRule::ModesSetBack,
         MissingRule::SlowToldBefore,
@@ -153,7 +152,7 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 14] = [
+    let asked: [(MissingRule, contradictions::Change); 13] = [
         (MissingRule::RadialEndsWithSignal, |of| {
             of.rules.radial_ends_with_signal = true;
         }),
@@ -180,9 +179,6 @@ fn each_way_to_ask_for_a_missing_rule_is_seen() {
         ),
         (MissingRule::AirspeedNeverAway, |of| {
             of.rules.airspeed_never_leads_away = true;
-        }),
-        (MissingRule::FailingTest, |of| {
-            of.alerts.test.fails_by_button = true;
         }),
         (MissingRule::SlowToldBefore, |of| {
             spoils::slow(of).rule.told_at_kt = 62.0;

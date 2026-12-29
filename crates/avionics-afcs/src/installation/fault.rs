@@ -57,8 +57,6 @@ pub enum MissingRule {
     /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
     /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
-    /// A test of the servos that can fail ([`TestTimes`](super::TestTimes)).
-    FailingTest,
     /// A trim switch that is stuck ([`switch_stuck_after`](super::AlertTimes::switch_stuck_after)).
     StuckTrimSwitch,
     /// A fast limit for some modes only, or for a pilot who flies by hand too

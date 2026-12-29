@@ -10,11 +10,10 @@ use core::time::Duration;
 use avionics_base::time::STEP;
 
 use super::flight::Flight;
-use crate::inputs::Controller;
 use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::{Key, Refusal};
-use crate::shown::{Disconnected, ServoTest};
+use crate::shown::Disconnected;
 
 /// An alert as it is given for something that has let go by itself, `steps` after that.
 const fn alert(steps: u32) -> Option<Disconnected> {
@@ -94,28 +93,4 @@ fn a_tone_ends_apart_from_the_sign_only_after_a_disconnection_by_hand() {
     assert!(tone < of.alerts.flash);
     assert_eq!(lasts(of, by_hand), [flash, steps(tone)]);
     assert_eq!(lasts(of, |flight| flight.find_servos(false)), [None; 2]);
-}
-
-/// The supplement, section 7, "Preflight Test": the servos test themselves whenever they get power,
-/// and that includes the breaker that is pushed in again in flight.
-#[test]
-fn servos_that_have_lost_their_power_test_themselves_again() {
-    let mut flight = Flight::of(FIRST);
-    flight.press(Key::Autopilot).unwrap();
-    flight.inputs.units.autopilot = Controller::Unpowered;
-    flight.step();
-    let test = |flight: &Flight| flight.shown().servos.test;
-    assert!(!flight.shown().is_engaged);
-    assert_eq!(test(&flight), ServoTest::NotBegun);
-    flight.inputs.units.autopilot = Controller::Works;
-    flight.step();
-    let runs = FIRST.alerts.test.runs;
-    for _ in 0..runs.as_millis() / STEP.as_millis() {
-        assert_eq!(test(&flight), ServoTest::Runs);
-        assert_eq!(flight.press(Key::Autopilot), Err(Refusal::TestRuns));
-        flight.step();
-    }
-    assert_eq!(test(&flight), ServoTest::Passed);
-    flight.press(Key::Autopilot).unwrap();
-    assert!(flight.shown().is_engaged);
 }

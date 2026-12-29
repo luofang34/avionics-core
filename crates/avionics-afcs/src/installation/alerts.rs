@@ -57,18 +57,11 @@ impl AlertTimes {
         ]
     }
 
-    pub(super) const fn missing(&self) -> [Asked; 2] {
-        let test = self.test;
-        [
-            (
-                test.fails_after.is_some() || test.fails_by_button,
-                MissingRule::FailingTest,
-            ),
-            (
-                self.switch_stuck_after.is_some(),
-                MissingRule::StuckTrimSwitch,
-            ),
-        ]
+    pub(super) const fn missing(&self) -> [Asked; 1] {
+        [(
+            self.switch_stuck_after.is_some(),
+            MissingRule::StuckTrimSwitch,
+        )]
     }
 }
 

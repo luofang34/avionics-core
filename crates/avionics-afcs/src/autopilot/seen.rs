@@ -112,6 +112,7 @@ impl Autopilot {
                 Test::NotBegun => ServoTest::NotBegun,
                 Test::Runs(_) => ServoTest::Runs,
                 Test::Passed => ServoTest::Passed,
+                Test::Failed => ServoTest::Failed,
             },
             failed: FailedServos { roll, pitch, yaw },
             has_system_failed: self.seen.has_system_failed,
@@ -190,7 +191,11 @@ impl Autopilot {
             }),
             self.protection.levels.then_some(Of::LevelsByItself),
             seen.has_system_failed.then_some(Of::SystemFailed),
-            matches!(self.test, Test::Runs(_)).then_some(Of::TestRuns),
+            match self.test {
+                Test::Runs(_) => Some(Of::TestRuns),
+                Test::Failed => Some(Of::TestFailed),
+                Test::NotBegun | Test::Passed => None,
+            },
             seen.waits_for_lower_altitude
                 .then_some(Of::WaitsForLowerAltitude),
         ];

@@ -3,6 +3,7 @@
 mod alerts;
 mod altitudes;
 mod banks;
+mod checks;
 mod displays;
 mod flight;
 mod flights;

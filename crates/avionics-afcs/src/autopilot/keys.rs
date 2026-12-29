@@ -131,6 +131,10 @@ impl Autopilot {
         if servos.controller != Controller::Works {
             return Err(Refusal::NoAutopilot);
         }
+        // Waiting for the servos is of no use after this.
+        if self.test == Test::Failed {
+            return Err(Refusal::TestFailed);
+        }
         if !servos.fly || servos.disconnect_held {
             return Err(Refusal::ServosNotReady);
         }

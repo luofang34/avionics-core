@@ -8,6 +8,7 @@
 
 mod alert;
 mod capture;
+mod checks;
 mod decide;
 mod descent;
 mod emergency;
@@ -28,7 +29,7 @@ pub(crate) use protection::LONGEST as LONGEST_WINDOW;
 
 use core::time::Duration;
 
-use avionics_base::step::{Tick, Timer};
+use avionics_base::step::Tick;
 use avionics_base::time::STEP;
 use serde::{Deserialize, Serialize};
 
@@ -39,19 +40,19 @@ use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
+use checks::Test;
 use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
 use protection::Guard;
 use seen::Seen;
-use situation::{Servos, Situation};
+use situation::Situation;
 
 #[cfg(doc)]
 use crate::{
     inputs::{DescentPath, Plan},
     installation::{Installation, MissingRule},
-    keys::Refusal,
-    shown::{Director, ServoTest, ServosShown, Shown, SpeedShown, TrimShown},
+    shown::{Director, ServosShown, Shown, SpeedShown, TrimShown},
 };
 #[cfg(doc)]
 use avionics_base::readings::{Servo, Yoke};
@@ -59,17 +60,6 @@ use avionics_base::readings::{Servo, Yoke};
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
 const LONGEST: Duration = Duration::from_secs(1);
-
-/// How the test of the servos stands.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-enum Test {
-    /// They have no power.
-    NotBegun,
-    /// It began so long ago.
-    Runs(Timer),
-    /// They are known to work.
-    Passed,
-}
 
 /// The autopilot with its flight director, the envelope protection and the yaw damper.
 ///
@@ -94,9 +84,8 @@ enum Test {
 /// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
 ///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), the effort [in roll](ServosShown::roll_effort) and
-///   [in pitch](ServosShown::pitch_effort), a [test that has failed](ServoTest::Failed) and a
-///   [stuck trim switch](TrimShown::SwitchStuck). None of these is among the causes either, and no
-///   key is refused with [`Refusal::TestFailed`].
+///   [in pitch](ServosShown::pitch_effort), and a [stuck trim switch](TrimShown::SwitchStuck). None
+///   of these is among the causes either.
 ///
 /// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
 /// at an input as well.
@@ -289,20 +278,6 @@ impl Autopilot {
         let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
         self.commands = Some(self.fly(situation, &state, turn_deg, gone_by.as_secs_f64()));
         turn_left_deg
-    }
-
-    fn go_on_testing(&mut self, tick: &Tick, servos: &Servos) {
-        let runs = self.of.get().alerts.test.runs;
-        match &mut self.test {
-            test if servos.controller == Controller::Unpowered => *test = Test::NotBegun,
-            Test::NotBegun => self.test = Test::Runs(Timer::new()),
-            Test::Runs(since) => {
-                if since.step(tick, true) >= runs && servos.fly {
-                    self.test = Test::Passed;
-                }
-            }
-            Test::Passed => {}
-        }
     }
 
     /// Without attitude the director has nothing to command.

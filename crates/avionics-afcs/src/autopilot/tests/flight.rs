@@ -8,6 +8,7 @@ use avionics_base::time::{STEP, Time};
 
 use super::super::Autopilot;
 use super::given::{self, NOW, cruise, servos};
+use crate::answer::Causes;
 use crate::inputs::{Given, Inputs};
 use crate::installation::Installation;
 use crate::keys::{Key, Refusal};
@@ -54,6 +55,11 @@ impl Flight {
 
     pub(super) fn shown(&self) -> Shown {
         self.autopilot.shown()
+    }
+
+    /// What the crew is told of.
+    pub(super) fn causes(&self) -> Causes {
+        self.autopilot.causes()
     }
 
     /// The servos are ready, or are not, from the next step on.
