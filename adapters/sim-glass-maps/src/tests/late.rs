@@ -5,7 +5,10 @@
 use std::{
     collections::HashMap,
     future::poll_fn,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
     task::{Poll, Waker},
     thread,
     time::{Duration, Instant},
@@ -187,6 +190,62 @@ fn the_ground_ahead_is_not_whole_for_a_while_when_some_of_it_is_awaited() {
         }
         assert!(shown(200).is_some(), "{name}");
     }
+}
+
+/// A server that never has what stands on the ground: it is too busy for that.
+#[derive(Clone)]
+struct Refusing {
+    world: SharedLoader,
+    refused: Arc<AtomicU32>,
+}
+
+#[async_trait::async_trait]
+impl HttpClient for Refusing {
+    async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
+        if url.contains("/plan/") {
+            self.refused.fetch_add(1, Ordering::Relaxed);
+            let busy = std::io::Error::other("busy");
+            return Err(SourceFetchError::http_response(url, 503, busy));
+        }
+        self.world.fetch(url).await
+    }
+
+    async fn fetch_range(&self, url: &str, _: ByteRange) -> Result<Vec<u8>, SourceFetchError> {
+        Err(SourceFetchError::not_found(url))
+    }
+}
+
+/// What is refused for ever does not have the ground ahead drawn in every frame: the view settles,
+/// and stays settled for as long as the picture of a view that stands still is kept.
+#[test]
+fn a_view_ahead_that_stands_still_settles_while_some_of_it_is_refused() {
+    let gpu = gpu();
+    let world = World {
+        name: "refused",
+        plain_m: 100.0,
+        ..World::default()
+    };
+    let refused = Arc::new(AtomicU32::new(0));
+    let refusing = Refusing {
+        world: world.loader(),
+        refused: Arc::clone(&refused),
+    };
+    let mut maps = maps(&gpu, SharedLoader::new(refusing), world.sources());
+    let frame = frame_of(vec![windscreen("ahead")]);
+    let begun = Instant::now();
+    let mut settled = 0;
+    for _ in 0..FRAMES {
+        thread::sleep(FRAME);
+        maps.draw(begun.elapsed(), &frame, 1.0)
+            .expect("the map draws");
+        finish_frame(&gpu, &maps);
+        settled = if maps.settled() { settled + 1 } else { 0 };
+        if settled == 5 {
+            assert!(refused.load(Ordering::Relaxed) > 0);
+            return;
+        }
+    }
+    panic!("it is still not settled");
 }
 
 /// A server with heights of the whole world, but only from afar.
