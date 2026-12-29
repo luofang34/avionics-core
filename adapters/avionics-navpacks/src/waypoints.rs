@@ -16,10 +16,10 @@ use avionics_base::navdata::{
 use flightbag_core::waypoints::{
     HEADER_SIZE, NavPointRecord, SIMWPT01_MAGIC, SimWptIndex, V1_RECORD_STRIDE, V2_RECORD_STRIDE,
 };
-use sha2::{Digest as _, Sha256};
 
 use crate::dates::{self, Dates};
 use crate::search::{Wanted, between, give, has_in_it, nearest_first};
+use crate::sums::is_listed;
 
 const COVERAGE: &str = "Navaids and fixes, US";
 
@@ -60,11 +60,8 @@ impl Waypoints {
     /// [`NavDbError::Unreadable`] if it is not the listed file, of another kind, cut short, or has
     /// nothing that can be read.
     pub fn read(pack: &[u8], listed: &Listed<'_>) -> Result<Self, NavDbError> {
-        if let Some(listed) = listed.sha256_hex {
-            let sum = flightbag_core::lower_hex(&Sha256::digest(pack));
-            if !sum.eq_ignore_ascii_case(listed) {
-                return Err(NavDbError::Unreadable);
-            }
+        if !is_listed(pack, listed.sha256_hex) {
+            return Err(NavDbError::Unreadable);
         }
         // The frequencies after the texts are not asked for here. Their reader reserves as much
         // memory as a damaged count tells it to, so it does not get them.

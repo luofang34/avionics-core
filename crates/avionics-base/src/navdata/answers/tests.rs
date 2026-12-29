@@ -213,5 +213,7 @@ fn a_database_that_is_not_there_never_says_that_there_is_nothing() {
         Err(NavDbError::Missing)
     );
     assert_eq!(EmptyNavDb.terrain_ft(HERE), Err(NavDbError::Missing));
+    let station = EmptyNavDb.final_station("KTST", "V09");
+    assert_eq!(station, Err(NavDbError::Missing));
     assert_eq!(EmptyNavDb.variation_deg(HERE), Err(NavDbError::Missing));
 }

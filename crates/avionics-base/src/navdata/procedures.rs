@@ -98,6 +98,9 @@ pub struct PathPoint {
 }
 
 /// An altitude a procedure or the pilot puts on a waypoint, feet above mean sea level.
+///
+/// A published flight level comes as its feet: `FL240` is `At(24000.0)`. Such an altitude is by the
+/// standard pressure and not by the setting of the crew, and nothing here tells the two apart.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AltitudeLimit {
     /// Cross at the altitude.
@@ -131,6 +134,41 @@ pub fn final_course(legs: &[ProcedureLeg]) -> &[ProcedureLeg] {
         .unwrap_or_default();
     let missed = from.iter().position(|leg| leg.leg.role.is_missed());
     missed.and_then(|end| from.get(..end)).unwrap_or(from)
+}
+
+/// How far beside the line of a final course a range can lie that gives it, in parts of its
+/// distance: one degree. Its place and its radials are published rounded.
+const BESIDE: f64 = 0.0175;
+/// Two fixes closer than this give no line to go by, nautical miles.
+const SHORTEST_NM: f64 = 1.0;
+
+/// The range that gives the final course of `legs`: one on that course, or else the only one on
+/// the way there whose radial it is. One that only the missed approach leads to is left out, even
+/// on that line: it can lie ahead by chance.
+fn final_range(legs: &[ProcedureLeg]) -> Option<&NavPoint> {
+    let course = final_course(legs);
+    if let Some(on_course) = course.iter().find_map(range) {
+        return Some(on_course);
+    }
+    let from = course.first()?.leg.fix()?.at;
+    let to = course.last()?.leg.fix()?.at;
+    if from.distance_nm(to) < SHORTEST_NM {
+        return None;
+    }
+    let course_deg = from.course_deg(to);
+    let is_on_line = |found: &&NavPoint| {
+        let across_nm = found.at.about(to, course_deg).across_nm.abs();
+        across_nm <= BESIDE * found.at.distance_nm(to)
+    };
+    let before = legs.iter().take_while(|leg| !leg.leg.role.is_missed());
+    let mut on_line = before.filter_map(range).filter(is_on_line);
+    let found = on_line.next()?;
+    on_line.all(|other| other.at == found.at).then_some(found)
+}
+
+/// The range at the fix of `leg`.
+fn range(leg: &ProcedureLeg) -> Option<&NavPoint> {
+    leg.point.as_ref().filter(|at| at.kind == PointKind::Vor)
 }
 
 /// The radio aid of an approach. It is written as a pilot knows it, `ILS 09` or `VOR DQO`.
@@ -169,8 +207,12 @@ impl fmt::Display for Aid<'_> {
 
 impl ProcedureHead<'_> {
     /// The radio aid whose signal leads along the final course of this approach to `airport`:
-    /// the localizer, or the station among the points of its `legs`. None where the database does not tell which it is, and for a
-    /// beacon, which no radio here receives.
+    /// the localizer, or the range among the points of its `legs`.
+    ///
+    /// The legs do not say which range that is. It is told where they are flown over it before
+    /// the missed approach, on the final course or on the line of it. None for the others, which
+    /// can be many: another range that the legs lead over is never told in its place. None also
+    /// for a beacon, which no radio here receives.
     #[must_use]
     pub fn aid<'a>(&self, airport: &Airport<'a>, legs: &'a [ProcedureLeg]) -> Option<Aid<'a>> {
         match self.guidance {
@@ -179,8 +221,7 @@ impl ProcedureHead<'_> {
                 Some(Aid::Localizer(aid))
             }
             ApproachGuidance::Vor => {
-                let mut stations = legs.iter().filter_map(|leg| leg.point.as_ref());
-                let point = stations.find(|point| point.kind == PointKind::Vor)?;
+                let point = final_range(legs)?;
                 let khz = point.khz?;
                 Some(Aid::Station { point, khz })
             }

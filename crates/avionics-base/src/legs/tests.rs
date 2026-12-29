@@ -13,6 +13,7 @@ mod intercepts;
 mod limits;
 mod missed;
 mod reversals;
+mod room;
 mod rows;
 mod second_opinion;
 mod sound;

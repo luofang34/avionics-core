@@ -9,7 +9,7 @@ use crate::memory::Full;
 
 use super::corner::{Corner, Shape, bend_deg, corner};
 use super::plane::Plane;
-use super::{Pace, Pieces, Segment, Side};
+use super::{Pieces, Segment, Side};
 
 /// Pieces shorter than this are not drawn, nautical miles.
 const SHORTEST_NM: f64 = 1e-6;
@@ -56,12 +56,15 @@ pub(super) struct Pen {
 }
 
 impl Pen {
-    pub(super) fn new(at: LatLon, course_deg: f64, pace: &Pace) -> Self {
+    /// Turns are drawn with the first of `radii_nm`, and with the second one where that has no
+    /// room.
+    pub(super) const fn new(at: LatLon, course_deg: f64, radii_nm: [f64; 2]) -> Self {
+        let [radius_nm, tight_nm] = radii_nm;
         Self {
             at,
             course_deg,
-            radius_nm: pace.radius_nm(),
-            tight_nm: pace.tight_nm(),
+            radius_nm,
+            tight_nm,
             segments: Pieces::new(),
             is_full: false,
         }

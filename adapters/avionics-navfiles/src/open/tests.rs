@@ -51,6 +51,25 @@ fn some_airports(first_day: [u16; 3], how_many: usize) -> Vec<u8> {
     some.to_pack_bytes().unwrap()
 }
 
+/// The text file of `cycle` with one airport, whose departure is called `departure`.
+fn procedures(cycle: &str, departure: &str) -> Vec<u8> {
+    let airport = "SQQQP QAAAQQA        0          N40000000W075000000";
+    let leg = format!("SQQQP QAAAQQD{departure}5      010QAAA QQPA0        IF");
+    let first = format!("HDR01FAACIFP18         P01320000002{cycle}");
+    let lines = [first.as_str(), airport, &leg].map(|line| format!("{line:132}\r\n"));
+    lines.concat().into_bytes()
+}
+
+/// The departures of the airport, or why there are none.
+fn departures(packs: &Packs) -> Result<String, NavDbError> {
+    let mut departures = Vec::new();
+    packs.procedures("QAAA", 9, &mut |head| {
+        departures.push(head.title.to_string());
+        ControlFlow::Continue(())
+    })?;
+    Ok(departures.join(" "))
+}
+
 fn write(folder: &Path, name: &str, bytes: &[u8]) {
     std::fs::write(folder.join(name), bytes).unwrap();
 }
@@ -181,7 +200,12 @@ fn without_any_file_there_are_the_airports_of_the_program_alone() {
 }
 
 /// What the log warns of when these are opened.
+///
+/// While there is one log alone, a thread without a log that comes to a warning first switches it off
+/// for all. So the threads of the other tests get one that nobody reads.
 fn warned(places: &[PathBuf], utc_s: i64) -> String {
+    let unread = tracing_subscriber::fmt().with_writer(std::io::sink);
+    unread.try_init().ok();
     let folder = tempfile::tempdir().unwrap();
     let log = folder.path().join("log");
     let of_warnings = tracing_subscriber::fmt()
@@ -213,4 +237,75 @@ fn an_edition_that_has_ended_is_a_warning() {
     std::fs::remove_file(place[0].join("manifest.json")).unwrap();
     let log = warned(&place, BEGIN[1]);
     assert!(log.contains("nobody can tell of which cycle"), "{log}");
+}
+
+#[test]
+fn the_procedures_are_the_newest_that_have_begun() {
+    let root = tempfile::tempdir().unwrap();
+    let places = ["none", "old", "next", "now", "same"].map(|name| {
+        let folder = root.path().join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    });
+    let files = [
+        ("2612", "OLDDD1"),
+        ("2701", "NEXTT1"),
+        ("2613", "NOWWW1"),
+        ("2613", "SAMEE1"),
+    ];
+    for (folder, (cycle, departure)) in places[1..].iter().zip(files) {
+        write(folder, "FAACIFP18", &procedures(cycle, departure));
+    }
+    let found = |places: &[PathBuf], utc_s| departures(&open_blocking(places, utc_s).unwrap());
+    let told = |departure: &str| Ok(departure.to_owned());
+    assert_eq!(found(&places, BEGIN[0]), told("OLDDD1"));
+    assert_eq!(found(&places, BEGIN[1]), told("NOWWW1"));
+    assert_eq!(found(&places, BEGIN[2]), told("NEXTT1"));
+    // What has not begun is better than nothing.
+    assert_eq!(found(&places[2..3], BEGIN[0]), told("NEXTT1"));
+    let missing = Err(NavDbError::Missing);
+    assert_eq!(found(&places[..1], BEGIN[1]), missing);
+    assert_eq!(found(&[], BEGIN[1]), missing);
+    let cycles = told_cycles(&places, BEGIN[1]);
+    assert_eq!(cycles.last().map(String::as_str), Some("2613"));
+}
+
+fn told_cycles(places: &[PathBuf], utc_s: i64) -> Vec<String> {
+    told(&open_blocking(places, utc_s).unwrap()).1
+}
+
+/// In `cut` the last record is gone, and the sum of `changed` is another's.
+#[test]
+fn damaged_procedures_give_way_to_older_ones() {
+    let root = tempfile::tempdir().unwrap();
+    let places = ["cut", "changed", "older", "oldest"].map(|name| {
+        let folder = root.path().join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    });
+    let newest = procedures("2701", "NEWWW1");
+    write(&places[0], "FAACIFP18", &newest[..newest.len() - 134]);
+    write(&places[1], "FAACIFP18", &newest);
+    let sum = format!("{}  FAACIFP18\n", "0".repeat(64));
+    write(&places[1], "FAACIFP18.sha256", sum.as_bytes());
+    write(&places[2], "FAACIFP18", &procedures("2613", "OLDER1"));
+    write(&places[3], "FAACIFP18", &procedures("2612", "OLDES1"));
+    let opened = open_blocking(&places, BEGIN[2]).unwrap();
+    assert_eq!(departures(&opened), Ok("OLDER1".to_owned()));
+    let log = warned(&places, BEGIN[2]);
+    for reason in ["has 1 records, and not 2", "the sum of the text file"] {
+        assert!(log.contains(reason), "{reason}: {log}");
+    }
+}
+
+#[test]
+fn procedures_out_of_force_are_a_warning() {
+    let root = tempfile::tempdir().unwrap();
+    let place = [root.path().to_owned()];
+    let warning = "the procedures are not known to be in force";
+    assert!(warned(&place, BEGIN[1]).contains("there are no procedures"));
+    write(&place[0], "FAACIFP18", &procedures("2613", "NOWWW1"));
+    let is_warned = |utc_s| warned(&place, utc_s).contains(warning);
+    let moments = [BEGIN[1] - 1, BEGIN[1], BEGIN[2] - 1, BEGIN[2]];
+    assert_eq!(moments.map(is_warned), [true, false, false, true]);
 }

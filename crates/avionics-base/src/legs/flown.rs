@@ -222,7 +222,7 @@ impl Flown {
         // A hold keeps its size from one crossing of its fix to the next.
         let is_past = self
             .planned
-            .is_none_or(|planned| planned.is_past(&moving.pace));
+            .is_none_or(|planned| planned.is_past(&moving.pace, self.row.room_kt));
         if self.row.round.is_none() && is_past {
             self.replan(pair, moving)?;
         }

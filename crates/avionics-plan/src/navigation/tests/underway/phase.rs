@@ -49,16 +49,16 @@ fn the_turn_ahead_is_told_with_the_bank_it_takes() {
     assert_eq!(turn.side, Side::Right);
     close(turn.by_deg / 45.0, 1.0);
     close(turn.change_deg / 90.0, 1.0);
-    close(turn.bank_deg, turn_bank_deg(120.0, PACE.radius_nm()));
+    close(turn.bank_deg, turn_bank_deg(120.0, PACE.planned_nm()));
     // The corner is cut by one radius before the fix, as it turns by a right angle.
     let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
-    close(turn.to_go_nm, to_fix - PACE.radius_nm());
+    close(turn.to_go_nm, to_fix - PACE.planned_nm());
     // Faster, and with a wind, the same turn takes more bank.
     let mut faster = moving;
     faster.pace.airspeed_kt = 150.0;
     faster.pace.wind.kt = 20.0;
     let steeper = flight.plan.turn_ahead(&faster).unwrap();
-    close(steeper.bank_deg, turn_bank_deg(170.0, PACE.radius_nm()));
+    close(steeper.bank_deg, turn_bank_deg(170.0, PACE.planned_nm()));
     // It comes nearer, and once it is flown it is not ahead any more.
     assert!(flight.fly(5.0).is_empty());
     let nearer = flight.plan.turn_ahead(&flight.moving()).unwrap();

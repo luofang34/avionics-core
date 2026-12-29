@@ -260,7 +260,7 @@ fn a_faster_aircraft_leaves_the_arc_earlier() {
             flown.step(&legs, &aircraft.moving(TURNING));
         }
         // It turns by a right angle, half of it before the leg is over.
-        let radius_nm = aircraft.moving(TURNING).pace.radius_nm();
+        let radius_nm = aircraft.moving(TURNING).pace.planned_nm();
         let short_nm = 10.0 - station.distance_nm(aircraft.at);
         let half = radius_nm * (1.0 - core::f64::consts::FRAC_1_SQRT_2);
         assert!(
@@ -317,7 +317,7 @@ fn a_place_behind_by_rounding_alone_is_not_flown_round_to() {
             radius_nm: 5.0,
             turn,
         };
-        let mut pen = Pen::new(centre.moved(40.0, 5.0), 130.0, &pace(90.0));
+        let mut pen = Pen::new(centre.moved(40.0, 5.0), 130.0, pace(90.0).radii_nm(0.0));
         pen.follow(&arc, centre.moved(40.0 - turn.sign() * 1e-7, 5.0));
         assert!(pen.segments.is_empty(), "{:?}", pen.segments);
     }

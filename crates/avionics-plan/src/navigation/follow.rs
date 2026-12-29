@@ -9,7 +9,7 @@ use super::{ActiveLeg, Direct, Here, Navigation};
 use crate::altitude::CrewAltitude;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
-use crate::plan::ActiveRemoved;
+use crate::plan::{ActiveRemoved, Plan};
 
 /// Where the flight stands in a plan that is about to change.
 pub(super) struct Stand<const LEGS: usize> {
@@ -39,10 +39,36 @@ impl PlanLeg {
             return self.as_flown();
         };
         let mut leg = self.directly(direct.course_deg);
-        if let Some(limit) = direct.altitude {
-            leg.set_altitude(CrewAltitude::Own(limit));
+        if direct.altitude != CrewAltitude::Published {
+            leg.set_altitude(direct.altitude);
         }
         leg
+    }
+}
+
+impl<const LEGS: usize> Plan<LEGS> {
+    /// This leg as it would be flown `direct`, with the altitude that would count at its end: for a
+    /// window that shows the crew what it is about to choose. None: the plan has no such leg.
+    #[must_use]
+    pub fn flown_direct(&self, id: LegId, direct: Direct) -> Option<PlanLeg> {
+        self.flown(self.place_of(id)?, Some(direct))
+    }
+
+    /// The leg at `place` as it is flown: `direct`, or as the plan has it.
+    ///
+    /// Direct to the fix of a hold the altitude at which the leg before comes to that fix counts too,
+    /// as the aircraft goes round there first: that of the hold can be the lower one at which it
+    /// leaves. What the crew says of the altitude of the hold counts before both.
+    pub(super) fn flown(&self, place: usize, direct: Option<Direct>) -> Option<PlanLeg> {
+        let leg = self.legs().get(place)?;
+        let before = place
+            .checked_sub(1)
+            .and_then(|before| self.legs().get(before));
+        let comes = before.filter(|before| direct.is_some() && before.comes_to_hold(leg));
+        let Some(comes) = comes.filter(|_| leg.crew_altitude() == CrewAltitude::Published) else {
+            return Some(leg.flown(direct));
+        };
+        Some(leg.held_from(comes).flown(direct))
     }
 }
 
@@ -94,9 +120,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             return;
         };
         let there = self.plan.place_of(active.leg.id());
-        if let Some(leg) = there.and_then(|there| self.plan.legs().get(there)) {
+        if let Some(leg) = there.and_then(|there| self.plan.flown(there, active.direct)) {
             // It began somewhere already: what stands before it now does not move its line.
-            let leg = leg.flown(active.direct);
             self.active = Some(ActiveLeg { leg, ..active });
             return;
         }
@@ -105,8 +130,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             self.active = Some(active);
             return;
         };
-        if let Some(leg) = self.loaded_again(&was) {
-            let leg = leg.flown(active.direct);
+        let there = self.loaded_again(&was);
+        if let Some(leg) = there.and_then(|there| self.plan.flown(there, active.direct)) {
             self.active = Some(ActiveLeg { leg, ..active });
             return;
         }
@@ -126,10 +151,11 @@ impl<const LEGS: usize> Navigation<LEGS> {
         }
     }
 
-    /// A new leg to the same point in the same part.
-    fn loaded_again(&self, was: &Stand<LEGS>) -> Option<&PlanLeg> {
+    /// The place of a new leg to the same point in the same part.
+    fn loaded_again(&self, was: &Stand<LEGS>) -> Option<usize> {
         let mut legs = self.plan.part(was.leg.part()).iter();
-        legs.find(|leg| leg.ends_as(&was.leg) && !was.ids.contains(&leg.id()))
+        let leg = legs.find(|leg| leg.ends_as(&was.leg) && !was.ids.contains(&leg.id()))?;
+        self.plan.place_of(leg.id())
     }
 
     /// The place of the leg that follows the one that is gone: the first behind all those that lay

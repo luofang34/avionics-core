@@ -14,8 +14,9 @@ mod underway;
 use avionics_base::earth::LatLon;
 use avionics_base::legs::{Flown, Path};
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{AltitudeLimit, ProcedureLeg};
+use avionics_base::navdata::ProcedureLeg;
 
+use super::altitude::CrewAltitude;
 use super::ends::PlanEnd;
 use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::PlanLeg;
@@ -35,8 +36,20 @@ pub struct Direct {
     /// The true course to it that the crew has chosen, degrees. None: straight from where the
     /// aircraft was.
     pub course_deg: Option<f64>,
-    /// The altitude there that the crew has chosen. None: that of the plan, if it has one.
-    pub altitude: Option<AltitudeLimit>,
+    /// What the crew says of the altitude there. `Published` leaves that of the plan, if it has one.
+    pub altitude: CrewAltitude,
+    /// So far before the point its altitude is to be reached, nautical miles along the course. It
+    /// counts up to the point itself: the way to a lower one begins there.
+    pub before_nm: f64,
+}
+
+impl Direct {
+    /// Straight there, and at the altitude that the plan has.
+    pub const STRAIGHT: Self = Self {
+        course_deg: None,
+        altitude: CrewAltitude::Published,
+        before_nm: 0.0,
+    };
 }
 
 /// The leg that is flown.

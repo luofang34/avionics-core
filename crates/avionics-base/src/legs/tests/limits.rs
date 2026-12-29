@@ -22,7 +22,7 @@ fn circle(radius_nm: f64, sweep_deg: f64) -> Segment {
 
 #[test]
 fn a_line_of_too_many_pieces_is_refused_and_not_cut() {
-    let mut pen = Pen::new(PLACES[0], 90.0, &pace(90.0));
+    let mut pen = Pen::new(PLACES[0], 90.0, pace(90.0).radii_nm(0.0));
     for _ in 0..MOST_PIECES {
         pen.ahead(1.0);
     }

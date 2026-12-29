@@ -25,20 +25,28 @@
 //! gives it along with what the list of the edition says of it, [`Listed`]: a file that is not the
 //! listed one is refused, because its reader would pass over what is damaged without a word.
 //!
-//! [`Packs`] is both as one database.
+//! [`Procedures`] answers from the text file in which the American aviation authority publishes
+//! departures, arrivals and approaches.
+//!
+//! [`Packs`] is the airports with the navaids and fixes and the procedures as one database.
 //!
 //! The airports are made from data of the American aviation authority and of the project
-//! `OurAirports`, the navaids and fixes from data of the former. None of it is for real navigation.
+//! `OurAirports`, all the others from data of the former. None of it is for real navigation.
 #![no_std]
 
 extern crate alloc;
+#[cfg(test)]
+extern crate std;
 
 mod airports;
 mod dates;
 mod packs;
+mod procedures;
 mod search;
+mod sums;
 mod waypoints;
 
 pub use airports::Airports;
 pub use packs::Packs;
+pub use procedures::{LegProblem, ProcedureError, Procedures, SatelliteChannel};
 pub use waypoints::{Listed, Waypoints};

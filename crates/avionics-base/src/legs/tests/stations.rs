@@ -280,7 +280,7 @@ fn a_leg_of_a_length_is_flown_in_wind() {
             assert_eq!(flight.begun.len(), 2);
             assert!(flight.off_nm < 0.12, "{wind:?}: {}", flight.off_nm);
             // It cuts the corner of 70 degrees at its end.
-            let radius_nm = aircraft.moving(TURNING).pace.radius_nm();
+            let radius_nm = aircraft.moving(TURNING).pace.planned_nm();
             let cut_nm = radius_nm * (1.0 / libm::cos(35.0_f64.to_radians()) - 1.0);
             let miss_nm = (flight.closest_nm - cut_nm).abs();
             assert!(miss_nm < 0.05, "{miss_nm}");
@@ -312,7 +312,7 @@ fn a_faster_aircraft_cuts_the_end_of_a_length_earlier() {
             flown.step(&legs, &aircraft.moving(TURNING));
         }
         // Half of a right angle is turned where the leg is over.
-        let radius_nm = aircraft.moving(TURNING).pace.radius_nm();
+        let radius_nm = aircraft.moving(TURNING).pace.planned_nm();
         let wanted_nm = radius_nm * (1.0 - core::f64::consts::FRAC_1_SQRT_2);
         let short_nm = -aircraft.at.about(end, COURSE_DEG).along_nm;
         assert!(

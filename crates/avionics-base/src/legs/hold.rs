@@ -70,7 +70,7 @@ struct Pattern {
 /// round. It enters by `entry`, or as its track at the fix has it.
 pub(super) fn row(leg: &Leg, begin: &Begin, pace: &Pace, entry: Option<Entry>) -> Option<Drawn> {
     let pattern = Pattern::of(leg, pace)?;
-    let mut pen = Pen::new(begin.at, begin.course_deg, pace);
+    let mut pen = Pen::new(begin.at, begin.course_deg, pace.radii_nm(0.0));
     pen.direct(pattern.fix, leg.turn);
     pen.keep_wide();
     let from = pen.segments.len();
@@ -107,7 +107,7 @@ pub(super) fn turned_back(
     let pattern = Pattern::of(leg, pace)?;
     let (flown, ahead) = row.segments.split_at_checked(round.outbound)?;
     let next = ahead.first()?;
-    let mut pen = Pen::new(next.start(), next.course_at(0.0), pace);
+    let mut pen = Pen::new(next.start(), next.course_at(0.0), pace.radii_nm(0.0));
     if let Err(full) = pen.behind(flown) {
         return Some(Err(full));
     }
@@ -198,6 +198,7 @@ impl Pattern {
             open: false,
             missed: false,
             round: Some(round),
+            room_kt: 0.0,
             next: Begin {
                 at: pen.at,
                 course_deg: pen.course_deg,

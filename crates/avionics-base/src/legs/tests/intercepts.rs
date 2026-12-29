@@ -6,6 +6,7 @@ use std::vec;
 use std::vec::Vec;
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
+use crate::legs::pace::ROOM_KT;
 use crate::legs::{Begin, Code, Fix, Given, Leg, Moving, Segment, Side, Steer, Wind};
 
 use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, drawn, fix, pace, rows};
@@ -391,7 +392,7 @@ fn a_faster_aircraft_turns_onto_the_line_earlier() {
                     flown.leg() == 1 && flown.to_go_nm(aircraft.at) <= 0.0
                 },
             );
-            let radius_nm = aircraft.moving(TURNING).pace.radius_nm();
+            let radius_nm = aircraft.moving(TURNING).pace.planned_nm();
             let turned_at = turned_at.expect("the line is met");
             assert!(
                 (turned_at - radius_nm).abs() < 0.02,
@@ -439,5 +440,7 @@ fn a_line_with_little_room_is_turned_onto_more_steeply() {
     let Segment::Arc { radius_nm, .. } = turning else {
         panic!("not an arc: {turning:?}");
     };
-    assert!((radius_nm - pace.tight_nm()).abs() < 1e-9);
+    // The steeper one has some room to spare.
+    assert!((radius_nm - pace.radii_nm(ROOM_KT)[1]).abs() < 1e-9);
+    assert!(radius_nm > pace.tight_nm() && radius_nm < 0.9);
 }

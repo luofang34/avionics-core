@@ -5,17 +5,21 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::ErrorKind;
+use std::cmp::Reverse;
+use std::io::{ErrorKind, Read as _};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use avionics_base::navdata::{NavDb, NavDbError};
-use avionics_navpacks::{Airports, Listed, Packs, Waypoints};
+use avionics_navpacks::{Airports, Listed, Packs, Procedures, Waypoints};
 
 use crate::manifest;
 
 const AIRPORTS: &str = "global_airports.bin";
 const WAYPOINTS: &str = "nasr_waypoints.bin";
+const PROCEDURES: &str = "FAACIFP18";
+/// As much of the text file of procedures as its first line has.
+const FIRST_LINE: u64 = 132;
 
 /// The packs in `places` as one database, for a flight at `utc_s`, in seconds from 1970.
 ///
@@ -25,7 +29,10 @@ const WAYPOINTS: &str = "nasr_waypoints.bin";
 /// The airports, of which there are always some, are the newest that have begun, of all the folders
 /// and of what lies within the program. Of equally new ones the first folder's count.
 ///
-/// Of either the edition can have ended all the same, which is a warning in the log.
+/// The procedures are the newest that have begun, of the folders that have them in a readable state.
+/// They too are damaged where they do not match the sum beside them.
+///
+/// Of each the edition can have ended all the same, which is a warning in the log.
 ///
 /// # Errors
 ///
@@ -81,17 +88,53 @@ pub fn open_blocking(places: &[PathBuf], utc_s: i64) -> Result<Packs, NavDbError
     } else {
         tracing::warn!(?places, "there are no navaids and fixes");
     }
-    Ok(Packs::new(
-        airports,
-        waypoints.map(|(_, waypoints)| waypoints),
-    ))
+    let packs = Packs::new(airports, waypoints.map(|(_, waypoints)| waypoints));
+    Ok(packs.with_procedures(procedures_blocking(places, utc_s)))
+}
+
+/// The newest procedures in `places` that have begun at `utc_s`, or else the first that can be read.
+fn procedures_blocking(places: &[PathBuf], utc_s: i64) -> Option<Procedures> {
+    let windows = places.iter().map(|folder| {
+        let head = head_blocking(&folder.join(PROCEDURES));
+        head.and_then(|head| Procedures::window_utc_s(&head))
+    });
+    let begun = |window: Option<[i64; 2]>| window.map(|[from, _]| from).filter(|it| *it <= utc_s);
+    let mut newest_first: Vec<_> = windows.map(begun).zip(places).collect();
+    newest_first.sort_by_key(|(begun, _)| Reverse(*begun));
+    let folders: Vec<_> = newest_first
+        .into_iter()
+        .map(|(_, folder)| folder.clone())
+        .collect();
+    let mut read = readable_blocking(&folders, PROCEDURES, |text, path| {
+        Procedures::read(text, sum_blocking(path).as_deref())
+    });
+    let Some((folder, procedures)) = read.next() else {
+        tracing::warn!(?places, "there are no procedures");
+        return None;
+    };
+    tracing::info!(folder = %folder.display(), "procedures");
+    let [from, until] = window_utc_s(&procedures);
+    let is_in_force =
+        from.is_some_and(|from| from <= utc_s) && until.is_some_and(|until| utc_s < until);
+    if !is_in_force {
+        tracing::warn!("the procedures are not known to be in force");
+    }
+    Some(procedures)
+}
+
+/// The first line of the file at `path`, or what there is of it.
+fn head_blocking(path: &Path) -> Option<Vec<u8>> {
+    let mut head = Vec::new();
+    let file = std::fs::File::open(path).ok()?;
+    file.take(FIRST_LINE).read_to_end(&mut head).ok()?;
+    Some(head)
 }
 
 /// What `read` makes of each file `name` in `places` that it can read, and the folder of it.
-fn readable_blocking<'a, T>(
+fn readable_blocking<'a, T, E: std::error::Error + 'static>(
     places: &'a [PathBuf],
     name: &'a str,
-    read: impl Fn(&[u8], &Path) -> Result<T, NavDbError> + 'a,
+    read: impl Fn(&[u8], &Path) -> Result<T, E> + 'a,
 ) -> impl Iterator<Item = (&'a Path, T)> {
     places.iter().filter_map(move |folder| {
         let path = folder.join(name);
@@ -128,10 +171,10 @@ fn begun_utc_s(airports: &Airports, utc_s: i64) -> Option<i64> {
     window_utc_s(airports)[0].filter(|began| *began <= utc_s)
 }
 
-/// From when until when the edition of `airports` holds. None where nobody can tell.
-fn window_utc_s(airports: &Airports) -> [Option<i64>; 2] {
+/// From when until when the edition of `pack` holds. None where nobody can tell.
+fn window_utc_s(pack: &impl NavDb) -> [Option<i64>; 2] {
     let mut window = [None; 2];
-    let asked = airports.editions(&mut |edition| {
+    let asked = pack.editions(&mut |edition| {
         window = [edition.effective_utc_s, edition.expires_utc_s];
         ControlFlow::Break(())
     });

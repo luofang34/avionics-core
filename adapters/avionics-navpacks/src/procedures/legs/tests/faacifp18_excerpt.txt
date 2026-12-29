@@ -1,0 +1,282 @@
+HDR01FAACIFP18      001P013203974092612  05-NOV-202612:30:21  U.S.A. DOT FAA                                                084D6D5D
+SUSAD        ATR   K6011260VDLW N38483532W075124076    N38483532W075124076W0090000051     NARWATERLOO                      249502609
+SUSAD        BAL   K6011510VTLW N39101583W076394052    N39101583W076394052W0110001501     NARBALTIMORE                     250092613
+SUSAD        CHS   K7011350VTHW N32533955W080021613    N32533955W080021613W0050000392     NARCHARLESTON                    250502609
+SUSAD        CYN   K6011340VTHW N39490242W074255385    N39490242W074255385W0100002032     NARCOYLE                         251042004
+SUSAD        DLH   K3011260VTHW N46480779W092121033    N46480779W092121033E0050014282     NARDULUTH                        251291605
+SUSAD        ENO   K6011140VTLW N39135393W075305749    N39135393W075305749W0090000151     NARSMYRNA                        251972004
+SUSAD        HAR   K6011535VTLW N40180806W077041041    N40180806W077041041W0100013011     NARHARRISBURG                    253242310
+SUSAD        HLN   K1011770VTHW N46362456W111571251    N46362456W111571251E0120038262     NARHELENA                        253452302
+SUSAD        JST   K6011300VDLW N40190021W078500300    N40190021W078500300W0060022791     NARJOHNSTOWN                     254332004
+SUSAD        LRP   K6011730VDLW N40071191W076172866    N40071191W076172866W0090003991     NARLANCASTER                     254842312
+SUSAD        OED   K1011360VTHW N42284647W122544656    N42284647W122544656E0190020832     NARROGUE VALLEY                  256781605
+SUSAD        OOD   K6011280VTLW N39380988W075181100    N39380988W075181100W0100001471     NARWOODSTOWN                     256492004
+SUSAD        PSB   K6011550VTHW N40545853W077593378    N40545853W077593378W0100024432     NARPHILIPSBURG                   257052609
+SUSAD        RAV   K6011460VTLW N40331222W076355777    N40331222W076355777W0110017501     NARRAVINE                        257302004
+SUSAD KMFRK1 IMFR  K1011030 ITW                    IMFRN42213999W122520162E0160013380     NARROGUE VALLEY INTL/MEDFOR      264952410
+SUSADB       DL    K3003790HOMW N46504459W092211778                       E0000           NARPYKLA                         269011811
+SUSADB       HAU   K1003860H MW N46340804W111452903                       E0120           NARHAUSER                        269542302
+SUSAD KSNAK2 ISNA  K2011175 ITW                    ISNAN33395235W117523006E0120000670     NARJOHN WAYNE/ORANGE COUNTY      267802104
+SUSAEAENRT   BAINS K60    C   L N39381897W075545172                       W0114     NAR           BAINS                    284352504
+SUSAEAENRT   BLARE K60    C   L N39244650W075331010                       W0115     NAR           BLARE                    291222605
+SUSAEAENRT   BOJID K60    W   L N40032087W075121625                       W0118     NAR           BOJID                    292952504
+SUSAEAENRT   BUNTS K60    C   L N40045601W075445495                       W0115     NAR           BUNTS                    297792605
+SUSAEAENRT   CARNO K70    R   L N33000723W079531121                       W0083     NAR           CARNO                    302232403
+SUSAEAENRT   COFAX K60    C   L N40184673W077580098                       W0104     NAR           COFAX                    317222601
+SUSAEAENRT   CUBER K70    R   L N32544934W080140397                       W0081     NAR           CUBER                    322242504
+SUSAEAENRT   ELUDE K60    C   L N39391128W075480843                       W0115     NAR           ELUDE                    341152304
+SUSAEAENRT   FALDE K10    C   L N46364026W111312562                       E0115     NAR           FALDE                    346302605
+SUSAEAENRT   HERDA K60    C   L N40375178W077145196                       W0109     NAR           HERDA                    374622304
+SUSAEAENRT   JACKE K70    C   L N32434994W080164956                       W0081     NAR           JACKE                    391872605
+SUSAEAENRT   KUPPS K60    C   L N40171432W076270701                       W0112     NAR           KUPPS                    424522504
+SUSAEAENRT   LEEAH K60    C   B N39153927W074571101                       W0118     NAR           LEEAH                    428782504
+SUSAEAENRT   LOMON K60    C   L N40182904W077290025                       W0107     NAR           LOMON                    433172601
+SUSAEAENRT   MIROY K60    C   B N40185572W078212670                       W0102     NAR           MIROY                    444942510
+SUSAEAENRT   ODESA K60    C   L N39292900W075494437                       W0114     NAR           ODESA                    458082504
+SUSAEAENRT   SAMIE K10    C   L N42384629W123005797                       E0140     NAR           SAMIE                    490292605
+SUSAEAENRT   SCOOL K60    W   L N40035993W075251055                       W0117     NAR           SCOOL                    491662504
+SUSAEAENRT   SWEDD K10    C   L N46265845W111324166                       E0115     NAR           SWEDD                    504322605
+SUSAEAENRT   TRAGG K60    C   L N40054475W075562079                       W0115     NAR           TRAGG                    512542304
+SUSAEAENRT   WILEN K60    C   L N40102685W076311100                       W0112     NAR           WILEN                    537202304
+SUSAEAENRT   WOKEN K10    C   L N46585479W112013314                       E0118     NAR           WOKEN                    540232605
+SUSAP KBWIK6ABWI     0     105YHN39103262W076400837W011000143         1800018000C    MNAR    BALTIMORE/WASHINGTON INTL THUR430461602
+SUSAP KBWIK6CDUDDS K60    C     N39004821W076301061                       W0110     NAR           DUDDS                    430792403
+SUSAP KBWIK6CKRENE K60    C     N39205890W076485128                       W0109     NAR           KRENE                    431132304
+SUSAP KBWIK6CMNKEY K60    C     N39183282W076463551                       W0109     NAR           MNKEY                    431202403
+SUSAP KBWIK6CZOWEE K60    C     N39160685W076441983                       W0109     NAR           ZOWEE                    431572504
+SUSAP KBWIK6FI15L  AKRENE 010KRENEK6PC0E  B    IF                                 + 03000     18000                 0 DS   437471310
+SUSAP KBWIK6FI15L  AKRENE 020MNKEYK6PC0EE      CF IUQCK6      3352009915520030PI  + 02500                           0 DS   437481602
+SUSAP KBWIK6FI15L  I      010MNKEYK6PC0E  I    IF IUQCK6      33520099        PI  J 025000210018000                 0 DS   437491602
+SUSAP KBWIK6FI15L  I      020ZOWEEK6PC0E  F    CF IUQCK6      3352006915500030PI  H 0210002100            BAL   K6D 0 DS   437502105
+SUSAP KBWIK6FI15L  I      030RW15LK6PG0GY M    CF IUQCK6      3352000915500060PI    00189             -300          0 DS   437511212
+SUSAP KBWIK6FI15L  I      040         0  M     VI                     1550                                          0 DS   437521212
+SUSAP KBWIK6FI15L  I      050DUDDSK6PC0EY      CF BAL K6      1529012015290030D   + 02500                           0 DS   437531310
+SUSAP KBWIK6FI15L  I      060DUDDSK6PC0EE  L   HM                     3329T010    + 02500                           0 DS   437541310
+SUSAP KBWIK6GRW15L   0050001550 N39111454W076394874         +0010400141000047100IIUQC1                                     439492407
+SUSAP KBWIK6IIUQC1   011195RW15LN39102940W0763906951552N39110367W0763944240630 11000600300W01104700138                     439591602
+SUSAP KCHSK7ACHS     0     090YHN32535510W080022590W007000046         1800018000C    MNAR    CHARLESTON AFB/INTL           488941702
+SUSAP KCHSK7CANGIE K70    R     N32572822W080004798                       W0083     NAR           ANGIE                    488992605
+SUSAP KCHSK7CIDILE K70    R     N33031122W079583553                       W0083     NAR           IDILE                    489382605
+SUSAP KCHSK7CNASPE K70    R     N32540699W080020556                       W0082     NAR           NASPE-MIL                489612403
+SUSAP KCHSK7FD21   ACARNO 010CARNOK7EA0E  A    IF                                             18000                 0  S   491562306
+SUSAP KCHSK7FD21   ACARNO 020IDILEK7PC0EE BL   AF CHS K7      023001000548    D   + 01600                           0  S   491571704
+SUSAP KCHSK7FD21   ACHS   010CHS  K7D 0VE AR   PI CHS K7      0000000033800150D   + 01700     18000                 0  S   491582111
+SUSAP KCHSK7FD21   ACUBER 010CUBERK7EA0E  A    IF                                             18000                 0  S   491592306
+SUSAP KCHSK7FD21   ACUBER 020IDILEK7PC0EE BR   AF CHS K7      023001002817    D   + 01600                           0  S   491601704
+SUSAP KCHSK7FD21   D      010IDILEK7PC0E  I    IF CHS K7      02300100        D   + 01600     18000                 0  S   491611704
+SUSAP KCHSK7FD21   D      020ANGIEK7PC0E  F    CF CHS K7      0230004020300060D   + 01200                 CHS   K7D 0  S   491621704
+SUSAP KCHSK7FD21   D      030NASPEK7PC0EY M    CF CHS K7      0230000520300035D     00090             -297          0  S   491632306
+SUSAP KCHSK7FD21   D      040         0  M     CA                     2030        + 01000                           0  S   491641704
+SUSAP KCHSK7FD21   D      050JACKEK7EA0EY      CF CHS K7      2364015723640157D   + 02000                           0  S   491651704
+SUSAP KCHSK7FD21   D      060JACKEK7EA0EE  R   HM                     0564T010    + 02000                           0  S   491661704
+SUSAP KDLHK3ADLH     0     105YHN46503145W092113565W001001428         1800018000C    MNAR    DULUTH INTL                   732791911
+SUSAP KDLHK3CCFBSJ K30    W     N46505460W092270808                       W0009     NAR           CFBSJ(CNF)               732822403
+SUSAP KDLHK3CCHERL K30    R     N47020158W092035743                       W0013     NAR           CHERL                    732832605
+SUSAP KDLHK3CPYKLA K30    R     N46504568W092211771                       W0010     NAR           PYKLA                    733002403
+SUSAP KDLHK3FI09   ADLH   010DLH  K3D 0V       IF                                             18000                 0 NS   733201808
+SUSAP KDLHK3FI09   ADLH   020DL   K3DB0NY      TF                                 + 03300                           0 NS   733211808
+SUSAP KDLHK3FI09   ADLH   030DL   K3DB0NE AR   HF IDLHK3      273200780933T010PI  + 03300                           0 NS   733221808
+SUSAP KDLHK3FI09   I      010CFBSJK3PC0E  I    IF IDLHK3      27330118        PI  J 033000330018000                 0 NS   733231808
+SUSAP KDLHK3FI09   I      020PYKLAK3PC0E  F    CF IDLHK3      2733007809300040PI  H 0330003284        -300DL    K3DB0 NS   733241808
+SUSAP KDLHK3FI09   I      030RW09 K3PG0GY M    CF IDLHK3      2733002209300056PI    01487             -300          0 NS   733251808
+SUSAP KDLHK3FI09   I      040         0  M     CA                     0933        + 03000                           0 NS   733261808
+SUSAP KDLHK3FI09   I      050         0    L   VIY                    3200                                          0 NS   733271808
+SUSAP KDLHK3FI09   I      060CHERLK3PC0EY      CF DLH K3      0170015001700110D   + 04500                           0 NS   733281808
+SUSAP KDLHK3FI09   I      070CHERLK3PC0EE  R   HM DLH K3      017001501970T010D   + 04500                           0 NS   733291808
+SUSAP KDLHK3GRW09    0105910930 N46503284W092131304         +0406901428000059150IIDLH2                                     734272412
+SUSAP KDLHK3IIDLH2   011030RW09 N46502758W0921000110933N46503634W0921256222832 11540300300W00105901415                     734302412
+SUSAP KHLNK1AHLN     0     090YHN46362420W111585980E012003877         1800018000C    MNAR    HELENA RGNL                   119422302
+SUSAP KHLNK1CDOOKR K10    R     N46313838W111290365                       E0115     NAR           DOOKR                    119602605
+SUSAP KHLNK1CGELEY K10    R     N46334463W111421375                       E0116     NAR           GELEY                    119662605
+SUSAP KHLNK1CJUVGO K10    R     N46311116W111261425                       E0115     NAR           JUVGO                    119762605
+SUSAP KHLNK1CYERUT K10    R     N46322768W111340826                       E0115     NAR           YERUT                    119852605
+SUSAP KHLNK1FI27-Y AFALDE 010FALDEK1EA0E       IF                                             18000                 0 NS   121561210
+SUSAP KHLNK1FI27-Y AFALDE 020HAU  K1DB0NY      TF                                 + 09600                           0 NS   121571210
+SUSAP KHLNK1FI27-Y AFALDE 030HAU  K1DB0NE AR   HF IHLNK1      090701042707T010PI  + 07400          175              0-NS   121582302
+SUSAP KHLNK1FI27-Y AHLN   010HLN  K1D 0V       IF                                             18000                 0 NS   121591210
+SUSAP KHLNK1FI27-Y AHLN   020HAU  K1DB0NY      TF                                 + 09700                           0 NS   121601210
+SUSAP KHLNK1FI27-Y AHLN   030HAU  K1DB0NE AR   HF IHLNK1      090701042707T010PI  + 07400          175              0-NS   121612302
+SUSAP KHLNK1FI27-Y AJUVGO 010JUVGOK1PC0E  A    IF                                             18000                 0 NS   121622007
+SUSAP KHLNK1FI27-Y AJUVGO 020DOOKRK1PC0E       TF                                 + 10200                           0 NS   121631310
+SUSAP KHLNK1FI27-Y AJUVGO 030YERUTK1PC0EE B    CF IHLNK1      0907018427070036PI  + 09000                           0 NS   121642302
+SUSAP KHLNK1FI27-Y ASWEDD 010SWEDDK1EA0E       IF                                             18000                 0 NS   121651210
+SUSAP KHLNK1FI27-Y ASWEDD 020HAU  K1DB0NY      TF                                 + 09900                           0 NS   121661210
+SUSAP KHLNK1FI27-Y ASWEDD 030HAU  K1DB0NE AR   HF IHLNK1      090701042707T010PI  + 07400          175              0-NS   121672302
+SUSAP KHLNK1FI27-Y I      010YERUTK1PC0E  I    IF IHLNK1      09070184        PI  J 090000740018000                 0 NS   121682302
+SUSAP KHLNK1FI27-Y I      020GELEYK1PC0E  F    CF IHLNK1      0907012727100057PI  H 0740007400            HAU   K1DB0 NS   121692302
+SUSAP KHLNK1FI27-Y I      030RW27 K1PG0GY M    CF IHLNK1      0907001727100110PI    03899             -300          0 NS   121702302
+SUSAP KHLNK1FI27-Y I      040         0  M     CA                     2707        + 04700                           0 NS   121712302
+SUSAP KHLNK1FI27-Y I      050         0    R   VIY                    0210                                          0 NS   121721210
+SUSAP KHLNK1FI27-Y I      060WOKENK1EA0EY      CF HLN K1      3404022734000178D   + 09300                           0 NS   121732302
+SUSAP KHLNK1FI27-Y I      070WOKENK1EA0EE  R   HM                     0260T010    + 09300                           0 NS   121742302
+SUSAP KHLNK1GRW27    0090002700 N46361076W111574596         +1158803845000055150IIHLN1                                     123312302
+SUSAP KHLNK1IIHLN1   011010RW27 N46363289W1120008422707N46361595W1115759221199 10190393300E01205503841                     123342302
+SUSAP KILGK6AILG     0     072YHN39404336W075362389W010000080         1800018000C    MNAR    NEW CASTLE                    248042102
+SUSAP KILGK6CCIROM K60    W     N39373393W075363160                       W0115     NAR           CIROM                    248082605
+SUSAP KILGK6CCOTMA K60    W     N39283977W075373272                       W0115     NAR           COTMA                    248092504
+SUSAP KILGK6CCUBBE K60    W     N39464850W075352788                       W0116     NAR           CUBBE                    248102403
+SUSAP KILGK6CFESER K60    W     N39344150W075365136                       W0115     NAR           FESER                    248132605
+SUSAP KILGK6CFOMOB K60    W     N39281311W075310683                       W0116     NAR           FOMOB                    248142304
+SUSAP KILGK6CHADIN K60    W     N39345261W075365009                       W0115     NAR           HADIN                    248162605
+SUSAP KILGK6CTENPY K60    W     N39445377W075444690                       W0115     NAR           TENPY                    248212504
+SUSAP KILGK6CZEMAR K60    R     N39282235W075373468                       W0115     NAR           ZEMAR                    248222504
+SUSAP KILGK6FI01   ABAINS 010BAINSK6EA0E       IF                                             18000                 0 NS   248771406
+SUSAP KILGK6FI01   ABAINS 020HADINK6PC0EY      TF                                 + 02000                           0 NS   248782501
+SUSAP KILGK6FI01   ABAINS 030HADINK6PC0EE AL   HF IL  K6      000000000151T010PN  + 02000                           0 NS   248792501
+SUSAP KILGK6FI01   ABLARE 010BLAREK6EA0E  A    IF                                             18000                 0 NS   248801406
+SUSAP KILGK6FI01   ABLARE 020         0        VI                     3000        + 01900                           0 NS   248811903
+SUSAP KILGK6FI01   ABLARE 030ZEMARK6PC0EE B    CF IILGK6      1951013101510023PI  + 01900                           0 NS   248821406
+SUSAP KILGK6FI01   AODESA 010ODESAK6EA0E       IF                                             18000                 0 NS   248831406
+SUSAP KILGK6FI01   AODESA 020HADINK6PC0EY      TF                                 + 02000                           0 NS   248842501
+SUSAP KILGK6FI01   AODESA 030HADINK6PC0EE AL   HF IL  K6      000000000151T010PN  + 02000                           0 NS   248852501
+SUSAP KILGK6FI01   AOOD   010OOD  K6D 0V       IF                                 + 02000     18000                 0 NS   248861903
+SUSAP KILGK6FI01   AOOD   020HADINK6PC0EY      TF                                 + 02000                           0 NS   248872501
+SUSAP KILGK6FI01   AOOD   030HADINK6PC0EE AL   HF IL  K6      000000000151T010PN  + 02000                           0 NS   248882501
+SUSAP KILGK6FI01   I      010ZEMARK6PC0E  I    IF IILGK6      19510131        PI  J 019000190018000                 0 NS   248891406
+SUSAP KILGK6FI01   I      020HADINK6PC0E  F    CF IILGK6      1951006601500065PI  H 0190001900            IL    K6PN0 NS   248902106
+SUSAP KILGK6FI01   I      030RW01 K6PG0GY M    CF IILGK6      1951001301500053PI    00128             -300          0 NS   248911903
+SUSAP KILGK6FI01   I      040         0  M     CA                     0151        + 00900                           0 NS   248921406
+SUSAP KILGK6FI01   I      050HADINK6PC0EY  L   DF                                 + 02000                           0 NS   248932501
+SUSAP KILGK6FI01   I      060HADINK6PC0EE  L   HM                     0151T010    + 02000                           0 NS   248942501
+SUSAP KILGK6FR01   AODESA 010ODESAK6EA0E  A    IF                                             18000                 A JS   249140911
+SUSAP KILGK6FR01   AODESA 020COTMAK6PC0EE B 010TF                                 + 02000                           A JS   249152501
+SUSAP KILGK6FR01   AOOD   010OOD  K6D 0V       IF                                             18000                 A JS   249160911
+SUSAP KILGK6FR01   AOOD   020FOMOBK6PC0E  A 010TF                                 + 02000                           A JS   249172501
+SUSAP KILGK6FR01   AOOD   030COTMAK6PC0EE B 010TF                                 + 02000                           A JS   249182501
+SUSAP KILGK6FR01   R      010COTMAK6PC0E  I    IF                                 + 02000     18000                 A JS   249191310
+SUSAP KILGK6FR01   R      020FESERK6PC1E  F 010TF                                 + 01900                 RW01  K6PGA JS   249202501
+SUSAP KILGK6FR01   R      020FESERK6PC2WALPV       ALNAV/VNAV ALNAV                                                   JS   249211310
+SUSAP KILGK6FR01   R      021CIROMK6PC0E S  031TF                                 V 0096000962        -300          A JS   249222501
+SUSAP KILGK6FR01   R      030RW01 K6PG0GY M 031TF                                   00127             -300          A JS   249232501
+SUSAP KILGK6FR01   R      040         0  M     CA                     0151        + 00326                           A JS   249242501
+SUSAP KILGK6FR01   R      050CUBBEK6PC0E    010DF                                                                   A JS   249252501
+SUSAP KILGK6FR01   R      060TENPYK6PC0E   L010TFY                                                                  A JS   249262501
+SUSAP KILGK6FR01   R      070ELUDEK6EA0EY   010TF                                 + 02000                           A JS   249272501
+SUSAP KILGK6FR01   R      080ELUDEK6EA0EE  R   HM                     09070040    + 02000                           A JS   249282501
+SUSAP KILGK6PR01   RW01 001 0000W01A0N3940094505W07536137640-001020300N3941186200W07536058200106500008000524F4005000E911065251680911
+SUSAP KILGK6PR01   RW01 002E      +00229+00229LPV       65815                                                              251690911
+SUSAP KILGK6GRW01    0070120150 N39400945W075361376         -0010200075000053150IIILG1                                     249691903
+SUSAP KILGK6IIILG1   011030RW01 N39412846W0753604690151N39401915W0753609311014 10080499300W01005300073                     249752501
+SUSAP KLNSK6ALNS     0     069YHN40072050W076173970W009000403         1800018000C    MNAR    LANCASTER                     448831002
+SUSAP KLNSK6CJONJR K60    R     N39571808W076234490                       W0112     NAR           JONJR                    448982504
+SUSAP KLNSK6CNUNCE K60    R     N40062433W076233889                       W0112     NAR           NUNCE                    449002504
+SUSAP KLNSK6CTOBUY K60    R     N40070199W076184607                       W0113     NAR           TOBUY                    449022304
+SUSAP KLNSK6CVADUC K60    R     N40052237W076313690                       W0112     NAR           VADUC                    449032201
+SUSAP KLNSK6FD08   ALRP   010LRP  K6D 0V       IF                                             18000                 0  S   449061704
+SUSAP KLNSK6FD08   ALRP   020JONJRK6PC0E  A    TF                                 + 02500                           0  S   449072204
+SUSAP KLNSK6FD08   ALRP   030VADUCK6PC0EE BR   AF LRP K6      269501102150    D   + 02500                           0  S   449081704
+SUSAP KLNSK6FD08   AWILEN 010WILENK6EA0E  A    IF                                             18000                 0  S   449092204
+SUSAP KLNSK6FD08   AWILEN 020VADUCK6PC0EE BL   AF LRP K6      269501102962    D   + 02500                           0  S   449101704
+SUSAP KLNSK6FD08   D      010VADUCK6PC0E  I    IF LRP K6      26950110        D   + 02500     18000                 0  S   449111704
+SUSAP KLNSK6FD08   D      020NUNCEK6PC0E  F    CF LRP K6      2695004808950062D   + 01800                 LRP   K6D 0  S   449122013
+SUSAP KLNSK6FD08   D      030TOBUYK6PC0EY M    CF LRP K6      2695001008950038D     00597             -299          0  S   449132204
+SUSAP KLNSK6FD08   D      040         0  M     CA                     0895        + 01200                           0  S   449141704
+SUSAP KLNSK6FD08   D      050KUPPSK6EA0EY  L   CFYLRP K6      3327012533270126D   + 03000                           0  S   449151704
+SUSAP KLNSK6FD08   D      060KUPPSK6EA0EE  L   HM                     1527T010    + 03000                           0  S   449161704
+SUSAP KMFRK1AMFR     0     088YHN42222987W122522384E016001335         1800018000C    MNAR    ROGUE VALLEY INTL/MEDFORD     566872410
+SUSAP KMFRK1CAMASE K10    C     N42324210W122574564                       E0139     NAR           AMASE                    566892605
+SUSAP KMFRK1CFISTA K10    C     N42355961W122592986                       E0140     NAR           FISTA                    567142605
+SUSAP KMFRK1CJILOK K10    R     N42201097W122511109                       E0139     NAR           JILOK                    567282605
+SUSAP KMFRK1COSSAJ K10    C     N42303787W122564019                       E0139     NAR           OSSAJ                    567392605
+SUSAP KMFRK1FI14   ASAMIE 010SAMIEK1EA0E  A    IF                                 + 07000     18000                 0 DS   568641903
+SUSAP KMFRK1FI14   ASAMIE 020FISTAK1PC0EE B    CF IMFRK1      3228015414280030PI  + 05700                           0 DS   568651903
+SUSAP KMFRK1FI14   I      010FISTAK1PC0E  I    IF IMFRK1      32280154        PI  J 057000390018000                 0 DS   568661903
+SUSAP KMFRK1FI14   I      011AMASEK1PC0E       CF IMFRK1      3228011814300035PI  + 04600                           0 DS   568671903
+SUSAP KMFRK1FI14   I      020OSSAJK1PC0E  F    CF IMFRK1      3228009614300022PI  H 0390003900            OED   K1D 0 DS   568682013
+SUSAP KMFRK1FI14   I      030RW14 K1PG0GY M    CF IMFRK1      3228001614300080PI    01352             -300          0 DS   568691903
+SUSAP KMFRK1FI14   I      040JILOKK1PC0E M     CF IMFRK1      1428001614280032PI                                    0 DS   568702008
+SUSAP KMFRK1FI14   I      050         0    R   VIY                    3500                                          0 DS   568711903
+SUSAP KMFRK1FI14   I      060OED  K1D 0VY      CF OED K1      0000000034000100D   + 06600                           0 DS   568721903
+SUSAP KMFRK1FI14   I      070OED  K1D 0VE  R   HM                     1533T010    + 06600                           0 DS   568731903
+SUSAP KMFRK1GRW14    0088001420 N42231038W122524507         +0370201294000058150IIMFR1                                     569612211
+SUSAP KMFRK1IIMFR1   011030RW14 N42214017W1225157801428N42230151W1225235410998 11000409300E01605801292                     569631301
+SUSAP KMIVK6AMIV     0     060YHN39220410W075042000W011000085         1800018000C    MNAR    MILLVILLE MUNI                597751510
+SUSAP KMIVK6DLEEAH61RW10  010         0        VI                     1090                    18000       VCN   K6D        597922508
+SUSAP KMIVK6DLEEAH61RW10  020LEEAHK6EA0EE      CF OOD K6      1540027815400077D   + 01800                                  597932508
+SUSAP KMIVK6DLEEAH61RW14  010         0        VA                     1460        + 00485     18000                        597942508
+SUSAP KMIVK6DLEEAH61RW14  020         0        VI                     1090                                                 597952508
+SUSAP KMIVK6DLEEAH61RW14  030LEEAHK6EA0EE      CF OOD K6      1540027815400044D   + 01800                                  597962508
+SUSAP KMIVK6DLEEAH61RW28  010         0        VA                     2810        + 00485     18000                        597972508
+SUSAP KMIVK6DLEEAH61RW28  020         0    R   VIY                    0450                                                 597982508
+SUSAP KMIVK6DLEEAH61RW28  030LEEAHK6EA0EE  R   CFYOOD K6      1540027815400100D   + 01800                                  597992508
+SUSAP KMIVK6DLEEAH61RW32  010         0        VA                     3260        + 00485     18000                        598002508
+SUSAP KMIVK6DLEEAH61RW32  020         0        VI                     0450                                                 598012508
+SUSAP KMIVK6DLEEAH61RW32  030LEEAHK6EA0EE  R   CFYOOD K6      1540027815400080D   + 01800                                  598022508
+SUSAP KMIVK6DLEEAH63ATR   010LEEAHK6EA0E       IF                                 + 01800     18000                        598032508
+SUSAP KMIVK6DLEEAH63ATR   020ATR  K6D 0VE      TF                                                                          598042508
+SUSAP KMIVK6DLEEAH63CYN   010LEEAHK6EA0E       IF                                 + 01800     18000                        598052508
+SUSAP KMIVK6DLEEAH63CYN   020CYN  K6D 0VE      TF                                                                          598062508
+SUSAP KMIVK6DLEEAH63ENO   010LEEAHK6EA0E       IF                                 + 01800     18000                        598072508
+SUSAP KMIVK6DLEEAH63ENO   020ENO  K6D 0VE      TF                                                                          598082508
+SUSAP KPHLK6APHL     0     120YHN39521950W075142639W012000036         1800018000C    MNAR    PHILADELPHIA INTL             871831902
+SUSAP KPHLK6CEXPRS K60    W     N39542173W075302694                       W0116     NAR           EXPRS                    872052605
+SUSAP KPHLK6CEYRIE K60    W     N39592904W075050132                       W0119     NAR           EYRIE                    872062403
+SUSAP KPHLK6CFERUS K60    W     N40025530W074492623                       W0120     NAR           FERUS                    872082504
+SUSAP KPHLK6CHIFAL K60    W     N39581920W075102856                       W0118     NAR           HIFAL                    872192504
+SUSAP KPHLK6CKYILL K60    W     N39560816W075224843                       W0117     NAR           KYILL                    872282504
+SUSAP KPHLK6CWHEYY K60    W     N39504916W075473185                       W0115     NAR           WHEYY                    872422504
+SUSAP KPHLK6EBOJID44JST   010JST  K6D 0V       IF                                             18000                        872482310
+SUSAP KPHLK6EBOJID44JST   020MIROYK6EA0E       TF                                                                          872492310
+SUSAP KPHLK6EBOJID44JST   030COFAXK6EA0E       TF                                                                          872502310
+SUSAP KPHLK6EBOJID44JST   040LOMONK6EA0E       TF                                                                          872512310
+SUSAP KPHLK6EBOJID44JST   050HAR  K6D 0VE      TF                                                                          872522310
+SUSAP KPHLK6EBOJID44PSB   010PSB  K6D 0V       IF                                             18000                        872532310
+SUSAP KPHLK6EBOJID44PSB   020HAR  K6D 0VE      TF                                                                          872542310
+SUSAP KPHLK6EBOJID45      010HAR  K6D 0V       IF                                             18000                        872552310
+SUSAP KPHLK6EBOJID45      020LRP  K6D 0V       TF                                                                          872562310
+SUSAP KPHLK6EBOJID45      030TRAGGK6EA0E       TF                                                                          872572310
+SUSAP KPHLK6EBOJID45      040BUNTSK6EA0EE      TF                                                                          872582310
+SUSAP KPHLK6EBOJID46RW09B 010BUNTSK6EA0E       IF                                             18000                        872592310
+SUSAP KPHLK6EBOJID46RW09B 020SCOOLK6EA0E       TF                                                                          872602401
+SUSAP KPHLK6EBOJID46RW09B 030KYILLK6PC0E       TF                                                                          872612310
+SUSAP KPHLK6EBOJID46RW09B 040EXPRSK6PC0E       TF                                                                          872622310
+SUSAP KPHLK6EBOJID46RW09B 050WHEYYK6PC0EY      TF                                                                          872632310
+SUSAP KPHLK6EBOJID46RW09B 060KPHL K6PA0AE      VM                     2650                                                 872642310
+SUSAP KPHLK6EBOJID46RW27B 010BUNTSK6EA0E       IF                                             18000                        872652310
+SUSAP KPHLK6EBOJID46RW27B 020SCOOLK6EA0E       TF                                                                          872662401
+SUSAP KPHLK6EBOJID46RW27B 030BOJIDK6EA0E       TF                                                                          872672401
+SUSAP KPHLK6EBOJID46RW27B 040HIFALK6PC0E       TF                                                                          872682310
+SUSAP KPHLK6EBOJID46RW27B 050EYRIEK6PC0E   L   TFY                                                                         872692310
+SUSAP KPHLK6EBOJID46RW27B 060FERUSK6PC0EY      TF                                                                          872702310
+SUSAP KPHLK6EBOJID46RW27B 070KPHL K6PA0AE      VM                     0850                                                 872712310
+SUSAP KRVLK6ARVL     0     050YHN40403860W077373660W010000819         1800018000C    MNAR    MIFFLIN COUNTY                068930804
+SUSAP KRVLK6CLUCKS K60    C     N40312193W077512730                       W0105     NAR           LUCKS                    068982504
+SUSAP KRVLK6COTUCA K60    C     N40352392W077452696                       W0106     NAR           OTUCA                    069012201
+SUSAP KRVLK6FL06   ACOFAX 010COFAXK6EA0E  A    IF                                             18000                 0 NS   069041204
+SUSAP KRVLK6FL06   ACOFAX 020         0        VI                     0140        + 04000                           0 NS   069052014
+SUSAP KRVLK6FL06   ACOFAX 030LUCKSK6PC0EE B    CF IRVLK6      2388014605880060PI  + 04000                           0 NS   069061310
+SUSAP KRVLK6FL06   APSB   010PSB  K6D 0V       IF                                             18000                 0 NS   069071204
+SUSAP KRVLK6FL06   APSB   020OTUCAK6PC0E       TF                                 + 05000                           0 NS   069081310
+SUSAP KRVLK6FL06   APSB   030OTUCAK6PC0EE AR   PI IRVLK6      2388008519380100PI  + 04000                           0 NS   069091310
+SUSAP KRVLK6FL06   L      010LUCKSK6PC0E  I    IF IRVLK6      23880146        PI  + 04000     18000                 0 NS   069101310
+SUSAP KRVLK6FL06   L      020OTUCAK6PC0E  F    CF IRVLK6      2388008505900061PI  + 03300                 PSB   K6D 0 NS   069111310
+SUSAP KRVLK6FL06   L      030RW06 K6PG0GY M    CF IRVLK6      2388000905900075PI    00852             -306          0 NS   069121204
+SUSAP KRVLK6FL06   L      040         0  M     CA                     0588        + 03000                           0 NS   069131204
+SUSAP KRVLK6FL06   L      050         0        VI                     1470                                          0 NS   069141204
+SUSAP KRVLK6FL06   L      060HERDAK6EA0EY      CF RAV K6      2901030011010095D   + 04000                           0 NS   069152014
+SUSAP KRVLK6FL06   L      070HERDAK6EA0EE  R   HM                     1101T010    + 04000                           0 NS   069161204
+SUSAP KRVLK6GRW06    0050010590 N40402228W077380103         +0215000816000048075RIRVL0                                     069462210
+SUSAP KRVLK6IIRVL0   010930RW06 N40405876W0773706370588                   0600     0600   W0100                            069481204
+SUSAP KSNAK2ASNA     0     057YHN33403238W117520564E012000056         1800018000C    MNAR    JOHN WAYNE/ORANGE COUNTY      212692104
+SUSAP KSNAK2DMUSEL82RW20R 010         0        VD ISNAK2              19590010D               18000                        215402304
+SUSAP KSNAK2DMUSEL82RW20R 020         0 E      VM                     1770                                                 215412304
+SUSAP KSNAK2GRW20R   0057001960 N33405394W117515423         -0022400041000051150IISNA1    IOJWA                            219482203
+SUSAP KTTNK6ATTN     0     060YHN40163610W074484850W012000213         1800018000C    MNAR    TRENTON MERCER                347711601
+SUSAP KTTNK6CCAXES K60    W     N40144830W074411697                       W0121     NAR           CAXES                    347752504
+SUSAP KTTNK6CCFFHJ K60    A     N40164310W074433517                       W0121     NAR           CFFHJ(CNF)               347782504
+SUSAP KTTNK6CCFFHL K60    A     N40163896W074433525                       W0121     NAR           CFFHL(CNF)               347792504
+SUSAP KTTNK6CFEMVU K60    W     N40183530W074455929                       W0121     NAR           FEMVU                    347832403
+SUSAP KTTNK6CHAMMA K60    W     N40121684W074445119                       W0121     NAR           HAMMA                    347852403
+SUSAP KTTNK6CJORUT K60    W     N40191926W074433230                       W0121     NAR           JORUT                    347882504
+SUSAP KTTNK6CZUBAX K60    C     N40082464W074595705                       W0119     NAR           ZUBAX                    347932605
+SUSAP KTTNK6FH24-Y AHAMMA 010HAMMAK6PC0E  B    IF                                 + 02600     18000                 A FS   348611310
+SUSAP KTTNK6FH24-Y AHAMMA 020CAXESK6PC0E    010TF                                 + 02300          210              A-FS   348621310
+SUSAP KTTNK6FH24-Y AHAMMA 030JORUTK6PC0EE  L010RF       0026000593    28280062    + 01700                 CFFHJ K6PCA FS   348631310
+SUSAP KTTNK6FH24-Y H      020JORUTK6PC1E  F    IF                                 + 01700     18000       RW24  K6PGA FS   348641310
+SUSAP KTTNK6FH24-Y H      020JORUTK6PC2W                                                A031A011                      FS   348651310
+SUSAP KTTNK6FH24-Y H      021FEMVUK6PC0E R L031RF       0026702828    23850021                        -300CFFHL K6PCA FS   348661504
+SUSAP KTTNK6FH24-Y H      030RW24 K6PG0GY M 031TF                                   00247             -300          A FS   348671303
+SUSAP KTTNK6FH24-Y H      040ZUBAXK6PC0EYM  010TF                                 + 02700                           A FS   348681310
+SUSAP KTTNK6FH24-Y H      050ZUBAXK6PC0EE  R   HM                     05840040    + 02700                           A FS   348691310
+SUSAP KTTNK6GRW24    0060062380 N40165198W074482149         +0025100192000055150R                                          349421802
+SUSAPNKILGK6 IL    K6002480HO W N39345254W075365019                       W0100           NARHADIN                         582872108

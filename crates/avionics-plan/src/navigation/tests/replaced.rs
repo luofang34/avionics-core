@@ -187,7 +187,7 @@ fn a_direct_course_goes_on_when_its_point_is_removed() {
     let mut flown = small_by(DIRECT);
     let direct = Direct {
         course_deg: Some(20.0),
-        altitude: None,
+        ..Direct::STRAIGHT
     };
     let leg = id(&flown, 2);
     assert!(

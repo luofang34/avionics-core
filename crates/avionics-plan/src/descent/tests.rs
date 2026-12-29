@@ -9,6 +9,7 @@ use super::*;
 use crate::navigation::tests::{NOWHERE, Small, activate, at, degree_nm, id, small};
 use crate::{CrewAltitude, PlanCommand};
 
+mod before;
 mod behind;
 mod chosen;
 mod flight;
