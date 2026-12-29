@@ -117,9 +117,16 @@ impl Autopilot {
         self.flashing.lateral = None;
         self.lateral = Lateral::Roll;
         self.reference.roll_deg = 0.0;
-        // The station may come back, or be another one; the rest is chosen anew.
-        if lost.follows_radial() && may_wait(lost, situation) {
-            self.lateral_armed = Some(lost);
+        // The station may come back; the rest is chosen anew.
+        if !situation.of.rules.radial_ends_with_signal {
+            self.arm_radial(lost, situation);
+        }
+    }
+
+    /// Arms `mode` again where it followed a radial.
+    fn arm_radial(&mut self, mode: Lateral, situation: &Situation<'_>) {
+        if mode.follows_radial() && may_wait(mode, situation) {
+            self.lateral_armed = Some(mode);
         }
     }
 
@@ -214,8 +221,10 @@ impl Autopilot {
         let Some(state) = situation.state() else {
             return;
         };
-        if self.lateral.navigates() && self.lateral != Lateral::Gps {
+        let followed = self.lateral;
+        if followed.navigates() && followed != Lateral::Gps {
             self.lose_lateral(situation);
+            self.arm_radial(followed, situation);
             self.keep_to_courses(situation, &state);
         }
     }

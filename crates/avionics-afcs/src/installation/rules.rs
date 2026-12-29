@@ -214,13 +214,9 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 3] {
+    pub(super) fn missing(&self) -> [Asked; 2] {
         let descent = self.descent;
         [
-            (
-                self.radial_ends_with_signal,
-                MissingRule::RadialEndsWithSignal,
-            ),
             (
                 descent.is_armed_while_barred,
                 MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),

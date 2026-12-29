@@ -24,9 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// A radial that is not armed again when its signal is lost
-    /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
-    RadialEndsWithSignal,
     /// One of the [rules for a descent](super::DescentRules) of the plan.
     Descent(MissingDescentRule),
     /// An airspeed that never leads away from the selected altitude
