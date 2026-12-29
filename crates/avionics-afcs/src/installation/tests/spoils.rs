@@ -57,7 +57,7 @@ pub(super) const VALUES: [(&str, Spoil); 59] = [
         of.banks.roll_hold.to_deg = x
     }),
     ("banks.by_navigator_deg", |of, x| {
-        of.banks.by_navigator_deg = x
+        of.banks.by_navigator_deg = of.banks.by_navigator_deg.map(|_| x)
     }),
     ("banks.to_heading", |of, x| {
         bank(&mut of.banks.to_heading, x)

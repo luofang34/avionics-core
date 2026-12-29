@@ -110,7 +110,7 @@ pub(super) static CONTRADICTIONS: [Contradiction; 47] = [
     ),
     (
         FIRST,
-        |of| of.banks.by_navigator_deg = 31.0,
+        |of| of.banks.by_navigator_deg = Some(31.0),
         ["banks.by_navigator_deg", "banks.greatest_deg"],
     ),
     (

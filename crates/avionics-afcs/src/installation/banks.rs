@@ -36,8 +36,11 @@ pub struct BankLimits {
     /// Along a course, once the aircraft is on it. A turn from one leg of the plan to the next
     /// leads onto a course again.
     pub along_course: TurnBank,
-    /// Along a plan whose navigator [steers by bank](crate::inputs::Plan::steers_by_bank).
-    pub by_navigator_deg: f64,
+    /// Along a plan whose navigator [steers by bank](crate::inputs::Plan::steers_by_bank). None in
+    /// an aircraft without such a navigator. An installation does not show whether there is one. So
+    /// a plan that says it is steered by bank all the same is flown like any other, with the bank
+    /// [onto](Self::onto_course) and [along](Self::along_course) a course.
+    pub by_navigator_deg: Option<f64>,
 }
 
 impl BankLimits {
@@ -55,9 +58,10 @@ impl BankLimits {
             ("banks.greatest_deg", self.greatest_deg),
             ("banks.roll_hold.from_deg", self.roll_hold.from_deg),
             ("banks.roll_hold.to_deg", self.roll_hold.to_deg),
-            ("banks.by_navigator_deg", self.by_navigator_deg),
         ];
-        others.into_iter().chain(turns)
+        let by_navigator = self.by_navigator_deg;
+        let by_navigator = by_navigator.map(|deg| ("banks.by_navigator_deg", deg));
+        others.into_iter().chain(by_navigator).chain(turns)
     }
 
     pub(super) fn contradictions(&self) -> [Pair; 7] {
@@ -79,7 +83,8 @@ impl BankLimits {
             (is_none(self.onto_course), ["banks.onto_course", most]),
             (is_none(self.along_course), ["banks.along_course", most]),
             (
-                is_none(TurnBank::Most(self.by_navigator_deg)),
+                self.by_navigator_deg
+                    .is_some_and(|deg| is_none(TurnBank::Most(deg))),
                 ["banks.by_navigator_deg", most],
             ),
         ]

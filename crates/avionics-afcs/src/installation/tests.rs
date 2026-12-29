@@ -86,6 +86,7 @@ fn what_an_aircraft_goes_without_needs_no_rule() {
         of.ranges.altitude_by_wheel = None;
         of.speeds.slow = None;
         of.rules.descent.lost_when_fast_ft = None;
+        of.banks.by_navigator_deg = None;
         spoils::stability(of).level.heights = None;
         spoils::stability(of).off_after = None;
     });

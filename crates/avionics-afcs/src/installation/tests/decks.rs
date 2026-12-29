@@ -56,7 +56,7 @@ pub(super) const FIRST: Installation = Installation {
         to_heading: TurnBank::StandardRate,
         onto_course: TurnBank::StandardRate,
         along_course: TurnBank::StandardRate,
-        by_navigator_deg: 25.0,
+        by_navigator_deg: Some(25.0),
     },
     rules: Rules {
         course_capture: CourseCapture::Ahead,
@@ -211,7 +211,7 @@ pub(super) const SECOND: Installation = Installation {
         to_heading: TurnBank::Most(22.0),
         onto_course: TurnBank::Most(22.0),
         along_course: TurnBank::Most(10.0),
-        by_navigator_deg: 22.0,
+        by_navigator_deg: Some(22.0),
     },
     rules: Rules {
         course_capture: CourseCapture::Near,
