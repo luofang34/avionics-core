@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use std::num::NonZeroU8;
 
-use avionics_base::readings::{Engine, Reading, UnitKind};
+use avionics_base::readings::{Engine, Reading, State, UnitKind};
 use sim_core::EngineReadout;
 use sim_core::analog::auxiliary::EngineSources;
 
@@ -148,21 +148,34 @@ fn what_is_not_fitted_has_no_data_although_the_simulator_has_a_figure() {
     assert!(readings.engines.is_empty() && readings.tanks.is_empty());
 }
 
-/// Which of the five the deck still hears: speed, exhaust, flow, pressure and temperature of the oil.
+/// Which of the five the deck still hears of the first engine, of which there is no data otherwise: speed,
+/// exhaust, flow, pressure and temperature of the oil. The second engine has them all.
 fn heard(sources: EngineSources) -> [bool; 5] {
     let mut world = world();
-    world.airframe.gauges.engines = [EngineReadout { sources, ..RUNS }; 4];
-    let said = said(&world, all(1));
-    let cylinder = body(said.readings().cylinders.first().unwrap());
-    let [engine] = engines(&said).try_into().unwrap();
-    assert!(engine.manifold_pressure.valid().is_some());
-    [
-        engine.speed.valid().is_some(),
-        cylinder.exhaust.valid().is_some(),
-        engine.fuel_flow.valid().is_some(),
-        engine.oil_pressure.valid().is_some(),
-        engine.oil_temperature.valid().is_some(),
-    ]
+    world.airframe.gauges.engine_count = 2;
+    world.airframe.gauges.engines[0].sources = sources;
+    let said = said(&world, all(2));
+    let cylinders: Vec<_> = said.readings().cylinders.iter().map(body).collect();
+    let both = engines(&said).into_iter().zip(cylinders);
+    let told = both.map(|(engine, cylinder)| {
+        // The simulator does not say of these whether they stand in for something.
+        assert!(engine.manifold_pressure.valid().is_some());
+        assert!(engine.turbine_temperature.valid().is_some());
+        assert!(cylinder.head.valid().is_some());
+        [
+            engine.speed.state(),
+            cylinder.exhaust.state(),
+            engine.fuel_flow.state(),
+            engine.oil_pressure.state(),
+            engine.oil_temperature.state(),
+        ]
+    });
+    let [first, second] = told.collect::<Vec<_>>().try_into().unwrap();
+    assert_eq!(second, [State::Valid; 5]);
+    first.map(|state| {
+        assert!(matches!(state, State::Valid | State::NoData), "{state:?}");
+        state == State::Valid
+    })
 }
 
 /// An oil pressure of zero that the simulator puts where its aircraft has none would be a warning.
