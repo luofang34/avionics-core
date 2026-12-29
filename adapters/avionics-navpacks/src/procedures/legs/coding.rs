@@ -10,7 +10,7 @@ use avionics_base::legs::{Code, Fix, Given, Leg, LegFault, LegSpeed, Length, Sid
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{AltitudeLimit, PointKind};
 
-use super::places::{Places, Station};
+use super::places::{Facts, Places, Station};
 use super::{byte, number, text};
 
 /// Why a record gives no leg.
@@ -47,6 +47,8 @@ pub(in crate::procedures) struct PublishedLeg {
     pub(in crate::procedures) leg: Leg,
     /// What the fix is, by the section of the file it is in.
     pub(in crate::procedures) kind: PointKind,
+    /// What else it says of the fix.
+    pub(in crate::procedures) facts: Option<Facts>,
     pub(super) marks: Marks,
 }
 
@@ -83,6 +85,7 @@ pub(super) fn published(record: &[u8], places: &Places) -> Result<PublishedLeg, 
     Ok(PublishedLeg {
         leg,
         kind: kind(record),
+        facts: row.facts().cloned(),
         marks: Marks {
             initial: matches!(byte(record, 42), b'A' | b'C' | b'D'),
             is_final: byte(record, 42) == b'F',
@@ -163,6 +166,13 @@ impl Row<'_> {
         let at = found.ok_or_else(problem)?;
         let ident = Ident::new(ident).map_err(|_| problem())?;
         Ok(Some(Fix { ident, at }))
+    }
+
+    fn facts(&self) -> Option<&Facts> {
+        let ident = self.record.get(29..34)?;
+        let region = self.record.get(34..36)?.try_into().ok()?;
+        let section = self.record.get(36..38)?.try_into().ok()?;
+        self.places.facts(section, ident, region, self.airport()?)
     }
 
     fn station(&self) -> Option<Station> {

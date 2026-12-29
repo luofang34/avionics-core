@@ -11,7 +11,7 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::legs::{End, LegFault, Path};
-use avionics_base::navdata::ApproachGuidance::{Ils, Lnav, Lpv};
+use avionics_base::navdata::ApproachGuidance::{Ils, Lnav, Localizer, Lpv, Vor};
 use avionics_base::navdata::ProcedureKind::{Approach, Arrival, Departure};
 use avionics_base::navdata::{
     ApproachGuidance, Database, Ended, Found, NavDb, NavDbError, ProcedureKind,
@@ -94,7 +94,9 @@ fn an_airport_has_its_departures_arrivals_and_approaches() {
             told("MEADO1.RW27", "MEADO1", Departure, Some("27"), Lnav, ways),
             told("GREEN2", "GREEN2", Arrival, None, Lnav, "DELTA"),
             told("I09", "ILS 09", Approach, Some("09"), Ils, "CHARL"),
+            told("B27", "LOC BC 27", Approach, Some("27"), Localizer, ""),
             told("R27-Y", "RNAV Y 27", Approach, Some("27"), Lpv, ""),
+            told("VOR-A", "VOR-A", Approach, None, Vor, ""),
         ]
     );
     assert_eq!(
@@ -218,6 +220,45 @@ fn a_leg_is_flown_as_published() {
 }
 
 #[test]
+fn the_points_of_the_legs_have_what_the_file_tells_of_them() {
+    let procedures = read(&records());
+    let points = |key: &str| {
+        let legs = procedures.legs("QQAA", key, None).unwrap().unwrap();
+        let points = legs.into_iter().filter_map(|leg| leg.point);
+        let told = points.map(|point| (point.name.to_string(), point.khz, point.elevation_ft));
+        told.collect::<Vec<_>>()
+    };
+    let bare = (String::new(), None, None);
+    let range = ("MEADOW".to_owned(), Some(113_400), None);
+    assert_eq!(points("VOR-A"), [range, bare.clone()]);
+    let threshold = (String::new(), None, Some(100.0));
+    assert_eq!(points("B27"), [bare, threshold]);
+}
+
+#[test]
+fn an_airport_has_its_localizer_and_the_place_of_its_antenna() {
+    let procedures = read(&records());
+    let told = |airport: &str| {
+        procedures.localizers(airport, |all| {
+            let all = all.iter().map(|one| (one.service.to_owned(), one.khz));
+            all.collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(told("QQAA"), [("ILS 09".to_owned(), 110_300)]);
+    assert_eq!(told("QQAD"), []);
+    let near = LatLon::new(10.0, -30.0);
+    let antenna = procedures.localizer("IQQA", near).unwrap().unwrap();
+    let place = LatLon::new(10.0, -(29.0 + 58.0 / 60.0 + 20.0 / 3_600.0));
+    assert!(antenna.distance_nm(place) < 1e-6);
+    assert_eq!(procedures.localizer("IQQB", near), Ok(None));
+    let nowhere = LatLon::new(f64::NAN, 0.0);
+    assert_eq!(
+        procedures.localizer("IQQA", nowhere),
+        Err(NavDbError::NotCovered)
+    );
+}
+
+#[test]
 fn an_airport_that_the_file_does_not_have_is_not_said_to_have_none() {
     let procedures = read(&records());
     let (none, found) = heads(&procedures, "QQAE", 99);
@@ -280,7 +321,7 @@ fn a_leg_that_cannot_be_read_fails_the_ways_it_is_on_with_its_reason() {
     let answer = procedures.procedure("QQAA", "I09", Some("CHARL"), &mut |_| given = 1);
     assert_eq!((answer, given), (Err(NavDbError::Unreadable), 0));
     // The airport still has it, and all others are flown.
-    assert_eq!(heads(&procedures, "QQAA", 99).0.len(), 5);
+    assert_eq!(heads(&procedures, "QQAA", 99).0.len(), 7);
     assert_eq!(flown(&procedures, "QQAA", "GREEN2", None), "CHARL BRAVO");
 }
 

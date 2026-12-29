@@ -326,3 +326,8 @@ pub(super) fn number(line: &[u8], first: usize, end: usize) -> Option<f64> {
     let number = digits.parse::<i32>().ok()?;
     Some(f64::from(number))
 }
+
+/// The frequency of a range or a localizer, `11170` for 111.7 megahertz.
+pub(super) fn vhf_khz(line: &[u8]) -> Option<u32> {
+    text(line, 22, 27).parse::<u32>().ok()?.checked_mul(10)
+}

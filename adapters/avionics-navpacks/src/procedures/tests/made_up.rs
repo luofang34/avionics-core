@@ -77,10 +77,26 @@ pub(crate) fn leg(of: [&str; 5], fix: &str, code: &str, more: &[(usize, &str)]) 
     record(&[&own, more].concat())
 }
 
+/// A range that all know, QQV on 113.4 megahertz.
+fn range() -> String {
+    record(&[
+        (0, "SQQQD"),
+        (13, "QQV"),
+        (19, "QQ0"),
+        (22, "11340V"),
+        (32, "N10100000W030100000"),
+        (55, "N10100000W030100000E0090"),
+        (93, "MEADOW"),
+    ])
+}
+
 fn places() -> Vec<String> {
     let variation = [(51, "E0100")];
-    let runway = |airport, end, at| place(airport, "G", end, at, &[]);
+    let runway = |airport, end, at| place(airport, "G", end, at, &[(66, "00100")]);
+    let localizer = [(22, "11030RW09"), (51, "0800")];
     Vec::from([
+        range(),
+        place("QQAA", "I", "IQQA1", "N10000000W029582000", &localizer),
         place("QQAA", "A", "", "N10000000W030000000", &variation),
         place("QQAD", "A", "", "N11000000W030000000", &variation),
         place("QQAE", "A", "", "N12000000W030000000", &variation),
@@ -123,6 +139,19 @@ fn arrival() -> Vec<String> {
         leg(of("4DELTA", "020"), "CHARLQQPC", "TF", &[]),
         leg(of("5", "010"), "CHARLQQPC", "IF", &[]),
         leg(of("5", "020"), "BRAVOQQPC", "TF", &[]),
+    ])
+}
+
+/// An approach on the back of the localizer and one from the range to no runway.
+fn by_radio() -> Vec<String> {
+    let back = |sequence| ["QQAA", "F", "B27", "B", sequence];
+    let circling = |sequence| ["QQAA", "F", "VOR-A", "S", sequence];
+    let last = [(42, "M"), (70, "2600")];
+    Vec::from([
+        leg(back("010"), "ALFAAQQPC", "IF", &[(42, "F")]),
+        leg(back("020"), "RW27 QQPG", "CF", &last),
+        leg(circling("010"), "QQV  QQD", "IF", &[(42, "F")]),
+        leg(circling("020"), "BRAVOQQPC", "TF", &[(42, "M")]),
     ])
 }
 
@@ -199,6 +228,7 @@ pub(crate) fn records() -> Vec<String> {
         departure(),
         arrival(),
         approaches(),
+        by_radio(),
         side_by_side(),
     ];
     parts.concat()

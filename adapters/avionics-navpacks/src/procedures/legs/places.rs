@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The places the legs of a file refer to.
 
+#[cfg(test)]
+mod tests;
+
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -9,7 +12,7 @@ use alloc::vec::Vec;
 
 use avionics_base::earth::LatLon;
 
-use super::{byte, text};
+use super::{byte, number, text, vhf_khz};
 
 /// A name in the file: the section it is in, its identifier, the region, and for a name that
 /// only one airport knows, that airport.
@@ -34,12 +37,24 @@ pub(super) struct Station {
     pub(super) of_localizer: bool,
 }
 
+/// What a file has of a radio station or the end of a runway beside its place.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(in crate::procedures) struct Facts {
+    /// The name of a station.
+    pub(in crate::procedures) name: String,
+    /// The frequency of a station, kilohertz.
+    pub(in crate::procedures) khz: Option<u32>,
+    /// The elevation of a threshold above mean sea level, feet.
+    pub(in crate::procedures) elevation_ft: Option<f64>,
+}
+
 /// The fixes, stations and airports of a file.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Places {
     fixes: BTreeMap<Name, LatLon>,
     stations: BTreeMap<([u8; 4], [u8; 2]), Station>,
     variations: BTreeMap<[u8; 4], f64>,
+    facts: BTreeMap<Name, Facts>,
     localizers: BTreeMap<String, Vec<LatLon>>,
 }
 
@@ -107,6 +122,7 @@ impl Places {
         let name = Name::new(section, ident, region, airport)?;
         self.fixes
             .insert(name, at.or(position(line.get(55..74)?, 9))?);
+        self.facts.extend(facts(line, kind).map(|it| (name, it)));
         Some(())
     }
 
@@ -120,6 +136,17 @@ impl Places {
     ) -> Option<LatLon> {
         let name = Name::new(section, ident, region, airport)?;
         self.fixes.get(&name).copied()
+    }
+
+    /// What there is of that place beside where it is.
+    pub(super) fn facts(
+        &self,
+        section: [u8; 2],
+        ident: &[u8],
+        region: [u8; 2],
+        airport: [u8; 4],
+    ) -> Option<&Facts> {
+        self.facts.get(&Name::new(section, ident, region, airport)?)
     }
 
     /// The station `ident` of `region`. A localizer's distance equipment stands in the file
@@ -169,6 +196,27 @@ impl Name {
             region,
             airport,
         })
+    }
+}
+
+fn facts(line: &[u8], kind: Kind) -> Option<Facts> {
+    let station = |khz| Facts {
+        name: text(line, 93, 123).to_owned(),
+        khz,
+        elevation_ft: None,
+    };
+    match kind {
+        Kind::Station => Some(station(vhf_khz(line))),
+        // Tenths of kilohertz.
+        Kind::Beacon => {
+            let tenths = text(line, 22, 27).parse::<u32>().ok();
+            Some(station(tenths.map(|tenths| tenths / 10)))
+        }
+        Kind::Runway => Some(Facts {
+            elevation_ft: number(line, 66, 71),
+            ..Facts::default()
+        }),
+        Kind::Waypoint | Kind::Localizer | Kind::Airport => None,
     }
 }
 

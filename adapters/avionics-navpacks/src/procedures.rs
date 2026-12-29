@@ -8,6 +8,7 @@ mod header;
 mod heads;
 mod legs;
 mod levels;
+mod localizers;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -18,8 +19,8 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
-    Count, Database, Edition, Found, MOST_PROCEDURE_LEGS, NavDb, NavDbError, NavPoint, PathPoint,
-    ProcedureHead, ProcedureLeg,
+    AirportFrequency, Count, Database, Edition, Found, MOST_PROCEDURE_LEGS, NavDb, NavDbError,
+    NavPoint, PathPoint, PlaceName, ProcedureHead, ProcedureLeg,
 };
 
 use crate::dates::{self, Dates};
@@ -27,6 +28,7 @@ use crate::dates::{self, Dates};
 pub use error::ProcedureError;
 pub use legs::LegProblem;
 use legs::{PublishedLeg, PublishedLegs, Route};
+use localizers::Localizers;
 
 const COVERAGE: &str = "Procedures, US";
 
@@ -54,6 +56,7 @@ pub struct SatelliteChannel {
 #[derive(Debug, Clone)]
 pub struct Procedures {
     published: PublishedLegs,
+    localizers: Localizers,
     dates: Option<Dates>,
 }
 
@@ -65,8 +68,13 @@ impl Procedures {
     /// It is of another kind, not as long as its first line says, or has no procedure.
     pub fn read(text: &[u8]) -> Result<Self, ProcedureError> {
         let cycle = header::cycle_of_whole(text)?;
+        let mut localizers = Localizers::default();
+        for line in header::lines(text) {
+            localizers.take(line);
+        }
         Ok(Self {
             published: PublishedLegs::read(text)?,
+            localizers,
             dates: Dates::of_cycle(cycle),
         })
     }
@@ -101,6 +109,17 @@ impl Procedures {
         Ok(Some(legs).filter(|legs| !legs.is_empty()))
     }
 
+    /// Lends the localizers of `airport` as its frequencies have them: `ILS 04R`, by runway. Where
+    /// two lead to one runway, each has its identifier behind it. None at all where the file has
+    /// none for that airport.
+    pub fn localizers<T>(
+        &self,
+        airport: &str,
+        take: impl FnOnce(&[AirportFrequency<'_>]) -> T,
+    ) -> T {
+        self.localizers.lend(airport, take)
+    }
+
     /// The channel of the approach `key` of `airport`, where the file has one.
     #[must_use]
     pub fn satellite_channel(&self, airport: &str, key: &str) -> Option<SatelliteChannel> {
@@ -117,8 +136,17 @@ impl Procedures {
     }
 }
 
-fn with_point(PublishedLeg { leg, kind, .. }: PublishedLeg) -> ProcedureLeg {
-    let point = leg.fix().map(|fix| NavPoint::new(fix.ident, kind, fix.at));
+fn with_point(published: PublishedLeg) -> ProcedureLeg {
+    let PublishedLeg {
+        leg, kind, facts, ..
+    } = published;
+    let facts = facts.unwrap_or_default();
+    let point = leg.fix().map(|fix| NavPoint {
+        name: PlaceName::new(&facts.name).unwrap_or_default(),
+        khz: facts.khz,
+        elevation_ft: facts.elevation_ft,
+        ..NavPoint::new(fix.ident, kind, fix.at)
+    });
     ProcedureLeg { leg, point }
 }
 
