@@ -63,7 +63,7 @@ pub(super) fn approach(ident: &str, route_type: u8) -> ApproachName {
 
 /// What a pilot calls a kind of approach, and its guidance. The kind does not say which
 /// satellite approaches have a glidepath, nor how steep one is, so none is claimed.
-const fn word(kind: u8) -> (&'static str, ApproachGuidance) {
+pub(super) const fn word(kind: u8) -> (&'static str, ApproachGuidance) {
     match kind {
         b'I' => ("ILS", ApproachGuidance::Ils),
         b'L' => ("LOC", ApproachGuidance::Localizer),

@@ -19,13 +19,20 @@ const HERE: LatLon = LatLon {
 type Answer = Result<Option<FinalStation>, NavDbError>;
 
 /// The station of the approach that [`approach`] makes.
-fn station(on_the_way: &[(usize, &str)], named: &[(usize, &str)], changed: &[[&str; 2]]) -> Answer {
-    approach(on_the_way, named, changed).final_station("QQAA", "X09")
+fn station(
+    kind: &str,
+    on_the_way: &[(usize, &str)],
+    named: &[(usize, &str)],
+    changed: &[[&str; 2]],
+) -> Answer {
+    approach(kind, on_the_way, named, changed).final_station("QQAA", "X09")
 }
 
-/// An approach X09 of QQAA whose final segment names `named`, and `on_the_way` before it. `changed`
-/// replaces words of the lines of the stations.
+/// An approach X09 of QQAA of the `kind` that the letter means. Its missed approach point names
+/// `named`, and all of its other fixes `on_the_way`. `changed` replaces words of the lines of the
+/// stations.
 fn approach(
+    kind: &str,
     on_the_way: &[(usize, &str)],
     named: &[(usize, &str)],
     changed: &[[&str; 2]],
@@ -33,7 +40,7 @@ fn approach(
     let of = |branch, sequence| ["QQAA", "F", "X09", branch, sequence];
     let with = |own: &[(usize, &'static str)], by: &[(usize, &str)]| -> String {
         leg(
-            ["QQAA", "F", "X09", "S", "020"],
+            ["QQAA", "F", "X09", kind, "020"],
             "RW09 QQPG",
             "TF",
             &[own, by].concat(),
@@ -62,14 +69,14 @@ fn approach(
     lines.extend([
         leg(of("AQQV", "010"), "QQV  QQD", "IF", on_the_way),
         leg(
-            of("S", "010"),
+            of(kind, "010"),
             "ALFAAQQPC",
             "IF",
             &[&[(42, "F")], on_the_way].concat(),
         ),
         with(&[(42, "M")], named),
         leg(
-            of("S", "030"),
+            of(kind, "030"),
             "CHARLQQPC",
             "DF",
             &[&[(41, "M")], on_the_way].concat(),
@@ -93,19 +100,47 @@ fn an_approach_has_the_station_that_its_final_segment_names() {
     let own =
         |kind, ident: &str, khz, at: &str| (kind, String::from(ident), Some(khz), String::from(at));
     let range = own(Range, "QQV", 113_400, "10.167 -30.167");
-    assert_eq!(told(station(&LOCALIZER, &RANGE, &[])), range);
+    assert_eq!(told(station("S", &LOCALIZER, &RANGE, &[])), range);
     let localizer = own(Localizer, "IQQA", 110_300, "10.000 -29.972");
-    assert_eq!(told(station(&RANGE, &LOCALIZER, &[])), localizer);
+    assert_eq!(told(station("I", &RANGE, &LOCALIZER, &[])), localizer);
     for (section, ident) in [("DB", "QB  QQ"), ("PN", "QN  QQ"), ("  ", "QB  QQ")] {
         let by = [(50, ident), (78, section)];
         let beacon = own(Beacon, ident[..2].trim(), 362, "10.083 -30.083");
-        assert_eq!(told(station(&RANGE, &by, &[])), beacon, "{section}");
+        assert_eq!(told(station("N", &RANGE, &by, &[])), beacon, "{section}");
+    }
+    // Where the final approach fix names another of its kind, the end of the course counts.
+    let (first, last) = ([(50, "QN  QQ"), (78, "PN")], [(50, "QB  QQ"), (78, "DB")]);
+    assert_eq!(told(station("N", &first, &last, &[])).1, "QB");
+}
+
+/// An approach by a beacon can measure its distance from a range or a localizer.
+#[test]
+fn the_station_is_of_the_kind_that_the_approach_is_flown_by() {
+    let beacon: [(usize, &str); 2] = [(50, "QB  QQ"), (78, "DB")];
+    for (kinds, own, wanted) in [
+        ("BILUX", LOCALIZER, Localizer),
+        ("DSV", RANGE, Range),
+        ("NQ", beacon, Beacon),
+    ] {
+        for kind in kinds.split("").filter(|kind| !kind.is_empty()) {
+            for other in [LOCALIZER, RANGE, beacon] {
+                let answer = station(kind, &own, &other, &[]);
+                assert_eq!(told(answer).0, wanted, "{kind} {other:?}");
+                let answer = station(kind, &other, &own, &[]);
+                assert_eq!(told(answer).0, wanted, "{kind} {other:?}");
+                if other != own {
+                    let answer = station(kind, &other, &other, &[]);
+                    assert_eq!(answer, Err(NavDbError::Unreadable), "{kind} {other:?}");
+                }
+            }
+        }
     }
 }
 
 #[test]
 fn an_approach_that_names_no_station_has_none() {
-    assert_eq!(station(&RANGE, &[], &[]), Ok(None));
+    assert_eq!(station("R", &[], &[], &[]), Ok(None));
+    assert_eq!(station("S", &[], &[], &[]), Ok(None));
     let procedures = Procedures::read(file(&records(), "\n").as_bytes(), None).unwrap();
     // One without a final segment, a departure, and one that there is not.
     for (airport, key) in [("QQAD", "V34"), ("QQAA", "MEADO1"), ("QQAA", "X27")] {
@@ -122,15 +157,16 @@ fn a_station_that_cannot_be_read_is_not_said_to_be_none() {
     let unreadable = Err(NavDbError::Unreadable);
     let nowhere = [(50, "QQX QQ"), (78, "D ")];
     let of_no_kind = [(50, "QQV QQ"), (78, "ZZ")];
-    assert_eq!(station(&[], &nowhere, &[]), unreadable);
-    assert_eq!(station(&[], &of_no_kind, &[]), unreadable);
+    assert_eq!(station("S", &[], &nowhere, &[]), unreadable);
+    assert_eq!(station("S", &[], &of_no_kind, &[]), unreadable);
     for change in [["11340V", "113A0V"], ["E0090", "E0O90"]] {
-        assert_eq!(station(&[], &RANGE, &[change]), unreadable, "{change:?}");
+        let answer = station("S", &[], &RANGE, &[change]);
+        assert_eq!(answer, unreadable, "{change:?}");
     }
     let frequency = [["11030RW09", "110A0RW09"]];
-    assert_eq!(station(&[], &LOCALIZER, &frequency), unreadable);
+    assert_eq!(station("I", &[], &LOCALIZER, &frequency), unreadable);
     // A file can have a station without a frequency.
-    let silent = station(&[], &RANGE, &[["11340V", "     V"]]);
+    let silent = station("S", &[], &RANGE, &[["11340V", "     V"]]);
     assert_eq!(told(silent).2, None);
 }
 
@@ -138,7 +174,7 @@ fn a_station_that_cannot_be_read_is_not_said_to_be_none() {
 #[test]
 fn a_damaged_frequency_leaves_the_place_of_a_localizer() {
     let answers = |changed: &[[&str; 2]]| {
-        let procedures = approach(&[], &LOCALIZER, changed);
+        let procedures = approach("I", &[], &LOCALIZER, changed);
         let mut legs = Vec::new();
         let found = procedures.procedure("QQAA", "X09", None, &mut |leg| legs.push(leg.clone()));
         (found, legs, procedures.localizer("IQQA", HERE))

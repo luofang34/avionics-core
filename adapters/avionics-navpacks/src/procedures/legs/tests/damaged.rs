@@ -246,13 +246,8 @@ fn an_approach_that_has_lost_its_missed_approach_point_is_unreadable() {
         assert_eq!(problem, wanted);
         let answer = procedures.procedure("QQAA", "I09", None, &mut |_| {});
         assert_eq!(answer, Err(NavDbError::Unreadable), "{wanted}");
-        // The leg before the last says nothing of the station.
-        let station = match wanted {
-            "leg 010 of I09 at QQAA is not readable" => Ok(None),
-            _ => Err(NavDbError::Unreadable),
-        };
-        let answer = procedures.final_station("QQAA", "I09");
-        assert_eq!(answer, station, "{wanted}");
+        let station = procedures.final_station("QQAA", "I09");
+        assert_eq!(station, Err(NavDbError::Unreadable), "{wanted}");
     }
 }
 

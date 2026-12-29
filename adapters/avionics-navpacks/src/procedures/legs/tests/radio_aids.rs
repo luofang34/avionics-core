@@ -6,7 +6,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use core::ops::ControlFlow;
 
-use avionics_base::navdata::FinalStationKind::{Localizer, Range};
+use avionics_base::navdata::FinalStationKind::{Beacon, Localizer, Range};
 use avionics_base::navdata::{ApproachGuidance, NavDb, ProcedureHead, ProcedureKind};
 
 use super::whole_file::whole_file;
@@ -42,7 +42,7 @@ fn every_approach_that_a_radio_guides_has_its_station() {
                 let wanted = match head.guidance {
                     ApproachGuidance::Ils | ApproachGuidance::Localizer => kind == Some(Localizer),
                     ApproachGuidance::Vor => kind == Some(Range),
-                    ApproachGuidance::Ndb => kind.is_some(),
+                    ApproachGuidance::Ndb => kind == Some(Beacon),
                     _ => kind.is_none(),
                 };
                 assert!(wanted, "{airport} {}: {station:?}", head.key);

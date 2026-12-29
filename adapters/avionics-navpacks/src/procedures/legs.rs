@@ -198,10 +198,13 @@ impl PublishedLegs {
         airport: &str,
         ident: &str,
     ) -> Result<Option<FinalStation>, Damaged> {
-        let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident);
-        let last = approach.map_or(Ok(None), |approach| self.missed_point(approach));
-        let last = last.map_err(|_| Damaged)?;
-        last.map_or(Ok(None), |last| stations::named(last, &self.places))
+        let Some(approach) = ProcedureName::new(airport, ProcedureKind::Approach, ident) else {
+            return Ok(None);
+        };
+        let last = self.missed_point(approach).map_err(|_| Damaged)?;
+        let mut core = self.final_segment(approach);
+        let first = core.find(|record| byte(record, 42) == b'F');
+        stations::of_final_course(last, first, &self.places)
     }
 
     /// The channel of the approach `ident` of `airport`.
@@ -266,23 +269,27 @@ impl PublishedLegs {
     /// A final segment has one. Without it nobody would be told where the approach ends, so that one
     /// whose mark is lost is an error.
     fn missed_point(&self, name: ProcedureName) -> Result<Option<&[u8]>, ProcedureError> {
-        let is_approach = name.kind() == ProcedureKind::Approach;
-        let core = || {
-            self.records_of(name)
-                .filter(|record| is_approach && phase_of(name.part, record) == COMMON_PHASE)
-        };
-        let mut marked = core().filter(|record| byte(record, 42) == b'M');
+        let mut marked = self
+            .final_segment(name)
+            .filter(|record| byte(record, 42) == b'M');
         let first = marked.next();
         let more = marked.count();
         match first {
             Some(last) if more == 0 => Ok(Some(last)),
-            None if core().next().is_none() => Ok(None),
+            None if self.final_segment(name).next().is_none() => Ok(None),
             _ => Err(ProcedureError::MissedPoint {
                 airport: shown(&name.airport),
                 procedure: shown(&name.ident),
                 found: more.saturating_add(usize::from(first.is_some())),
             }),
         }
+    }
+
+    /// The records of the final segment of an approach and of its missed approach.
+    fn final_segment(&self, name: ProcedureName) -> impl Iterator<Item = &[u8]> {
+        let is_approach = name.kind() == ProcedureKind::Approach;
+        self.records_of(name)
+            .filter(move |record| is_approach && phase_of(name.part, record) == COMMON_PHASE)
     }
 
     fn records_of(&self, name: ProcedureName) -> impl Iterator<Item = &[u8]> {
