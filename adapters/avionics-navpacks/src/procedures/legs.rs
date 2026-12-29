@@ -9,6 +9,7 @@ mod holds;
 mod joined;
 mod path_points;
 mod places;
+mod stations;
 #[cfg(test)]
 mod tests;
 
@@ -20,7 +21,9 @@ use alloc::vec::Vec;
 use core::iter;
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{ApproachGuidance, MOST_PROCEDURE_LEGS, PathPoint, ProcedureKind};
+use avionics_base::navdata::{
+    ApproachGuidance, FinalStation, MOST_PROCEDURE_LEGS, PathPoint, ProcedureKind,
+};
 
 use super::error::ProcedureError;
 use super::levels::ServiceLevels;
@@ -187,6 +190,17 @@ impl PublishedLegs {
     ) -> Result<Option<PathPoint>, Damaged> {
         let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident);
         approach.map_or(Ok(None), |approach| self.path_points.of(approach))
+    }
+
+    /// The station that the final segment of the approach `ident` of `airport` names.
+    pub(super) fn final_station(
+        &self,
+        airport: &str,
+        ident: &str,
+    ) -> Result<Option<FinalStation>, Damaged> {
+        let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident);
+        let last = approach.and_then(|approach| self.missed_point(approach));
+        last.map_or(Ok(None), |last| stations::named(last, &self.places))
     }
 
     /// The channel of the approach `ident` of `airport`.

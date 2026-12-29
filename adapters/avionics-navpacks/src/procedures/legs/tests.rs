@@ -6,6 +6,7 @@ mod damaged;
 mod flown;
 mod minimums;
 mod phases;
+mod radio_aids;
 mod whole_file;
 
 use alloc::borrow::ToOwned;

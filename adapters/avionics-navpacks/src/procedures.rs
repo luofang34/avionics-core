@@ -19,8 +19,8 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
-    AirportFrequency, Count, Database, Edition, Found, MOST_PROCEDURE_LEGS, NavDb, NavDbError,
-    NavPoint, PathPoint, PlaceName, ProcedureHead, ProcedureLeg,
+    AirportFrequency, Count, Database, Edition, FinalStation, Found, MOST_PROCEDURE_LEGS, NavDb,
+    NavDbError, NavPoint, PathPoint, PlaceName, ProcedureHead, ProcedureLeg,
 };
 
 use crate::dates::{self, Dates};
@@ -229,6 +229,12 @@ impl NavDb for Procedures {
         self.covers(ident)?;
         let point = self.published.path_point(ident, key);
         point.map_err(|_| NavDbError::Unreadable)
+    }
+
+    fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
+        self.covers(ident)?;
+        let station = self.published.final_station(ident, key);
+        station.map_err(|_| NavDbError::Unreadable)
     }
 
     fn localizer(&self, ident: &str, near: LatLon) -> Result<Option<LatLon>, NavDbError> {

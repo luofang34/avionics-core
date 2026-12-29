@@ -221,6 +221,7 @@ fn the_procedures_are_a_part_with_dates_of_its_own() {
     );
     assert_eq!(legs, 2);
     assert!(packs.path_point("QQAA", "R27-Y").unwrap().is_some());
+    assert_eq!(packs.final_station("QQAA", "R27-Y"), Ok(None));
     assert!(packs.localizer("IQQA", HERE).unwrap().is_some());
     let channel = packs.published().unwrap();
     assert!(channel.satellite_channel("QQAA", "R27-Y").is_some());
@@ -239,6 +240,7 @@ fn without_procedures_nobody_says_that_there_are_none() {
     let asked = packs.procedure("QQAA", "I09", None, &mut |_| {});
     assert_eq!(asked, Err(missing));
     assert_eq!(packs.path_point("QQAA", "R27-Y"), Err(missing));
+    assert_eq!(packs.final_station("QQAA", "R27-Y"), Err(missing));
     assert_eq!(packs.localizer("IQQA", HERE), Err(missing));
     assert_eq!(packs.published().unwrap_err(), missing);
 }

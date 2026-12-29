@@ -45,7 +45,7 @@ pub use procedures::{
 pub use questions::{
     EmptyNavDb, MOST_AIRWAY_POINTS, MOST_PROCEDURE_LEGS, MagneticField, NEAREST_NM, NavDb,
 };
-pub use stations::{StationClass, StationFacts, Voice};
+pub use stations::{FinalStation, FinalStationKind, StationClass, StationFacts, Voice};
 pub use surface::{SurfaceKind, SurfacePart};
 pub use terminal::{ChartScale, TerminalChart, TerminalChartKind};
 pub use time_zone::{TimeZone, WrittenOffset};

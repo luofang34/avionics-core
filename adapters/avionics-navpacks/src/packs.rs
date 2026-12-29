@@ -10,8 +10,8 @@ use core::ops::ControlFlow;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
-    Airport, Count, Database, Edition, Ended, Found, NavDb, NavDbError, NavPoint, NavaidMark,
-    PathPoint, PointKind, ProcedureHead, ProcedureLeg, Surface,
+    Airport, Count, Database, Edition, Ended, FinalStation, Found, NavDb, NavDbError, NavPoint,
+    NavaidMark, PathPoint, PointKind, ProcedureHead, ProcedureLeg, Surface,
 };
 
 use crate::search::{Wanted, give, nearer_first};
@@ -239,5 +239,9 @@ impl NavDb for Packs {
 
     fn path_point(&self, ident: &str, key: &str) -> Result<Option<PathPoint>, NavDbError> {
         self.published()?.path_point(ident, key)
+    }
+
+    fn final_station(&self, ident: &str, key: &str) -> Result<Option<FinalStation>, NavDbError> {
+        self.published()?.final_station(ident, key)
     }
 }

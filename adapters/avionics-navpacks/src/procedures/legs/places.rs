@@ -95,8 +95,12 @@ impl Places {
             Kind::Airport => line.get(6..10)?,
         };
         let facts = facts(line, kind);
-        let at = facts.as_ref().map_err(|damaged| *damaged);
-        let at = at.and_then(|_| position_at(line, 32));
+        let at = match (&facts, kind) {
+            // A leg by a localizer needs only its place. Whoever asks for its frequency finds that
+            // it has no facts.
+            (Ok(_), _) | (Err(_), Kind::Localizer) => position_at(line, 32),
+            (Err(damaged), _) => Err(*damaged),
+        };
         let at = match kind {
             Kind::Station => {
                 let station = at.and_then(|at| station(line, at)).transpose()?;
@@ -240,12 +244,16 @@ fn facts(line: &[u8], kind: Kind) -> Result<Option<Facts>, Damaged> {
     };
     match kind {
         Kind::Station => station(vhf_khz),
+        Kind::Localizer => Ok(Some(Facts {
+            khz: filled(between(line, 22, 27), vhf_khz)?,
+            ..Facts::default()
+        })),
         Kind::Beacon => station(columns::beacon_khz),
         Kind::Runway => Ok(Some(Facts {
             elevation_ft: filled(between(line, 66, 71), columns::height)?,
             ..Facts::default()
         })),
-        Kind::Waypoint | Kind::Localizer | Kind::Airport => Ok(None),
+        Kind::Waypoint | Kind::Airport => Ok(None),
     }
 }
 

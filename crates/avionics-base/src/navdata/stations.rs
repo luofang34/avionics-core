@@ -5,6 +5,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::earth::LatLon;
+use crate::memory::Ident;
+
 /// How far a navaid is meant to be used from, as the authority classes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StationClass {
@@ -58,4 +61,29 @@ pub struct StationFacts<'a> {
     pub class: Option<StationClass>,
     /// The range it answers on, when its own frequency is only listened to.
     pub voice: Option<Voice<'a>>,
+}
+
+/// The radio station that the final course of an approach is flown by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FinalStation {
+    /// What it is.
+    pub kind: FinalStationKind,
+    /// Its identifier.
+    pub ident: Ident,
+    /// Where it is: the antenna of a localizer, and that for the bearings of a range. One that has
+    /// only distance equipment is where that is.
+    pub at: LatLon,
+    /// Its frequency, kilohertz, where the database has it.
+    pub khz: Option<u32>,
+}
+
+/// What a [`FinalStation`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FinalStationKind {
+    /// A localizer, or a facility that is flown like one.
+    Localizer,
+    /// A VHF omnidirectional range.
+    Range,
+    /// A non-directional beacon.
+    Beacon,
 }
