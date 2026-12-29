@@ -6,6 +6,7 @@
 use core::time::Duration;
 
 use avionics_base::legs::Side;
+use avionics_base::readings::Axis;
 use serde::{Deserialize, Serialize};
 
 use crate::demand::EnvelopePush;
@@ -64,6 +65,8 @@ pub struct ServosShown {
     pub are_ready: bool,
     /// Their test after they were given power.
     pub test: ServoTest,
+    /// Which of them have failed, but for that of the pitch trim.
+    pub failed: FailedServos,
     /// The unit of the autopilot has failed.
     pub has_system_failed: bool,
     /// The pitch trim.
@@ -72,6 +75,31 @@ pub struct ServosShown {
     pub roll_effort: Option<Side>,
     /// The way in which the pitch servo has to hold the elevator for a long time.
     pub pitch_effort: Option<Nose>,
+}
+
+impl ServosShown {
+    /// Whether the servo that moves `axis` has failed.
+    #[must_use]
+    pub const fn has_failed(&self, axis: Axis) -> bool {
+        match axis {
+            Axis::Roll => self.failed.roll,
+            Axis::Pitch => self.failed.pitch,
+            Axis::Yaw => self.failed.yaw,
+            Axis::PitchTrim => matches!(self.trim, TrimShown::Failed),
+        }
+    }
+}
+
+/// The servos that have failed. One that says so itself has, and one that has fallen silent. One
+/// that is not ready yet has not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct FailedServos {
+    /// That of the ailerons.
+    pub roll: bool,
+    /// That of the elevator.
+    pub pitch: bool,
+    /// That of the rudder. It has not failed where none is fitted.
+    pub yaw: bool,
 }
 
 /// How the test of the servos stands.
@@ -97,7 +125,7 @@ pub enum TrimShown {
     /// One half of its switch was held alone for too long. It does not run by the switch until
     /// both halves are free again.
     SwitchStuck,
-    /// It has failed.
+    /// Its servo has failed.
     Failed,
 }
 

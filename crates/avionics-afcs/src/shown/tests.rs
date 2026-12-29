@@ -61,6 +61,11 @@ fn another_display_reads_what_is_shown_as_it_was() {
         }),
         servos: ServosShown {
             test: ServoTest::Failed,
+            failed: FailedServos {
+                roll: false,
+                pitch: true,
+                yaw: false,
+            },
             trim: TrimShown::SwitchStuck,
             roll_effort: Some(Side::Left),
             pitch_effort: Some(Nose::Down),
@@ -84,6 +89,38 @@ fn another_display_reads_what_is_shown_as_it_was() {
     };
     assert_eq!(goes_over_a_link(&shown), shown);
     assert_eq!(goes_over_a_link(&Shown::default()), Shown::default());
+}
+
+#[test]
+fn a_servo_that_has_failed_is_named_by_its_axis() {
+    let axes = [Axis::Roll, Axis::Pitch, Axis::Yaw, Axis::PitchTrim];
+    let failed = |servos: ServosShown| axes.map(|axis| servos.has_failed(axis));
+    let works = ServosShown::default();
+    assert_eq!(failed(works), [false; 4]);
+    let with = |failed| ServosShown { failed, ..works };
+    let none = FailedServos::default();
+    let trimmed = |trim| ServosShown { trim, ..works };
+    for (servos, expected) in [
+        (
+            with(FailedServos { roll: true, ..none }),
+            [true, false, false, false],
+        ),
+        (
+            with(FailedServos {
+                pitch: true,
+                ..none
+            }),
+            [false, true, false, false],
+        ),
+        (
+            with(FailedServos { yaw: true, ..none }),
+            [false, false, true, false],
+        ),
+        (trimmed(TrimShown::Failed), [false, false, false, true]),
+        (trimmed(TrimShown::SwitchStuck), [false; 4]),
+    ] {
+        assert_eq!(failed(servos), expected, "{servos:?}");
+    }
 }
 
 #[test]
