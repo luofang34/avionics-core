@@ -31,7 +31,7 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 
 #[test]
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
-    let missing = [MissingRule::SlowInSomeModes, MissingRule::SustainedEffort];
+    let missing = [MissingRule::SlowInSomeModes];
     assert_eq!(faults(&SECOND), missing.map(Fault::NoRule));
     let refused = SECOND.checked().map(|_| ());
     assert_eq!(refused, Err(Fault::NoRule(missing[0])));
@@ -150,13 +150,13 @@ fn a_fault_says_what_is_wrong() {
             value: "alerts.tone",
             with: "alerts.flash",
         },
-        Fault::NoRule(MissingRule::SustainedEffort),
+        Fault::NoRule(MissingRule::SlowInSomeModes),
     ]
     .map(|fault| fault.to_string());
     let expected = [
         "effort.share is no finite number",
         "alerts.tone does not fit alerts.flash",
-        "there is no rule yet for SustainedEffort",
+        "there is no rule yet for SlowInSomeModes",
     ];
     assert_eq!(words, expected);
 }

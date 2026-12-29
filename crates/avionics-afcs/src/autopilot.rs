@@ -44,7 +44,7 @@ use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedShown;
 use alert::{Disconnect, Flashes};
-use checks::{SwitchWatch, Test};
+use checks::{Test, Watched};
 use descent::WayDown;
 use displays::DisplaysSeen;
 use heading::WayRound;
@@ -56,12 +56,7 @@ use situation::Situation;
 use steering::Hand;
 
 #[cfg(doc)]
-use crate::{
-    installation::{Installation, MissingRule},
-    shown::ServosShown,
-};
-#[cfg(doc)]
-use avionics_base::readings::Servo;
+use crate::installation::{Installation, MissingRule};
 
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
@@ -79,15 +74,7 @@ const LONGEST: Duration = Duration::from_secs(1);
 ///
 /// What an [`Installation`] can ask for and nobody has written stands in [`MissingRule`]. A deck
 /// that sets such a value has its installation refused when it is
-/// [checked](Installation::checked), so it does not fly by other rules than it asked for. What a
-/// deck gives in vain, and looks for in vain, no check can tell it:
-///
-/// - Nothing follows from the [effort of a servo](Servo::effort).
-/// - Not shown is the effort [in roll](ServosShown::roll_effort) and
-///   [in pitch](ServosShown::pitch_effort). It is not among the causes either.
-///
-/// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
-/// at an input as well.
+/// [checked](Installation::checked), so it does not fly by other rules than it asked for.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Autopilot {
     of: CheckedInstallation,
@@ -99,8 +86,8 @@ pub struct Autopilot {
     yaw_damper: bool,
     /// The test of the servos.
     test: Test,
-    /// The trim switch.
-    trim_switch: SwitchWatch,
+    /// What the trim switch and the servos do for too long.
+    watched: Watched,
     /// It has worked out something that is no number, and does nothing more until new power.
     has_failed: bool,
     /// The active lateral mode.
@@ -165,7 +152,7 @@ impl Autopilot {
             engaged: false,
             yaw_damper: false,
             test: Test::NotBegun,
-            trim_switch: SwitchWatch::default(),
+            watched: Watched::default(),
             has_failed: false,
             lateral: Lateral::default(),
             vertical: Vertical::default(),
@@ -216,6 +203,7 @@ impl Autopilot {
         if !is_sound {
             self.fail();
         }
+        self.watch_efforts(tick, &situation.servos);
         self.look(&situation);
         Answer {
             heading_turn_deg,

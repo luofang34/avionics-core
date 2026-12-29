@@ -20,15 +20,12 @@ pub enum Fault {
 }
 
 /// What an installation can ask for and the autopilot does not do yet. A rule that is written
-/// goes from this list, and what it reads and shows from the one at the
-/// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
+/// goes from this list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,
-    /// Telling what a servo has to hold ([`Effort`](super::Effort)).
-    SustainedEffort,
 }
 
 impl core::fmt::Display for Fault {

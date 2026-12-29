@@ -57,9 +57,7 @@ pub struct Fitted {
 /// How one aircraft differs from another.
 ///
 /// Not every rule that it can ask for is written. One that asks for another is
-/// [refused](Self::checked), and what a deck gives and draws beside its installation without
-/// anything coming of it yet stands at the
-/// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
+/// [refused](Self::checked).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Installation {
     /// What is fitted.
@@ -180,7 +178,6 @@ impl Installation {
     /// The rules that it asks for and that nobody has written.
     fn missing(&self) -> impl Iterator<Item = MissingRule> + use<> {
         let rules = self.speeds.missing().into_iter();
-        let rules = rules.chain([(self.effort.is_some(), MissingRule::SustainedEffort)]);
         rules.filter(|(holds, _)| *holds).map(|(_, rule)| rule)
     }
 }

@@ -3,6 +3,7 @@
 //! What the deck is given: what it draws, what the servos are to do, and the causes.
 
 use avionics_base::cause::{About, AutopilotCause, Cause, What};
+use avionics_base::legs::Side;
 use avionics_base::readings::Unit;
 use serde::{Deserialize, Serialize};
 
@@ -12,7 +13,7 @@ use crate::demand::{ServoDemand, TrimDemand};
 use crate::inputs::Controller;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::{
-    Armed, Director, FailedServos, Protection, Reference, ServoTest, ServosShown, Shown,
+    Armed, Director, FailedServos, Nose, Protection, Reference, ServoTest, ServosShown, Shown,
     SpeedLimit, TrimShown,
 };
 
@@ -42,7 +43,7 @@ impl Autopilot {
         let has_attitude = situation.state().is_some();
         let works = servos.controller == Controller::Works;
         let trims = has_attitude && servos.trims;
-        let is_stuck = self.trim_switch.is_stuck;
+        let is_stuck = self.watched.switch.is_stuck;
         let flies = self.engaged && !servos.is_steered;
         let airspeed_kt = situation.air_state().map(|air| air.ias_kt);
         let rate = situation.of.trim_rate.at(airspeed_kt);
@@ -122,13 +123,13 @@ impl Autopilot {
             has_system_failed: self.seen.has_system_failed,
             trim: if trim {
                 TrimShown::Failed
-            } else if self.trim_switch.is_stuck {
+            } else if self.watched.switch.is_stuck {
                 TrimShown::SwitchStuck
             } else {
                 TrimShown::Works
             },
-            roll_effort: None,
-            pitch_effort: None,
+            roll_effort: self.watched.roll.told(Side::Right, Side::Left),
+            pitch_effort: self.watched.pitch.told(Nose::Up, Nose::Down),
         }
     }
 
@@ -197,7 +198,9 @@ impl Autopilot {
                 None => self.speed.nears_slowest.then_some(Of::NearsSlowest),
             },
             self.protection.levels.then_some(Of::LevelsByItself),
-            self.trim_switch.is_stuck.then_some(Of::TrimSwitchStuck),
+            self.watched.switch.is_stuck.then_some(Of::TrimSwitchStuck),
+            self.watched.roll.told(Of::EffortRight, Of::EffortLeft),
+            self.watched.pitch.told(Of::EffortUp, Of::EffortDown),
             seen.has_system_failed.then_some(Of::SystemFailed),
             match self.test {
                 Test::Runs(_) => Some(Of::TestRuns),

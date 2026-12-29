@@ -77,6 +77,8 @@ pub(super) struct Servos {
     pub(super) trim_asked: Option<TrimWay>,
     /// Those that have failed: that of the roll, of the pitch, of the yaw and of the trim.
     pub(super) failed: [Option<Unit>; 4],
+    /// What that of the roll and that of the pitch have to hold, as shares of the most they can.
+    pub(super) efforts: [Option<f64>; 2],
 }
 
 /// What `message` says at `now`. One that is not there says nothing.
@@ -119,6 +121,7 @@ impl Servos {
             trim_way_held: heard.up || heard.down,
             trim_asked: switch.and_then(|switch| switch.asks()),
             failed: [roll.1, pitch.1, yaw.1, trim.1],
+            efforts: [said.roll, said.pitch].map(|servo| number(told(servo, now).effort)),
         }
     }
 }
