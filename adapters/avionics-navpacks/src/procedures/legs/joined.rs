@@ -175,12 +175,13 @@ fn absorb(legs: &mut [PublishedLeg], published: &PublishedLeg) {
     };
     let leg = &published.leg;
     let is_hold = matches!(last.path(), Path::Hold { .. });
-    let came_from = before.last().and_then(|to| to.leg.ends_at());
-    let was_there = came_from
-        .zip(last.fix())
-        .is_some_and(|(at, fix)| is_at(at, fix));
-    last.altitude = if is_hold && was_there {
-        // The leg to the fix keeps the limit of the hold, which then ends where the flight passes
+    let to_hold = before.last().map(|to| &to.leg).filter(|to| {
+        let ends = to.ends_at().zip(last.fix());
+        ends.is_some_and(|(at, fix)| is_at(at, fix))
+    });
+    let is_kept = to_hold.is_some_and(|to| least_ft(to.altitude) >= least_ft(last.altitude));
+    last.altitude = if is_hold && is_kept {
+        // The leg to the fix keeps the minimum of the hold, which then ends where the flight passes
         // the fix again, by the limit of the leg that begins there. Without such a leg only the
         // hold itself can tell how low it may be flown.
         leg.altitude.or(last.altitude)
@@ -214,6 +215,11 @@ fn both(earlier: Option<AltitudeLimit>, later: Option<AltitudeLimit>) -> Option<
     } else {
         AltitudeLimit::At(low)
     })
+}
+
+/// The lowest altitude that is allowed, feet.
+fn least_ft(limit: Option<AltitudeLimit>) -> f64 {
+    limit.map_or(f64::NEG_INFINITY, |limit| range(limit)[0])
 }
 
 /// The lowest and the highest altitude that a limit allows, feet.

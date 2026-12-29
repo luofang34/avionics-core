@@ -108,3 +108,21 @@ fn a_hold_that_no_leg_leads_to_keeps_its_own_altitude() {
     ];
     assert_eq!(altitudes(&elsewhere)[1], Some(AtOrAbove(5_000.0)));
 }
+
+#[test]
+fn a_hold_keeps_its_own_minimum_where_the_leg_to_it_does_not() {
+    let hold = |mark, feet| {
+        let way_in = [
+            ("CHARLQQPC", "IF", " ", "     "),
+            ("ALFAAQQPC", "TF", mark, feet),
+            ("ALFAAQQPC", "HF", "+", "05000"),
+        ];
+        altitudes(&way_in)[2]
+    };
+    for (mark, feet) in [(" ", "     "), ("-", "06000"), ("+", "04500")] {
+        assert_eq!(hold(mark, feet), Some(AtOrAbove(5_000.0)), "{mark}{feet}");
+    }
+    for (mark, feet) in [("+", "05000"), ("+", "05500"), (" ", "05000")] {
+        assert_eq!(hold(mark, feet), Some(AtOrAbove(4_000.0)), "{mark}{feet}");
+    }
+}
