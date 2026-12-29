@@ -84,8 +84,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
         for _ in 0..LEGS {
             let begin = self.over(moving);
             // Farther from the point than an aircraft that flies over it: no crossing was seen, as when the
-            // satellites were lost before it. The crew has chosen what comes behind it, and is not held up.
-            if begin.is_none() && self.goes_missed && self.is_beyond_missed_point(moving.at) {
+            // satellites were lost before it. The crew has chosen what comes behind it, and is not held up
+            // unless it has stopped the plan since.
+            let goes_on = self.goes_missed && self.sequence == Sequence::Running;
+            if begin.is_none() && goes_on && self.is_beyond_missed_point(moving.at) {
                 let Some(next) = self.next_place() else { break };
                 self.fly(next, Some(moving.at));
                 continue;

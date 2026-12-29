@@ -123,6 +123,24 @@ fn a_missed_approach_does_not_wait_for_a_point_that_was_passed_without_a_positio
     }
 }
 
+/// The crew has the last word: a plan that it has stopped stays, and goes on when it is told to.
+#[test]
+fn a_plan_that_is_stopped_stays_at_a_point_that_was_passed_without_a_position() {
+    for (mut flight, _) in on_final().into_iter().step_by(2) {
+        flight.look();
+        flight.command(&PlanCommand::GoMissed);
+        flight.command(&PlanCommand::Stop);
+        let _outcome = flight.step();
+        flight.at = LatLon::new(4.05, 0.0);
+        assert!(!flight.step().active_changed);
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+        flight.command(&PlanCommand::GoOn);
+        let _outcome = flight.step();
+        assert_eq!(flight.plan.active().unwrap().leg().role(), FixRole::Missed);
+    }
+}
+
 /// The line of its first leg is the published one, whether the crew has asked for it before or after the plan
 /// knew where the aircraft is.
 #[test]
