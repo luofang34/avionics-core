@@ -34,4 +34,5 @@ arithmetic_side_effects = "deny"
 
 [dependencies]
 avionics-base = { path = "../avionics-base" }
+libm = { workspace = true }
 serde = { version = "1", default-features = false, features = ["derive"] }

@@ -9,7 +9,7 @@ use crate::MissedApproach;
 use crate::leg::PlanLeg;
 
 /// From AAAA along these legs, the first of which is active.
-fn departure(legs: &[ProcedureLeg]) -> Flight {
+pub(crate) fn departure(legs: &[ProcedureLeg]) -> Flight {
     let mut plan = Small::new(RULES, UnitNumber::ONLY);
     let loaded = procedure(ProcedureKind::Departure, "AAAA", "KEY");
     plan.change(NOWHERE, |plan, numbers| {
@@ -21,7 +21,7 @@ fn departure(legs: &[ProcedureLeg]) -> Flight {
 }
 
 /// A leg of the kind `code` at or from the fix `ident` twelve miles to the north.
-fn coded(code: Code, ident: &str) -> ProcedureLeg {
+pub(crate) fn coded(code: Code, ident: &str) -> ProcedureLeg {
     let there = fix(ident, 0.2);
     let given = Given {
         fix: Some(Fix {
