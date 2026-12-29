@@ -5,6 +5,9 @@
 //! A departure or an arrival has two ends to choose, and the avionics choose one, the transition.
 //! So each runway that has legs of its own is a procedure of its own, all of one title.
 
+#[cfg(test)]
+mod tests;
+
 use alloc::borrow::ToOwned;
 use alloc::format;
 use alloc::string::String;
@@ -50,7 +53,7 @@ impl Head<'_> {
 
 /// The procedures of `airport`: departures, arrivals, then approaches, each by title and runway.
 /// Behind them how many there are that nobody can choose: approaches without a final segment, and
-/// what is for runways that the file does not have.
+/// departures and arrivals for each runway that the file does not have.
 pub(super) fn of_airport<'a>(
     published: &'a PublishedLegs,
     airport: &str,
@@ -59,14 +62,21 @@ pub(super) fn of_airport<'a>(
     let mut lost: usize = 0;
     for name in published.of_airport(airport) {
         let branches = published.branches(name);
-        let before = heads.len();
-        match name.kind() {
-            ProcedureKind::Approach => heads.extend(approach(published, name, &branches)),
-            _ => heads.extend(routes(published, name, &branches)),
-        }
-        if heads.len() == before {
-            lost = lost.wrapping_add(1);
-        }
+        let left_out = match name.kind() {
+            ProcedureKind::Approach => {
+                let head = approach(published, name, &branches);
+                let is_lost = head.is_none();
+                heads.extend(head);
+                usize::from(is_lost)
+            }
+            _ => {
+                let ends = ends(published, name, &branches);
+                let ways = transitions(&branches);
+                heads.extend(ends.iter().flatten().map(|end| route(name, end, &ways)));
+                ends.iter().filter(|end| end.is_none()).count()
+            }
+        };
+        lost = lost.wrapping_add(left_out);
     }
     let order = |head: &Head<'_>| (head.kind as u8, head.title.clone(), head.key.clone());
     heads.sort_by_cached_key(order);
@@ -105,7 +115,7 @@ pub(super) fn chosen<'a>(
         ProcedureKind::Approach if end.is_some() || !has_final(&branches) => return None,
         ProcedureKind::Approach => None,
         _ => {
-            let mut ends = ends(published, name, &branches).into_iter();
+            let mut ends = ends(published, name, &branches).into_iter().flatten();
             ends.find(|(own, _)| own.as_deref() == end)?.1
         }
     };
@@ -140,63 +150,64 @@ fn has_final(branches: &[Branch<'_>]) -> bool {
     branches.iter().any(|branch| branch.phase == COMMON_PHASE)
 }
 
-/// A departure or an arrival, once for each runway.
-fn routes<'a>(
-    published: &PublishedLegs,
-    name: ProcedureName,
-    branches: &[Branch<'a>],
-) -> Vec<Head<'a>> {
-    let ends = ends(published, name, branches);
-    let heads = ends.into_iter().map(|(runway, _)| Head {
-        key: match &runway {
+/// A departure or an arrival for one runway or for all.
+fn route<'a>(name: ProcedureName, (runway, _): &End<'a>, transitions: &[&'a str]) -> Head<'a> {
+    Head {
+        key: match runway {
             Some(end) => format!("{}{RUNWAY_MARK}{end}", name.ident()),
             None => name.ident().to_owned(),
         },
         title: name.ident().to_owned(),
         kind: name.kind(),
-        runway,
+        runway: runway.clone(),
         guidance: ApproachGuidance::Lnav,
-        transitions: transitions(branches),
-    });
-    heads.collect()
+        transitions: transitions.to_vec(),
+    }
 }
 
-/// The runway ends a departure or an arrival is flown from or to. None at all where it has legs
-/// for runways only, and the file has no such runways.
+/// The runway ends a departure or an arrival is flown from or to. None in the place of one that the
+/// file does not have: a procedure can outlive the name of its runway.
 fn ends<'a>(
     published: &PublishedLegs,
     name: ProcedureName,
     branches: &[Branch<'a>],
-) -> Vec<End<'a>> {
+) -> Vec<Option<End<'a>>> {
     let own = branches
         .iter()
         .filter(|branch| branch.phase == RUNWAY_PHASE);
     let mut own = own.map(|branch| branch.ident).peekable();
     if own.peek().is_none() {
-        return Vec::from([(None, None)]);
+        return Vec::from([Some((None, None))]);
     }
     own.flat_map(|branch| {
         let has = |end: &str| published.has_runway(name, end);
-        let ends = served(branch, has).into_iter();
-        ends.map(move |end| (end, Some(branch)))
+        let served = served(branch, has).into_iter();
+        let mut ends: Vec<_> = served.map(|end| Some((end, Some(branch)))).collect();
+        if ends.is_empty() {
+            ends.push(None);
+        }
+        ends
     })
     .collect()
 }
 
-/// The runway ends that a `branch` is for: `RW04L` for one, `RW04B` for all that lie side by side
-/// and the airport `has`, and `ALL` for every runway.
+/// The runway ends that a `branch` is for, of those that the airport `has`: `RW04L` for one, `RW04B`
+/// for all that lie side by side, and `ALL` for every runway.
 fn served(branch: &str, has: impl Fn(&str) -> bool) -> Vec<Option<String>> {
     let Some(end) = branch.strip_prefix("RW") else {
         return Vec::from([None]);
     };
-    if let Some(number) = end.strip_suffix('B') {
-        let sides = SIDES.iter().map(|side| format!("{number}{side}"));
-        return sides.filter(|end| has(end)).map(Some).collect();
-    }
-    // `RW7` is there for runway 07.
-    let is_short = end.chars().take_while(char::is_ascii_digit).count() == 1;
-    let nought = if is_short { "0" } else { "" };
-    Vec::from([Some(format!("{nought}{end}"))])
+    let ends = match end.strip_suffix('B') {
+        Some(number) => SIDES.map(|side| format!("{number}{side}")).to_vec(),
+        None => {
+            // `RW7` is there for runway 07.
+            let is_short = end.chars().take_while(char::is_ascii_digit).count() == 1;
+            let nought = if is_short { "0" } else { "" };
+            Vec::from([format!("{nought}{end}")])
+        }
+    };
+    let ends = ends.into_iter().filter(|end| has(end));
+    ends.map(Some).collect()
 }
 
 fn transitions<'a>(branches: &[Branch<'a>]) -> Vec<&'a str> {
