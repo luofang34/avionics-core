@@ -117,6 +117,7 @@ fn the_crew_goes_down_at_once_past_what_lies_before() {
     let ends: Vec<_> = path.profile(&flown, wanted).ends().collect();
     let why = Unfit::PassedOver;
     assert_eq!(ends[1], AtEnd::Unfit { ft: 9_000.0, why });
+    assert!(descent.has_begun);
     // On the way the line stays where it is.
     let later = path
         .step(&flown, &aircraft(0.75, 12_000.0), wanted)
@@ -126,6 +127,14 @@ fn the_crew_goes_down_at_once_past_what_lies_before() {
     path.choose_angle(two, 2.0).unwrap();
     let steeper = path.step(&flown, &here, wanted).unwrap();
     assert_eq!((steeper.crossing.leg, steeper.is_direct), (two, true));
+    // What is chosen for another one ends it.
+    let mut other = path;
+    other.choose_angle(id(&flown, 1), 3.0).unwrap();
+    let first = other.step(&flown, &here, wanted).unwrap();
+    assert_eq!(
+        (first.is_direct, first.crossing.leg),
+        (false, id(&flown, 1))
+    );
     // Behind it the plan goes on as ever.
     activate(&mut flown, 3, NOWHERE);
     let behind = path.step(&flown, &aircraft(2.5, 3_000.0), wanted).unwrap();
@@ -169,7 +178,50 @@ fn what_cannot_be_flown_direct_down_to_is_refused_and_changes_nothing() {
     };
     let refused = path.fly_direct(one, &flown, &fast, wanted);
     assert_eq!(refused, Err(DescentRefusal::TooSteep));
+    let kt = fast.ground_kt;
+    for (ft, is_done) in [(11_520.0, false), (11_480.0, true)] {
+        let aircraft = Aircraft {
+            ground_kt: kt,
+            ..aircraft(near_it, ft)
+        };
+        let done = path.clone().fly_direct(one, &flown, &aircraft, wanted);
+        assert_eq!(done.is_ok(), is_done, "{ft}");
+    }
     path.fly_direct(one, &flown, &just, wanted).unwrap();
+}
+
+/// The top lies at the aircraft itself, by a hair before or behind it.
+#[test]
+fn a_descent_at_once_has_begun_from_any_height() {
+    let flown = north(&[(2, 3_000.0)]);
+    for step in 0..200 {
+        let here = aircraft(0.5, 3_100.0 + 45.7 * f64::from(step));
+        let mut path = path();
+        path.fly_direct(id(&flown, 2), &flown, &here, wanted)
+            .unwrap();
+        assert!(path.step(&flown, &here, wanted).unwrap().has_begun);
+        // It has begun for good, as any other.
+        let lower = Aircraft {
+            altitude_ft: here.altitude_ft.map(|ft| ft - 50.0),
+            ..here
+        };
+        let _descent = path.step(&flown, &here, wanted).unwrap();
+        let descent = path.step(&flown, &lower, wanted).unwrap();
+        assert!(descent.has_begun || descent.top_s.unwrap() > RULES.begins_again_s);
+    }
+}
+
+#[test]
+fn what_is_chosen_before_the_flight_stays() {
+    let mut flown = small();
+    set(&mut flown, 2, 3_000.0);
+    let two = id(&flown, 2);
+    let here = aircraft(0.5, 9_000.0);
+    let mut path = path();
+    path.choose_angle(two, 4.0).unwrap();
+    assert_eq!(path.step(&flown, &here, wanted), Err(NoDescent::NoCrossing));
+    activate(&mut flown, 1, NOWHERE);
+    assert_eq!(angle(&mut path, &flown, &here), 4.0);
 }
 
 /// The altitude that the crew gives with a direct course counts, in the plan and outside it.

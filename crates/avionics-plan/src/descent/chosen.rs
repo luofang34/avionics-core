@@ -33,6 +33,7 @@ pub enum DescentRefusal {
 
 impl DescentPath {
     /// Gives the path to the crossing at the end of `leg` this angle, degrees below the horizon.
+    /// What was chosen for another one is forgotten, and a descent to that at once ends.
     ///
     /// # Errors
     ///
@@ -96,14 +97,15 @@ impl DescentPath {
             is_direct: true,
         });
         let profile = path.profile(flown, wanted);
-        let mut ahead = ways(flown, aircraft.at, &profile).map_err(DescentRefusal::NoPath)?;
+        let at = aircraft.place();
+        let mut ahead = ways(flown, at, &profile).map_err(DescentRefusal::NoPath)?;
         let ahead = ahead.find(|ahead| ahead.crossing.leg == leg);
         let ahead = ahead.ok_or(DescentRefusal::NoCrossing)?;
         let why = |why| Err(DescentRefusal::NoPath(why));
         if let Some(gap) = ahead.gap {
             return why(NoDescent::Gap(gap));
         }
-        if aircraft.at.is_none() {
+        if at.is_none() {
             return why(NoDescent::NoPlace);
         }
         let Some(altitude_ft) = aircraft.altitude_ft.filter(|ft| ft.is_finite()) else {
@@ -114,6 +116,8 @@ impl DescentPath {
             return Err(DescentRefusal::TooSteep);
         }
         path.choose_angle(leg, angle_deg(above_ft, ahead.nm))?;
+        // It begins where the aircraft is.
+        path.begun = Some(leg);
         *self = path;
         Ok(())
     }
@@ -137,12 +141,13 @@ impl DescentPath {
         wanted: impl Fn(&PlanLeg) -> Option<f64>,
     ) {
         let is_ahead = |chosen: &Chosen| {
-            let active = flown.active()?;
-            if active.leg().id() == chosen.leg {
+            let active = flown.active();
+            if let Some(active) = active.filter(|active| active.leg().id() == chosen.leg) {
                 return wanted(active.leg());
             }
             let place = flown.plan().place_of(chosen.leg)?;
-            let is_later = flown.active_place()? < place;
+            // Before a leg is flown all of them are.
+            let is_later = active.is_none() || flown.active_place()? < place;
             wanted(flown.plan().legs().get(place).filter(|_| is_later)?)
         };
         self.chosen = self.chosen.filter(|chosen| is_ahead(chosen).is_some());

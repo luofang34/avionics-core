@@ -6,7 +6,8 @@
 //! the deck says with a function that is asked for each leg; in a missed approach and at the
 //! beginning of the plan there are none. The path has a usual angle, or that of the crew. Where
 //! the crossing before is too near for it, the path is the line between the two, up to the
-//! steepest angle.
+//! steepest angle. That stays so when the crossing before is passed. Else nothing that is behind
+//! counts, nor what the crew leaves out by flying direct to a later point.
 //!
 //! Altitudes are those that the altimeter shows. The way is that along the legs; a corner that is
 //! still ahead counts as if it was flown to its point, which is a little longer than the turn.
@@ -38,7 +39,8 @@ pub struct DescentRules {
     pub usual_deg: f64,
     /// No path is steeper, degrees below the horizon.
     pub steepest_deg: f64,
-    /// Nor does any need a greater rate of descent, feet per minute.
+    /// The aircraft comes down no faster, feet per minute. A crossing for which it had to is out of
+    /// reach, though its path may be flown at a lower speed.
     pub fastest_fpm: f64,
     /// Farther than this above the steepest path, feet, the aircraft cannot come down to the
     /// crossing any more. Once that is so it can again only on that path. It keeps the last bit
@@ -78,7 +80,8 @@ pub struct Descent {
     pub top_nm: f64,
     /// The time to there, seconds. None while the speed over the ground is not known.
     pub top_s: Option<f64>,
-    /// The aircraft has come to the path. That stays so until the path lies well ahead again.
+    /// The aircraft has come to the path. That stays so until the path lies well ahead again, and
+    /// while its speed over the ground is not known.
     pub has_begun: bool,
     /// How far the aircraft is above the crossing, feet. Below nothing where it is lower.
     pub above_crossing_ft: f64,
@@ -110,7 +113,7 @@ pub enum NoDescent {
     NoPlace,
     /// It is not known how high the aircraft is.
     NoAltitude,
-    /// The aircraft is too high to come down to this one, and there is none behind it.
+    /// The aircraft is too high to come down to this one, and to none behind it a way is known.
     Unable(Crossing),
 }
 
@@ -152,6 +155,12 @@ fn feet_per_nm_at(fpm: f64, ground_kt: f64) -> f64 {
 }
 
 impl Aircraft {
+    /// Where it is, if that is a place at all.
+    fn place(&self) -> Option<LatLon> {
+        let is_place = |at: &LatLon| at.lat_deg.is_finite() && at.lon_deg.is_finite();
+        self.at.filter(is_place)
+    }
+
     /// Over the ground, where it moves at all.
     fn moves_kt(&self) -> Option<f64> {
         self.ground_kt.filter(|kt| kt.is_finite() && *kt > 0.0)
@@ -196,6 +205,7 @@ impl DescentPath {
         (self.begun, self.unable) = match &descent {
             Ok(descent) => (begun, descent.unable),
             Err(NoDescent::Unable(crossing)) => (None, Some(crossing.leg)),
+            Err(NoDescent::NoCrossing | NoDescent::Passed) => (None, None),
             // Nothing else is known, as while the place is lost for a moment.
             Err(_) => (self.begun, self.unable),
         };
@@ -211,15 +221,17 @@ impl DescentPath {
         let profile = self.profile(flown, wanted);
         let mut unable = None;
         let mut found: Option<Descent> = None;
-        for it in ways(flown, aircraft.at, &profile)? {
+        let at = aircraft.place();
+        for it in ways(flown, at, &profile)? {
             if let Some(found) = found {
                 let next = Some(it.crossing);
                 return Ok(Descent { next, ..found });
             }
             if let Some(leg) = it.gap {
-                return Err(NoDescent::Gap(leg));
+                let why = unable.map_or(NoDescent::Gap(leg), NoDescent::Unable);
+                return Err(why);
             }
-            aircraft.at.ok_or(NoDescent::NoPlace)?;
+            at.ok_or(NoDescent::NoPlace)?;
             let altitude_ft = aircraft.altitude_ft.filter(|ft| ft.is_finite());
             let above_ft = altitude_ft.ok_or(NoDescent::NoAltitude)? - it.crossing.ft;
             if self.can_reach(flown, &it, above_ft, aircraft) {

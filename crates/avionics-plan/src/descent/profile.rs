@@ -6,7 +6,7 @@ use avionics_base::memory::List;
 
 use super::super::figures::LegFigures;
 use super::super::leg::{Part, PlanLeg};
-use super::super::navigation::Navigation;
+use super::super::navigation::{ActiveLeg, Navigation};
 use super::super::numbers::LegId;
 use super::chosen::Chosen;
 use super::{DescentPath, angle_deg, feet_per_nm, has_way};
@@ -33,7 +33,8 @@ impl Crossing {
     }
 }
 
-/// Why an altitude is left out of the path.
+/// Why an altitude is left out of the path. The first one ahead never is by what lies behind: whether
+/// it can be reached, the aircraft shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Unfit {
     /// It is above the one before it. A departure climbs, so that its altitudes count only among
@@ -72,6 +73,8 @@ struct Row {
     nm: f64,
     /// Its length is not known.
     is_gap: bool,
+    /// At its end the aircraft flies round a hold, before the plan goes on.
+    is_held: bool,
     /// No path lies higher here, feet: the crossing before.
     most_ft: f64,
 }
@@ -103,9 +106,30 @@ struct Before {
     nm: f64,
     /// Its length is known.
     is_whole: bool,
+    /// All of it is behind the aircraft.
+    is_behind: bool,
 }
 
 impl Before {
+    /// Nothing.
+    const NONE: Self = Self {
+        last: None,
+        nm: 0.0,
+        is_whole: true,
+        is_behind: false,
+    };
+
+    /// The leg that comes now is the active one. Flown direct to, it begins at the aircraft.
+    fn left_behind(self, active: &ActiveLeg) -> Self {
+        if active.from_leg().is_none() {
+            return Self::NONE;
+        }
+        Self {
+            is_behind: true,
+            ..self
+        }
+    }
+
     fn gone(mut self, figures: &LegFigures, is_gap: bool) -> Self {
         self.nm += figures.nm.unwrap_or(0.0);
         self.is_whole &= !is_gap;
@@ -134,16 +158,19 @@ impl DescentPath {
         let direct = self.chosen.filter(|chosen| chosen.is_direct);
         let direct = direct.and_then(|chosen| plan.place_of(chosen.leg));
         let mut rows = List::new();
-        let mut before = Before {
-            last: None,
-            nm: 0.0,
-            is_whole: true,
-        };
+        let mut before = Before::NONE;
         for (place, (leg, figures)) in plan.legs().iter().zip(plan.figures()).enumerate() {
             // It may have an altitude of its own, flown direct to.
             let active = flown.active().filter(|_| now == Some(place));
-            let leg = active.map_or(leg, |active| active.leg());
+            // The leg of the plan: a hold is still ahead of whoever flies direct to its fix.
             let is_gap = figures.is_gap || !has_way(leg);
+            let is_held = active.is_some() && flown.first_ahead() == Some(place);
+            before = active.map_or(before, |active| before.left_behind(active));
+            let leg = active.map_or(leg, |active| active.leg());
+            if leg.is_missed() {
+                // It climbs, and what comes behind it is come down to anew.
+                before = Before::NONE;
+            }
             before = before.gone(&figures, is_gap);
             let is_passed = direct.is_some_and(|direct| place < direct);
             let end = match of(leg, &wanted) {
@@ -165,15 +192,16 @@ impl DescentPath {
             if let AtEnd::Crossing(Crossing { ft, .. }) = end {
                 before = Before {
                     last: Some((ft, leg.part())),
-                    nm: 0.0,
-                    is_whole: true,
+                    ..Before::NONE
                 };
             }
+            before.is_whole &= !is_held;
             let row = Row {
                 leg: leg.id(),
                 end,
                 nm: figures.nm.unwrap_or(0.0),
                 is_gap,
+                is_held,
                 most_ft,
             };
             // It has as many places as the plan.
@@ -219,17 +247,19 @@ impl DescentPath {
         let Some(from_ft) = before.before_ft(leg.part()) else {
             return Ok(own);
         };
-        if ft > from_ft {
-            return Err(Unfit::Climbs);
-        }
-        if !before.is_whole {
-            return Ok(own);
-        }
-        let straight = angle_deg(from_ft - ft, before.nm);
-        if from_ft > ft && straight > self.rules.steepest_deg {
-            return Err(Unfit::TooSteep);
-        }
-        Ok(if from_ft > ft { own.max(straight) } else { own })
+        let line = if ft > from_ft {
+            Err(Unfit::Climbs)
+        } else if ft == from_ft || !before.is_whole {
+            Ok(own)
+        } else {
+            let straight = angle_deg(from_ft - ft, before.nm);
+            let is_steep = straight > self.rules.steepest_deg;
+            (!is_steep)
+                .then_some(own.max(straight))
+                .ok_or(Unfit::TooSteep)
+        };
+        // The angle stays when the crossing before is passed.
+        line.or_else(|why| before.is_behind.then_some(own).ok_or(why))
     }
 }
 
@@ -244,16 +274,22 @@ fn of(leg: &PlanLeg, wanted: impl Fn(&PlanLeg) -> Option<f64>) -> Option<f64> {
 
 /// Gives the ends without an altitude that of the path which goes on from there.
 fn fill_between(rows: &mut [Row]) {
-    // The altitude at the end of the leg before, and how steeply it goes down.
-    let mut behind: Option<(f64, f64)> = None;
+    // The altitude at the end of the leg before, and the crossing to which it goes down.
+    let mut behind: Option<(f64, Crossing)> = None;
     for row in rows.iter_mut().rev() {
+        behind = behind.filter(|_| !row.is_held);
         match (row.end, behind) {
-            (AtEnd::Crossing(it), _) => behind = Some((it.ft, feet_per_nm(it.angle_deg))),
-            (AtEnd::Nothing, Some((ft, _))) => row.end = AtEnd::Between(ft.min(row.most_ft)),
+            (AtEnd::Crossing(it), _) => behind = Some((it.ft, it)),
+            (AtEnd::Nothing, Some((ft, to))) => {
+                // A lower one that is behind does not bind it.
+                let is_bound = row.most_ft >= to.ft;
+                let most_ft = if is_bound { row.most_ft } else { f64::INFINITY };
+                row.end = AtEnd::Between(ft.min(most_ft));
+            }
             _ => {}
         }
         behind = behind.filter(|_| !row.is_gap);
-        behind = behind.map(|(ft, slope)| (ft + row.nm * slope, slope));
+        behind = behind.map(|(ft, to)| (ft + row.nm * feet_per_nm(to.angle_deg), to));
     }
 }
 
@@ -280,11 +316,11 @@ impl<const LEGS: usize> Profile<LEGS> {
         self.active
     }
 
-    /// The legs from `place` on.
+    /// What is flown from `place` on: the legs, or first the hold at the end of the active one.
     pub(super) fn from(&self, place: usize) -> impl Iterator<Item = Step> + '_ {
         let rows = self.rows.iter().skip(place);
         rows.map(|row| Step {
-            crossing: row.end.crossing(),
+            crossing: row.end.crossing().filter(|_| !row.is_held),
             nm: row.nm,
             gap: row.is_gap.then_some(row.leg),
         })
