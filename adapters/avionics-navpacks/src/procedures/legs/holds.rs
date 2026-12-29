@@ -4,11 +4,13 @@
 //!
 //! The record has the figure of the chart and not whose variation is in it. A hold is turned like
 //!
-//! 1. the range that its fix is, on an approach that is flown by a radio station of any kind, and
+//! 1. the localizer of its approach, where its fix is a range on the line of that, and it has the
+//!    figure of the localizer down to the tenth of a degree,
+//! 2. the range that its fix is, on an approach that is flown by a radio station of any kind, and
 //!    at the end of any missed approach that shares the hold with one of these,
-//! 2. the leg that comes to its fix, where the hold lies on the line of that leg,
-//! 3. the final course, where it lies on the line of that,
-//! 4. and by the compass at the airport in all other places.
+//! 3. the leg that comes to its fix, where the hold lies on the line of that leg,
+//! 4. the final course, where it lies on the line of that,
+//! 5. and by the compass at the airport in all other places.
 //!
 //! No rule of the standard for this is known here. In the file the places of the fixes speak for
 //! this one, and with it a hold that ends missed approaches has one direction on all of them, where
@@ -16,6 +18,10 @@
 //! and turned by the compass none does. Of those that only approaches by satellites have, about as
 //! many lie on one the one way as the other. Where a hold at a range begins an approach by
 //! satellites, the way on from it speaks for the compass.
+//!
+//! Where a hold has the figure of a localizer, approaches by the range have it with another figure,
+//! and by both it leads the same way. A whole degree can be the figure of either, and then only a
+//! chart could tell.
 
 #[cfg(test)]
 mod tests;
@@ -30,7 +36,11 @@ use super::places::Places;
 /// Two courses that differ by no more than this are of one line, degrees. Charts round to a whole one.
 const SAME_LINE_DEG: f64 = 0.5;
 
-/// The holds at ranges that approaches by radio have.
+/// The farthest that a range lies beside the line of a localizer that it stands on, nautical miles.
+/// Basis: assumed, about the width of the course near the runway.
+const ON_LOCALIZER_NM: f64 = 0.1;
+
+/// The holds at ranges that approaches by radio have, but for those along a localizer.
 #[derive(Debug, Clone, Default)]
 pub(super) struct HeldByRadio(BTreeSet<Held>);
 
@@ -45,9 +55,15 @@ struct Held {
 impl HeldByRadio {
     /// Takes the holds among the records `legs` of an approach, whose missed approach point is that
     /// of the record `last`.
-    pub(super) fn take<'a>(&mut self, last: Option<&[u8]>, legs: impl Iterator<Item = &'a [u8]>) {
-        if last.is_some_and(is_by_radio) {
-            self.0.extend(legs.filter_map(Held::at_range));
+    pub(super) fn take<'a>(
+        &mut self,
+        last: Option<&[u8]>,
+        legs: impl Iterator<Item = &'a [u8]>,
+        places: &Places,
+    ) {
+        if let Some(last) = last.filter(|last| is_by_radio(last)) {
+            let by_range = legs.filter(|leg| !is_along_localizer(leg, last, places));
+            self.0.extend(by_range.filter_map(Held::at_range));
         }
     }
 }
@@ -86,6 +102,9 @@ pub(super) fn variation_deg(
             off_deg.min(180.0 - off_deg) <= SAME_LINE_DEG
         })
     };
+    if let Some(last) = last.filter(|last| is_along_localizer(hold, last, places)) {
+        return of_its_station(last, places);
+    }
     let ends_missed = text(hold, 47, 49) == "HM";
     let is_by_range =
         |held| last.is_some_and(is_by_radio) || ends_missed && by_radio.0.contains(&held);
@@ -95,6 +114,48 @@ pub(super) fn variation_deg(
     let to_it = before.filter(|leg| fix(leg) == fix(hold));
     let line = to_it.filter(is_on_line).or(last.filter(is_on_line));
     line.and_then(|line| of_its_station(line, places))
+}
+
+/// Whether the figure of the `hold` at a range is that of the localizer which the record `last` of
+/// the missed approach point names.
+fn is_along_localizer(hold: &[u8], last: &[u8], places: &Places) -> bool {
+    let from_localizer = direction(between(last, 62, 66));
+    let figure = direction(between(hold, 70, 74)).filter(|tenths| tenths % 10.0 > 0.5);
+    let is_its_figure = figure
+        .zip(from_localizer)
+        .is_some_and(|(figure, from_localizer)| {
+            // Both are whole tenths, and the hold can lead either way.
+            (figure - from_localizer).abs() % 1_800.0 < 0.5
+        });
+    is_its_figure && stands_on_localizer(hold, last, places) == Some(true)
+}
+
+/// Whether the range where the `hold` is stands on the line from the localizer to the missed
+/// approach point.
+fn stands_on_localizer(hold: &[u8], last: &[u8], places: &Places) -> Option<bool> {
+    if between(last, 78, 80) != b"PI" {
+        return None;
+    }
+    let airport = between(last, 6, 10).try_into().ok()?;
+    let place = |section: &[u8], ident, region: &[u8]| {
+        places.fix(
+            section.try_into().ok()?,
+            ident,
+            region.try_into().ok()?,
+            airport,
+        )
+    };
+    let at_fix = |leg| {
+        place(
+            between(leg, 36, 38),
+            between(leg, 29, 34),
+            between(leg, 34, 36),
+        )
+    };
+    let localizer = place(b"PI", between(last, 50, 54), between(last, 54, 56))?;
+    let line_deg = localizer.course_deg(at_fix(last)?);
+    let range = Held::at_range(hold).and_then(|_| at_fix(hold))?;
+    Some(range.about(localizer, line_deg).across_nm.abs() <= ON_LOCALIZER_NM)
 }
 
 /// Whether an approach with this record of its missed approach point is flown by a radio station.

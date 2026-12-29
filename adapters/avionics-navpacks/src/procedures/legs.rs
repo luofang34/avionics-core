@@ -126,7 +126,7 @@ impl PublishedLegs {
         for name in read.procedures.keys().copied() {
             // One without the point is an error to who asks for it.
             let last = read.missed_point(name).ok().flatten();
-            held_by_radio.take(last, read.records_of(name));
+            held_by_radio.take(last, read.records_of(name), &read.places);
         }
         read.held_by_radio = held_by_radio;
         Ok(read)
