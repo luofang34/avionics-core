@@ -213,13 +213,9 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 12] {
+    pub(super) fn missing(&self) -> [Asked; 11] {
         let descent = self.descent;
         [
-            (
-                self.course_capture == CourseCapture::Near,
-                MissingRule::CourseNearOnly,
-            ),
             (
                 self.radial_ends_with_signal,
                 MissingRule::RadialEndsWithSignal,

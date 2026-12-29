@@ -28,9 +28,6 @@ pub enum MissingRule {
     BackCourseKey,
     /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
     VorApproach,
-    /// A course that is captured near it only
-    /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
-    CourseNearOnly,
     /// A radial that is not armed again when its signal is lost
     /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
     RadialEndsWithSignal,

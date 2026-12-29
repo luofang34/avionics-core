@@ -12,7 +12,7 @@ use super::laws::{AirState, BANK_PER_DEG, ROLL_RATE_DPS, SLOWEST_KT, State};
 use super::reversion::course_of;
 use super::{Autopilot, Situation};
 use crate::inputs::Guide;
-use crate::installation::TurnBank;
+use crate::installation::{CourseCapture, TurnBank};
 use crate::modes::{FRONT_COURSE_WITHIN_DEG, HOLDS_WITHIN_FT, Lateral, Vertical};
 
 /// Half of full scale: one dot.
@@ -58,8 +58,8 @@ impl Autopilot {
         (given && guidance.has_glidepath()).then_some((Lateral::Gps, Vertical::Glidepath))
     }
 
-    /// Captures the armed lateral mode when its course is near: within a dot, or where the
-    /// turn onto it has to begin.
+    /// Captures the armed lateral mode when its course is near: within a dot, or where the turn
+    /// onto it has to begin, if the installation has it captured there.
     pub(super) fn capture_lateral(&mut self, situation: &Situation<'_>, state: &State) {
         let Some(armed) = self.lateral_armed else {
             return;
@@ -97,9 +97,11 @@ impl Autopilot {
             Lateral::BackCourse => shown.course_deg + 180.0,
             _ => shown.course_deg,
         };
+        let is_ahead = situation.of.rules.course_capture == CourseCapture::Ahead;
         let turn = situation.of.banks.onto_course;
         let turn_room = shown
             .beside_nm
+            .filter(|_| is_ahead)
             .is_some_and(|beside| beside.abs() < turn_width_nm(state, course_deg, turn));
         if within_a_dot(situation) || turn_room {
             self.capture_as_lateral(mode);
