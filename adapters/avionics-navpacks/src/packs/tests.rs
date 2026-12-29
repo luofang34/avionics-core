@@ -130,6 +130,25 @@ fn what_only_one_pack_knows_that_one_is_asked() {
     assert_eq!(user, Err(NavDbError::Missing));
 }
 
+/// What the pack of waypoints has lost could have been any of those asked for.
+#[test]
+fn a_search_in_both_says_how_many_entries_were_lost() {
+    let mut entries = ENTRIES;
+    entries[0].1 = 99;
+    let listed = Listed {
+        sha256_hex: None,
+        effective_ymd: None,
+    };
+    let waypoints = Waypoints::read(&packed(&entries, false), &listed).unwrap();
+    let packs = Packs::new(airports(), Some(waypoints));
+    for (asked, lost) in [(&packs, 1), (&both(), 0)] {
+        let (_, how) = idents(|each| asked.named("QQAA", HERE, 9, each));
+        assert_eq!(how.left_out, lost);
+        let (_, how) = idents(|each| asked.starting_with("Q", HERE, 99, each));
+        assert_eq!(how.left_out, lost);
+    }
+}
+
 #[test]
 fn each_pack_keeps_its_own_dates() {
     let mut cycles = Vec::new();
