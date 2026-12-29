@@ -61,13 +61,8 @@ impl Autopilot {
                 // The key of a mode that lost its source has done something in ending the
                 // flashing of that, even where it can do no more.
                 let answers = self.answer_loss(key);
-                let alerted = self.yaw_disconnect.is_some();
                 let done = self.press_with_attitude(key, situation);
-                let silences = !is_deaf && key == Key::Autopilot && alerted && done.is_err();
-                if silences {
-                    self.acknowledge();
-                }
-                if !answers && !silences {
+                if !answers {
                     return done;
                 }
             }

@@ -89,3 +89,19 @@ fn after_it_has_let_go_by_itself_the_key_engages_it_again() {
     assert!(flight.shown().is_engaged);
     assert_eq!(flight.shown().disconnected, None);
 }
+
+/// Nothing in sections 9.1, 9.2 and 10.5 lets the autopilot key end the alert of the yaw damper, and
+/// a key that is refused changes nothing.
+#[test]
+fn a_refused_key_leaves_the_alert_of_the_yaw_damper() {
+    let mut of = FIRST;
+    of.fitted.yaw_damper = true;
+    let mut flight = Flight::of(of);
+    flight.press(Key::YawDamper).unwrap();
+    flight.find_servos(false);
+    assert_eq!(flight.shown().yaw_undamped, alert(0));
+    assert_eq!(flight.press(Key::Autopilot), Err(Refusal::ServosNotReady));
+    assert_eq!(flight.shown().yaw_undamped, alert(0));
+    flight.press(Key::Acknowledge).unwrap();
+    assert_eq!(flight.shown().yaw_undamped, None);
+}
