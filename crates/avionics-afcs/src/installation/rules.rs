@@ -59,6 +59,11 @@ pub struct DescentRules {
     /// It is lost when a display goes dark and another one shows both, but not where it is
     /// [direct](crate::inputs::DescentPath::is_direct).
     pub ends_with_display: bool,
+    /// Where one has led to its altitude and the plan
+    /// [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is armed by itself
+    /// as [`Vertical::Altitude`](crate::modes::Vertical::Altitude) begins there. Otherwise the crew
+    /// presses the key again for each.
+    pub arms_next: bool,
 }
 
 /// What becomes of an [arc](crate::inputs::Plan::arc) of the plan.
@@ -181,7 +186,7 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 8] {
+    pub(super) fn missing(&self) -> [Asked; 9] {
         let descent = self.descent;
         [
             (
@@ -199,6 +204,7 @@ impl Rules {
                 descent.ends_with_display,
                 MissingRule::DescentLostWithDisplay,
             ),
+            (descent.arms_next, MissingRule::NextDescentArmed),
             (self.go_around.is_one_mode, MissingRule::GoAroundAsOne),
             (
                 self.disconnects_with_flight_display,

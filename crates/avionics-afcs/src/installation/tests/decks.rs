@@ -73,6 +73,7 @@ pub(crate) const FIRST: Installation = Installation {
             jump_ft: None,
             lost_when_fast_ft: Some(200.0),
             ends_with_display: false,
+            arms_next: false,
         },
         go_around: GoAround {
             pitch_deg: 7.0,
@@ -228,6 +229,7 @@ pub(super) const SECOND: Installation = Installation {
             jump_ft: Some(200.0),
             lost_when_fast_ft: Some(200.0),
             ends_with_display: true,
+            arms_next: true,
         },
         go_around: GoAround {
             pitch_deg: 7.0,

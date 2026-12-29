@@ -87,8 +87,9 @@ enum Test {
 /// - Nothing follows from the [stall warning](Inputs::stall), the
 ///   [button to steer by hand](Yoke::steering), the [effort of a servo](Servo::effort), the
 ///   [number of an arc](Plan::arc), a [flight display that is dark](Displays::Shared) beside
-///   another one, which [end](DescentPath::end) a descent leads to, and whether it is
-///   [direct](DescentPath::is_direct).
+///   another one, which [end](DescentPath::end) a descent leads to, whether it is
+///   [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on) behind
+///   it.
 /// - [`Event::VectorsToFinal`] changes nothing.
 /// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
 ///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are

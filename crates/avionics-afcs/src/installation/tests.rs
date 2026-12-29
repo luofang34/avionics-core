@@ -44,6 +44,7 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::DescentAfterTime,
         MissingRule::DescentLostByJump,
         MissingRule::DescentLostWithDisplay,
+        MissingRule::NextDescentArmed,
         MissingRule::GoAroundAsOne,
         MissingRule::DisconnectedWithDisplay,
         MissingRule::ToneApart,
@@ -149,7 +150,7 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 11] = [
+    let asked: [(MissingRule, contradictions::Change); 12] = [
         (MissingRule::BankOfTurns, |of| {
             of.banks.along_course = TurnBank::Most(10.0);
         }),
@@ -161,6 +162,9 @@ fn each_way_to_ask_for_a_missing_rule_is_seen() {
         }),
         (MissingRule::ArcOnceLeft, |of| {
             of.rules.arc.ends_when_left = true;
+        }),
+        (MissingRule::NextDescentArmed, |of| {
+            of.rules.descent.arms_next = true;
         }),
         (MissingRule::DisconnectedWithDisplay, |of| {
             of.rules.disconnects_with_flight_display = true;

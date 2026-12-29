@@ -53,6 +53,9 @@ pub enum MissingRule {
     /// A descent that a display ends which goes dark
     /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
     DescentLostWithDisplay,
+    /// A next descent of the plan that is armed by itself where one ends
+    /// ([`arms_next`](super::DescentRules::arms_next)).
+    NextDescentArmed,
     /// A go-around that a key for one axis ends for both
     /// ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
