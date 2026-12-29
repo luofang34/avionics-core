@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 pub use alerts::{AlertTimes, Effort, TestTimes};
 pub use banks::{BankLimits, RollHold, TurnBank};
-pub use fault::{Fault, MissingDescentRule, MissingRule};
+pub use fault::{Fault, MissingRule};
 pub use ranges::{AirspeedOnGround, Range, Ranges, WheelAltitude};
 pub use rules::{
     ArcRules, CourseCapture, DescentMet, DescentRules, GoAround, Rules, SteepestAttitude,

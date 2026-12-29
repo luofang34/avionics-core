@@ -11,7 +11,7 @@ use super::given;
 use crate::inputs::{DescentBar, DescentPath, Displays};
 use crate::installation::tests::decks::FIRST;
 use crate::installation::{DescentMet, Installation};
-use crate::keys::Key;
+use crate::keys::{Key, Refusal};
 use crate::modes::Vertical;
 
 /// How the guide 190-02177-03_b has it in section 7.4.
@@ -314,4 +314,44 @@ fn the_altitude_of_the_last_descent_is_not_captured_again() {
     // The key takes it off, as it does any that is armed.
     flight.press(Key::Descent).unwrap();
     assert_eq!(vertical(&flight), (Vertical::VerticalSpeed, false));
+}
+
+/// 190-02177-03_b, section 7.4: the crew can arm a descent at any time. It is met once nothing bars
+/// it any more.
+#[test]
+fn a_descent_is_armed_while_it_is_barred_where_the_installation_says_so() {
+    let mut of: Installation = FIRST;
+    for (arms, bar, has_path, is_armed) in [
+        (false, DescentBar::EndsAbove, true, false),
+        (true, DescentBar::EndsAbove, true, true),
+        (true, DescentBar::EndsAbove, false, true),
+        (true, DescentBar::TooSteep, true, true),
+        // These do not pass by themselves.
+        (true, DescentBar::ParallelTrack, true, false),
+        (true, DescentBar::TurnedOff, true, false),
+    ] {
+        let case = (arms, bar, has_path);
+        of.rules.descent.is_armed_while_barred = arms;
+        let mut flight = Flight::of(of);
+        flight.inputs = given::with_descent(given::along_plan(0.0), Some(0.0), 1_500.0);
+        flight.press(Key::Navigation).unwrap();
+        let free = flight.inputs.descent;
+        let descent = flight.inputs.descent.as_mut().unwrap();
+        descent.barred = Some(bar);
+        if !has_path {
+            descent.path = None;
+        }
+        let pressed = flight.press(Key::Descent);
+        flight.step();
+        assert_eq!(vertical(&flight), (Vertical::Pitch, is_armed), "{case:?}");
+        if !is_armed {
+            assert_eq!(pressed, Err(Refusal::Descent(bar)), "{case:?}");
+            continue;
+        }
+        fly_for(&mut flight, Duration::from_secs(5));
+        assert_eq!(vertical(&flight), (Vertical::Pitch, true), "{case:?}");
+        flight.inputs.descent = free;
+        flight.step();
+        assert_eq!(vertical(&flight), (Vertical::Descent, false), "{case:?}");
+    }
 }

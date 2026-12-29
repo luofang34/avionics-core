@@ -129,10 +129,15 @@ impl Autopilot {
             return Err(Refusal::DescentOnApproachPath);
         }
         let planned = situation.descent.ok_or(Refusal::NoDescent)?;
-        if let Some(why) = barred(situation).or(planned.barred.map(Refusal::Descent)) {
+        let waits = situation.of.rules.descent.is_armed_while_barred;
+        let bar = planned.barred.filter(|bar| !(waits && bar.can_pass()));
+        if let Some(why) = barred(situation).or(bar.map(Refusal::Descent)) {
             return Err(why);
         }
-        planned.path.ok_or(Refusal::NoDescent)?;
+        // What bars it can keep its path from being told as well.
+        if planned.barred.is_none() {
+            planned.path.ok_or(Refusal::NoDescent)?;
+        }
         // A course that is only armed does not lead along the descent yet.
         if !self.is_along_descent(situation) {
             return Err(Refusal::DescentNotAlongPlan);
@@ -261,9 +266,12 @@ impl Autopilot {
         {
             self.descent_armed = Some(ArmedDescent::InScale);
         }
-        // Near its end the deviation is no longer shown, and there is nothing to follow.
+        // Near its end the deviation is no longer shown, and there is nothing to follow. While
+        // something bars the descent it would be lost at once.
         let above_ft = situation
-            .descent_path()
+            .descent
+            .filter(|descent| descent.barred.is_none())
+            .and_then(|descent| descent.path)
             .and_then(DescentPath::captured_above_ft);
         let (Some(armed), Some(above), true) = (self.descent_armed, above_ft, along) else {
             return false;

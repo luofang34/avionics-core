@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, Installation, MissingDescentRule, MissingRule, Named, Pair};
+use super::{Asked, Installation, MissingRule, Named, Pair};
 
 /// The steepest attitude in which the servos take or keep the controls, either way.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -214,17 +214,10 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 2] {
-        let descent = self.descent;
-        [
-            (
-                descent.is_armed_while_barred,
-                MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
-            ),
-            (
-                self.airspeed_never_leads_away,
-                MissingRule::AirspeedNeverAway,
-            ),
-        ]
+    pub(super) fn missing(&self) -> [Asked; 1] {
+        [(
+            self.airspeed_never_leads_away,
+            MissingRule::AirspeedNeverAway,
+        )]
     }
 }

@@ -24,8 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// One of the [rules for a descent](super::DescentRules) of the plan.
-    Descent(MissingDescentRule),
     /// An airspeed that never leads away from the selected altitude
     /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
     AirspeedNeverAway,
@@ -57,14 +55,6 @@ pub enum MissingRule {
     /// A trim that runs slower or faster by the airspeed
     /// ([`TrimRate::ByAirspeed`](super::TrimRate::ByAirspeed)).
     TrimRateByAirspeed,
-}
-
-/// What an installation can ask for of a descent of the plan and the autopilot does not do yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MissingDescentRule {
-    /// A descent that is armed while something bars it that can pass
-    /// ([`is_armed_while_barred`](super::DescentRules::is_armed_while_barred)).
-    ArmedWhileBarred,
 }
 
 impl core::fmt::Display for Fault {
