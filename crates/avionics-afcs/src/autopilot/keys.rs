@@ -6,7 +6,7 @@ use avionics_base::step::Timer;
 use libm::round;
 
 use super::laws::State;
-use super::modes::{ArmedDescent, held_bank, moved};
+use super::modes::{held_bank, moved};
 use super::{Autopilot, Disconnect, Situation, Test};
 use crate::inputs::Controller;
 use crate::installation::{AirspeedOnGround, Fitted, Range};
@@ -222,7 +222,7 @@ impl Autopilot {
         self.turn_on(state);
         // A descent another mode interrupts waits to be captured again.
         if self.vertical == Vertical::Descent {
-            self.descent_armed = Some(ArmedDescent::Interrupted);
+            self.interrupt_descent();
         }
         let chosen = if self.vertical == mode {
             Vertical::Pitch

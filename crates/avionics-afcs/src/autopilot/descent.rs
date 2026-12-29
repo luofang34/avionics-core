@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! The descent of the plan: when there is one to fly, and what its key does.
 
+use avionics_base::step::{Tick, Timer};
+use serde::{Deserialize, Serialize};
+
 use super::laws::{AirState, State};
 use super::modes::ArmedDescent;
 use super::{Autopilot, Situation};
@@ -11,6 +14,22 @@ use crate::modes::{DESCENT_ROOM_FT, HOLDS_WITHIN_FT, Lateral, Vertical};
 
 /// Above the path a descent is captured from this far, feet: full scale of its deviation.
 const FULL_SCALE_FT: f64 = 500.0;
+
+/// What is remembered of the descent, beside that it is flown or armed.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub(super) struct WayDown {
+    /// How long ago another mode has interrupted it. None where it was armed in another way.
+    interrupted: Option<Timer>,
+}
+
+impl WayDown {
+    /// Counts on to `tick`.
+    pub(super) fn go_on(&mut self, tick: &Tick) {
+        if let Some(since) = &mut self.interrupted {
+            since.step(tick, true);
+        }
+    }
+}
 
 impl DescentBar {
     /// It can pass by itself, and a descent that is armed waits for that.
@@ -109,6 +128,18 @@ impl Autopilot {
         Ok(())
     }
 
+    /// Another mode takes the aircraft off the descent, which waits to be met again.
+    pub(super) fn interrupt_descent(&mut self) {
+        self.descent_armed = Some(ArmedDescent::Interrupted);
+        self.way_down.interrupted = Some(Timer::new());
+    }
+
+    /// The descent was lost. It may be met again, but not where it was just given up.
+    pub(super) fn arm_lost_descent(&mut self) {
+        self.descent_armed = Some(ArmedDescent::Crossing);
+        self.way_down.interrupted = None;
+    }
+
     /// The descent being flown can still be followed. The selected altitude is where it ends
     /// at the latest, so one that is not below the aircraft any more ends it.
     pub(super) fn follows_descent(&self, situation: &Situation<'_>, air: &AirState) -> bool {
@@ -138,12 +169,14 @@ impl Autopilot {
             return false;
         };
         let again = situation.of.rules.descent.met_again;
+        let since = self.way_down.interrupted.as_ref().map(Timer::elapsed);
+        let has_waited = since.zip(again.after).is_none_or(|(is, after)| is >= after);
         let off_ft = above.abs();
         let met = match armed {
             ArmedDescent::InScale => {
                 off_ft < HOLDS_WITHIN_FT || (0.0..=FULL_SCALE_FT).contains(&above)
             }
-            ArmedDescent::Crossing => off_ft < again.within_ft,
+            ArmedDescent::Crossing => has_waited && off_ft < again.within_ft,
             ArmedDescent::Interrupted => {
                 if off_ft >= again.beyond_ft {
                     self.descent_armed = Some(ArmedDescent::Crossing);

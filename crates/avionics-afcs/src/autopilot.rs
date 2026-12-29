@@ -44,6 +44,7 @@ use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
 use checks::{SwitchWatch, Test};
+use descent::WayDown;
 use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
@@ -118,6 +119,8 @@ pub struct Autopilot {
     /// The glide slope or glidepath of the approach waiting to be captured, beside any
     /// descent that leads to it.
     path_armed: Option<Vertical>,
+    /// What is remembered of the descent beside that.
+    way_down: WayDown,
     /// What the modes hold.
     reference: References,
     /// What the director asks for, while it can.
@@ -174,6 +177,7 @@ impl Autopilot {
             altitude_armed: None,
             descent_armed: None,
             path_armed: None,
+            way_down: WayDown::default(),
             reference: References::default(),
             commands: None,
             disconnect: None,
@@ -241,6 +245,7 @@ impl Autopilot {
     /// while nothing follows it.
     fn fly_on(&mut self, tick: &Tick, situation: &Situation<'_>) -> Option<f64> {
         self.go_on_telling(tick);
+        self.way_down.go_on(tick);
         let servos = situation.servos;
         self.go_on_testing(tick, &servos);
         self.watch_trim_switch(tick, &servos);

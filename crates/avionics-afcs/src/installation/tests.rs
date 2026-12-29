@@ -34,7 +34,6 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
         MissingRule::RadialEndsWithSignal,
-        MissingRule::Descent(MissingDescentRule::AfterTime),
         MissingRule::Descent(MissingDescentRule::LostByJump),
         MissingRule::Descent(MissingDescentRule::LostWithDisplay),
         MissingRule::Descent(MissingDescentRule::NextArmed),

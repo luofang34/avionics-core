@@ -213,16 +213,12 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 8] {
+    pub(super) fn missing(&self) -> [Asked; 7] {
         let descent = self.descent;
         [
             (
                 self.radial_ends_with_signal,
                 MissingRule::RadialEndsWithSignal,
-            ),
-            (
-                descent.met_again.after.is_some(),
-                MissingRule::Descent(MissingDescentRule::AfterTime),
             ),
             (
                 descent.jump_ft.is_some(),

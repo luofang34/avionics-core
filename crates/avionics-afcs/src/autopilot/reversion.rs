@@ -10,7 +10,7 @@
 use avionics_base::step::Timer;
 
 use super::laws::State;
-use super::modes::{ArmedDescent, within};
+use super::modes::within;
 use super::{Autopilot, Situation, descent};
 use crate::inputs::Guide;
 use crate::keys::Key;
@@ -131,9 +131,8 @@ impl Autopilot {
         self.vertical = Vertical::Pitch;
         self.reference.pitch_deg = within(situation.of.ranges.pitch_deg, state.pitch_deg);
         self.altitude_armed = state.air.map(|_| Vertical::SelectedCapture);
-        // The descent may be met again, but not where it was just given up.
         if lost == Vertical::Descent && state.air.is_some() && descent::is_ahead(situation) {
-            self.descent_armed = Some(ArmedDescent::Crossing);
+            self.arm_lost_descent();
         }
     }
 
