@@ -432,6 +432,13 @@ fn a_leg_that_is_not_readable_is_named_with_the_reason() {
     );
 }
 
+/// They are most of what is kept for the whole flight.
+#[test]
+fn the_records_take_no_more_room_than_they_need() {
+    let records = published().records;
+    assert_eq!(records.capacity(), records.len());
+}
+
 #[test]
 fn a_file_without_legs_is_refused() {
     assert!(matches!(

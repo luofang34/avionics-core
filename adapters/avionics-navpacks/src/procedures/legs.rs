@@ -105,6 +105,8 @@ impl PublishedLegs {
                 lines: lines().count(),
             });
         }
+        // They stay as they are for the whole flight, and have grown to twice their size at most.
+        read.records.shrink_to_fit();
         Ok(read)
     }
 
