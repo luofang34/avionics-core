@@ -342,10 +342,17 @@ fn ways<'a, const LEGS: usize>(
         nm: nm.unwrap_or(0.0),
         gap: (!is_known).then_some(leg.id()),
     };
+    // Behind the place where it is to be reached the altitude still counts at the end of the leg.
+    let place_nm = first.nm - active.direct().map_or(0.0, |direct| direct.before_nm);
+    let crossing_nm = if place_nm > 0.0 { place_nm } else { first.nm };
     // Beyond its end the crossing there is behind.
-    let is_there = first.nm > 0.0 || at.is_none() || first.gap.is_some();
+    let is_there = crossing_nm > 0.0 || at.is_none() || first.gap.is_some();
     let here = profile.active().filter(|_| is_there);
-    let here = here.map(|crossing| Ahead { crossing, ..first });
+    let here = here.map(|crossing| Ahead {
+        crossing,
+        nm: crossing_nm,
+        ..first
+    });
     let ahead = flown.first_ahead();
     let later = ahead.map(|place| profile.from(place)).into_iter();
     let later = later.flatten().scan(first, |way, step| {

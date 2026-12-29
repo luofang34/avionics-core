@@ -8,7 +8,7 @@ use avionics_base::navdata::NavPoint;
 
 use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation, Waits};
-use crate::altitude::{self, CrewAltitude};
+use crate::altitude::CrewAltitude;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
 use crate::plan::{Along, Plan, Removal, Slot};
@@ -61,7 +61,8 @@ pub enum PlanCommand {
     },
     /// Puts a point on the way of the plan: see [`Plan::insert_along`]. On the leg that is flown it
     /// has to lie ahead of the aircraft, and then it is flown to first, along the same line. An
-    /// altitude that was given with a direct course stays with the point behind it.
+    /// altitude that was given with a direct course stays with the point behind it, where it is then
+    /// to be reached, and not before it any more.
     InsertAlong {
         /// The leg at whose end it is measured.
         of: LegId,
@@ -69,7 +70,8 @@ pub enum PlanCommand {
         nm: f64,
     },
     /// Sets, takes away or gives back the altitude at a leg: see [`Plan::set_altitude`]. On the
-    /// leg that is flown it takes the place of one that was given with a direct course.
+    /// leg that is flown it takes the place of one that was given with a direct course, and a point
+    /// outside the plan that is flown to can have one too.
     SetAltitude {
         /// At which leg.
         leg: LegId,
@@ -126,8 +128,8 @@ enum Change<'a> {
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
     InsertAlong(Along),
-    /// At the leg at this place.
-    SetAltitude(usize, CrewAltitude),
+    /// At the leg at this place. None: at the point outside the plan.
+    SetAltitude(Option<usize>, CrewAltitude),
     Remove(Removal),
     Invert,
     Halt,
@@ -190,7 +192,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 Change::InsertAlong(self.decide_along(*of, *nm, given)?)
             }
             PlanCommand::SetAltitude { leg, altitude } => {
-                Change::SetAltitude(self.plan.check_altitude(*leg, *altitude)?, *altitude)
+                Change::SetAltitude(self.decide_altitude(*leg, *altitude)?, *altitude)
             }
             PlanCommand::RemoveAirway(id) => Change::Remove(self.plan.removal_of_airway(*id)?),
             PlanCommand::Remove(id) => Change::Remove(self.plan.removal(*id)?),
@@ -229,8 +231,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 false
             }
             Change::DirectToLeg(place, direct) => {
-                if let Some(leg) = self.plan.legs().get(place) {
-                    let leg = leg.flown(Some(direct));
+                if let Some(leg) = self.plan.flown(place, Some(direct)) {
                     self.fly_direct(leg, direct, here.at);
                     self.joined_inside = self.is_inside_final(place);
                     self.joined_direct = true;
@@ -303,14 +304,33 @@ impl<const LEGS: usize> Navigation<LEGS> {
         });
     }
 
-    /// Sets the altitude at a leg of the plan, also while that is flown. Its line stays.
-    fn set_altitude(&mut self, place: usize, altitude: CrewAltitude, here: Here) -> bool {
-        if self.active_place() == Some(place) {
-            let active = self.active.as_mut();
-            if let Some(direct) = active.and_then(|active| active.direct.as_mut()) {
-                direct.altitude = None;
+    /// At which place of the plan this leg can have that altitude. None: it is the one outside it.
+    fn decide_altitude(
+        &self,
+        id: LegId,
+        altitude: CrewAltitude,
+    ) -> Result<Option<usize>, PlanRefusal> {
+        let is_flown = self.active().is_some_and(|active| active.leg.id() == id);
+        if !is_flown || self.active_place().is_some() {
+            return self.plan.check_altitude(id, altitude).map(Some);
+        }
+        let is_sound = altitude.is_sound();
+        is_sound.then_some(None).ok_or(PlanRefusal::NotSound)
+    }
+
+    /// Sets the altitude at a leg of the plan, also while that is flown, or at the point outside
+    /// it. Its line stays. Says whether the plan has changed.
+    fn set_altitude(&mut self, place: Option<usize>, altitude: CrewAltitude, here: Here) -> bool {
+        let is_flown = self.active_place() == place;
+        if let Some(active) = self.active.as_mut().filter(|_| is_flown) {
+            active.leg.set_altitude(altitude);
+            if let Some(direct) = &mut active.direct {
+                (direct.altitude, direct.before_nm) = (CrewAltitude::Published, 0.0);
             }
         }
+        let Some(place) = place else {
+            return false;
+        };
         let set = |plan: &mut Plan<LEGS>, _: &mut _| {
             plan.put_altitude(place, altitude);
             Ok(())
@@ -438,7 +458,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
 
 fn check_direct(direct: &Direct, here: &Here) -> Result<(), PlanRefusal> {
     let is_course = direct.course_deg.is_none_or(f64::is_finite);
-    if !is_course || !direct.altitude.is_none_or(altitude::is_sound) {
+    let is_before = direct.before_nm.is_finite() && direct.before_nm >= 0.0;
+    if !is_course || !is_before || !direct.altitude.is_sound() {
         return Err(PlanRefusal::NotSound);
     }
     here.at.map(drop).ok_or(PlanRefusal::NoPosition)

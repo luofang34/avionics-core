@@ -64,14 +64,14 @@ impl<const LEGS: usize> Navigation<LEGS> {
         }
         let new = self.plan.legs().get(place).cloned();
         if let Some((active, new)) = active.zip(new) {
-            let altitude = active.direct.and_then(|direct| direct.altitude);
-            if let Some(limit) = altitude {
+            let altitude = active.direct.map(|direct| direct.altitude);
+            if let Some(altitude) = altitude.filter(|it| *it != CrewAltitude::Published) {
                 let behind = place.saturating_add(1);
-                self.plan.put_altitude(behind, CrewAltitude::Own(limit));
+                self.plan.put_altitude(behind, altitude);
             }
             let direct = active.direct.map(|direct| Direct {
-                altitude: None,
-                ..direct
+                course_deg: direct.course_deg,
+                ..Direct::STRAIGHT
             });
             self.active = Some(ActiveLeg {
                 leg: new.flown(direct),
