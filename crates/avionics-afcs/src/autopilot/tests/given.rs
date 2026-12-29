@@ -43,7 +43,7 @@ fn heads(magnetic_deg: f64) -> Option<Message<Heading>> {
 }
 
 /// Sets how high the aircraft is and how fast it climbs.
-fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
+pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
     let air = AirData {
         airspeed: reads(100.0),
         vertical_speed: reads(vs_fpm),

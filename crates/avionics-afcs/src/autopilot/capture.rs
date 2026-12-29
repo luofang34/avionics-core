@@ -20,6 +20,11 @@ const ONE_DOT: f64 = 0.5;
 const PATH_CAPTURE: f64 = 0.12;
 /// Slower than this the aircraft flies level as far as a capture goes, feet per minute.
 const LEVEL_FPM: f64 = 200.0;
+/// Within this the aircraft is at an altitude, feet.
+const THERE_FT: f64 = 20.0;
+/// A mode that began at an altitude has left it, once so far away, feet. Assumed: farther than a
+/// gust takes the aircraft back again.
+const LEFT_FT: f64 = 30.0;
 /// Seconds before reaching an altitude its capture starts.
 const CAPTURE_LEAD_S: f64 = 10.0;
 /// A turn at the standard rate goes round in two minutes, degrees a second.
@@ -190,14 +195,15 @@ impl Autopilot {
             return;
         };
         let away = target - air.altitude_ft;
-        // A mode the pilot begins at the altitude is to leave it, so it is not held to it.
-        self.began_at_ft = self.began_at_ft.filter(|began| {
-            away.abs() <= HOLDS_WITHIN_FT && (target - began).abs() <= HOLDS_WITHIN_FT
-        });
+        // A mode that the crew begins at the altitude is to leave it, so it is not held to it. One
+        // that begins farther off may be there to reach it.
+        self.began_at_ft = self
+            .began_at_ft
+            .filter(|began| away.abs() <= LEFT_FT && (target - began).abs() < THERE_FT);
         let closing_ft = (air.vs_fpm / 60.0 * CAPTURE_LEAD_S).abs();
         let approaching = away * air.vs_fpm > 0.0 && away.abs() <= closing_ft;
         let level = air.vs_fpm.abs() < LEVEL_FPM;
-        let there = approaching || (level && away.abs() < 20.0);
+        let there = approaching || (level && away.abs() < THERE_FT);
         let leaving = level && self.began_at_ft.is_some();
         if there && !leaving {
             self.reference.altitude_ft = target;
