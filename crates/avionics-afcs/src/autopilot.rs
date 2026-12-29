@@ -44,6 +44,16 @@ use protection::Guard;
 use seen::Seen;
 use situation::{Servos, Situation};
 
+#[cfg(doc)]
+use crate::{
+    inputs::{DescentPath, Displays, Plan},
+    installation::{Installation, MissingRule},
+    keys::{Event, Refusal},
+    shown::{Director, ServoTest, ServosShown, Shown, SpeedShown, TrimShown},
+};
+#[cfg(doc)]
+use avionics_base::readings::{Servo, Yoke};
+
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
 const LONGEST: Duration = Duration::from_secs(1);
@@ -66,6 +76,28 @@ enum Test {
 /// each of these it does what the [`Answer`] says, and takes what is [shown](Self::shown) and what
 /// the [servos are to do](Self::demand). Whether a key would do something, and why not, says
 /// [`can`](avionics_base::command::can).
+///
+/// # What it does not do yet
+///
+/// What an [`Installation`] can ask for and nobody has written stands in [`MissingRule`]. A deck
+/// that sets such a value has its installation refused when it is
+/// [checked](Installation::checked), so it does not fly by other rules than it asked for. What a
+/// deck gives in vain, and looks for in vain, no check can tell it:
+///
+/// - Nothing follows from the [stall warning](Inputs::stall), the
+///   [button to steer by hand](Yoke::steering), the [effort of a servo](Servo::effort), the
+///   [number of an arc](Plan::arc), a [flight display that is dark](Displays::Shared) beside
+///   another one, which [end](DescentPath::end) a descent leads to, and whether it is
+///   [direct](DescentPath::is_direct).
+/// - [`Event::VectorsToFinal`] changes nothing.
+/// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
+///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
+///   [set back](Director::set_back), the effort [in roll](ServosShown::roll_effort) and
+///   [in pitch](ServosShown::pitch_effort), a [test that has failed](ServoTest::Failed) and a
+///   [stuck trim switch](TrimShown::SwitchStuck). None of these is among the causes either, and no
+///   key is refused with [`Refusal::TestFailed`].
+///
+/// Whoever writes a rule takes away what it follows and what it shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Autopilot {
     of: CheckedInstallation,

@@ -20,7 +20,8 @@ pub enum Fault {
 }
 
 /// What an installation can ask for and the autopilot does not do yet. A rule that is written
-/// goes from this list.
+/// goes from this list, and what it reads and shows from the one at the
+/// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
     /// The back course by a key of its own ([`back_course_key`](super::Fitted::back_course_key)).

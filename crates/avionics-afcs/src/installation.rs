@@ -55,6 +55,11 @@ pub struct Fitted {
 }
 
 /// How one aircraft differs from another.
+///
+/// Not every rule that it can ask for is written. One that asks for another is
+/// [refused](Self::checked), and what a deck gives and draws beside its installation without
+/// anything coming of it yet stands at the
+/// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Installation {
     /// What is fitted.
