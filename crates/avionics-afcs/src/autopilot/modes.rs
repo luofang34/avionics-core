@@ -6,8 +6,8 @@ use avionics_base::step::Timer;
 use libm::round;
 use serde::{Deserialize, Serialize};
 
-use super::Autopilot;
 use super::laws::State;
+use super::{Autopilot, Situation};
 use crate::installation::{Range, RollHold};
 use crate::keys::Key;
 use crate::modes::{KEPT_ALTITUDE_STEP_FT, Lateral, Vertical};
@@ -157,6 +157,23 @@ impl Autopilot {
                 reference.ias_kt = within(ranges.airspeed_kt, air.whole_ias_kt);
             }
             _ => {}
+        }
+    }
+
+    /// Ends a go-around that is one mode of both axes for the axis that still flies it, once the
+    /// other one does something else. What comes instead flashes, as nobody asked for it.
+    pub(super) fn end_go_around(&mut self, situation: &Situation<'_>, state: &State) {
+        if !situation.of.rules.go_around.is_one_mode {
+            return;
+        }
+        let rolls = self.lateral == Lateral::GoAround;
+        let climbs = self.vertical == Vertical::GoAround;
+        if rolls && !climbs {
+            self.select_lateral(Lateral::Roll, state);
+            self.flashing.lateral = Some(Timer::new());
+        } else if climbs && !rolls {
+            self.select_vertical(Vertical::Pitch, state);
+            self.flashing.vertical = Some(Timer::new());
         }
     }
 

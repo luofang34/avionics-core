@@ -277,6 +277,7 @@ impl Autopilot {
         self.keep_to_courses(situation, &state);
         self.capture_path(situation, &state);
         self.capture_altitude(situation, &state);
+        self.end_go_around(situation, &state);
         self.forget_approach_left();
         let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
         self.commands = Some(self.fly(situation, &state, turn_deg, gone_by.as_secs_f64()));

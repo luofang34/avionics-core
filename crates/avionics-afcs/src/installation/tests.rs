@@ -48,7 +48,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::Descent(MissingDescentRule::Changed),
         MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
         MissingRule::AirspeedNeverAway,
-        MissingRule::GoAroundAsOne,
         MissingRule::ModesSetBack,
         MissingRule::SlowToldBefore,
         MissingRule::SlowInSomeModes,

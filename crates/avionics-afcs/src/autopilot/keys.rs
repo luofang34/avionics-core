@@ -106,10 +106,11 @@ impl Autopilot {
                 }
             }
             Key::Descent => self.descend(situation, &state)?,
-            Key::Wheel(clicks) => self.wheel(clicks, situation)?,
+            Key::Wheel(clicks) => self.wheel(clicks, situation, &state)?,
             Key::Bank(clicks) => self.turn_bank(clicks)?,
             Key::Protection(_) | Key::Disconnect | Key::Acknowledge | Key::Silence => {}
         }
+        self.end_go_around(situation, &state);
         self.arm_altitude(situation, &state);
         self.forget_approach_left();
         Ok(())
@@ -379,9 +380,18 @@ impl Autopilot {
         self.select_vertical(vertical, state);
     }
 
-    fn wheel(&mut self, clicks: i32, situation: &Situation<'_>) -> Result<(), Refusal> {
+    fn wheel(
+        &mut self,
+        clicks: i32,
+        situation: &Situation<'_>,
+        state: &State,
+    ) -> Result<(), Refusal> {
         if !self.director {
             return Err(Refusal::DirectorOff);
+        }
+        if self.vertical == Vertical::GoAround && situation.of.rules.go_around.is_one_mode {
+            self.select_vertical(Vertical::Pitch, state);
+            return Ok(());
         }
         let clicks = f64::from(clicks);
         self.flashing.reference = Some(Timer::new());

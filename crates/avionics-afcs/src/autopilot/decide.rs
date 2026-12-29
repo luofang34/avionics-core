@@ -58,6 +58,9 @@ impl Autopilot {
             Event::Glide(glide) if situation.of.fitted.glide => self.glide(glide, &situation),
             Event::Glide(_) | Event::VectorsToFinal => {}
         }
+        if let Some(state) = situation.state() {
+            self.end_go_around(&situation, &state);
+        }
         self.look(&situation);
         Answer {
             causes: self.causes(),
