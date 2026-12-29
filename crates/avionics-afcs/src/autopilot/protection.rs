@@ -4,8 +4,7 @@
 
 use core::time::Duration;
 
-use avionics_base::time::STEP;
-use libm::round;
+use avionics_base::step::Tick;
 use serde::{Deserialize, Serialize};
 
 use super::limits::AutopilotLimits;
@@ -140,13 +139,9 @@ impl EnvelopeProtection {
         }
     }
 
-    /// How long the servos have pushed within the window, after `dt_s` seconds. They count in
-    /// steps of [`STEP`]: a look in which no time passes is none.
-    fn pushed(&mut self, dt_s: f64) -> Duration {
-        let steps = round(dt_s / STEP.as_secs_f64()) as u32;
-        for _ in 0..steps {
-            self.window.step(self.push.active());
-        }
+    /// How long the servos have pushed within the window, up to `tick`.
+    fn pushed(&mut self, tick: &Tick) -> Duration {
+        self.window.step(tick, self.push.active());
         self.window.pushed(WINDOW)
     }
 }
@@ -189,7 +184,13 @@ impl Afcs {
 
     /// Pushes back at the edge of the envelope, which only the attitude and the airspeed
     /// together show.
-    pub(super) fn protect(&mut self, situation: &Situation<'_>, state: &State, dt_s: f64) {
+    pub(super) fn protect(
+        &mut self,
+        tick: &Tick,
+        situation: &Situation<'_>,
+        state: &State,
+        dt_s: f64,
+    ) {
         let Some(air) = &state.air else {
             self.protection.release();
             return;
@@ -219,7 +220,7 @@ impl Afcs {
             roll: push_roll(limits, state, was.roll),
             pitch: push_pitch(limits, state, air, low_speed, was.pitch),
         };
-        let levels = guard.pushed(dt_s) >= LEVEL_AFTER && guard.may_level;
+        let levels = guard.pushed(tick) >= LEVEL_AFTER && guard.may_level;
         if levels && self.level(situation, state).is_ok() {
             self.protection.push = EnvelopePush::default();
             self.protection.window.clear();

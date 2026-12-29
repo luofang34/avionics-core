@@ -4,8 +4,8 @@
 //! deck and it say to each other.
 //!
 //! **What flies does not read these types yet.** The [`autopilot`] has types of its own for what
-//! it reads, its keys and its modes, and goes by seconds. None of that stays: a deck builds on the
-//! other modules, which do not change their meaning.
+//! it reads, its keys and its modes. They do not stay: a deck builds on the other modules, which do
+//! not change their meaning.
 //!
 //! A deck chooses among the units, works out what no unit measures, and puts all of it into
 //! [`inputs::Inputs`]. It passes the [keys](keys::Key) on and tells of [events](keys::Event), does

@@ -34,12 +34,19 @@ pub use situation::{
 };
 pub use status::{AutopilotStatus, YawDamperStatus};
 
+use core::time::Duration;
+
+use avionics_base::step::Tick;
+use avionics_base::time::STEP;
 use serde::{Deserialize, Serialize};
 
 pub use heading::SelectedHeading;
 use laws::Laws;
 pub use laws::{BANKED_IN_S, Followed, plan_bank_deg};
 
+/// The laws go on by no more than this. What lies farther apart is an interruption and no
+/// flight.
+const LONGEST: Duration = Duration::from_secs(1);
 /// Seconds a mode change is flashed.
 const FLASH_S: f64 = 10.0;
 /// Seconds the disconnect of the autopilot is flashed.
@@ -165,14 +172,17 @@ pub struct Afcs {
 }
 
 impl Afcs {
-    /// Flies on for `dt_s` seconds. Returns the turn that is left to the `selected` heading,
-    /// degrees; none while nothing follows it, and the turn stays as it is.
+    /// Flies on to `tick`. The first one counts as a [`STEP`]: nobody knows what was before it.
+    /// Returns the turn that is left to the `selected` heading, degrees; none while nothing
+    /// follows it, and the turn stays as it is.
     pub fn step(
         &mut self,
+        tick: &Tick,
         situation: &Situation<'_>,
         selected: SelectedHeading,
-        dt_s: f64,
     ) -> Option<f64> {
+        let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
+        let dt_s = gone_by.as_secs_f64();
         self.count_down(dt_s);
         let servos = situation.servos;
         self.testing = servos.available && situation.uptime_s < PREFLIGHT_TEST_S;
@@ -197,7 +207,7 @@ impl Afcs {
         } else if servos.trim_switch {
             self.disengage();
         }
-        self.protect(situation, &state, dt_s);
+        self.protect(tick, situation, &state, dt_s);
         if !self.director {
             self.commands = None;
             self.limit = None;
