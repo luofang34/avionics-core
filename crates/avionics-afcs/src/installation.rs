@@ -209,4 +209,4 @@ type Pair = (bool, [&'static str; 2]);
 type Asked = (bool, MissingRule);
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

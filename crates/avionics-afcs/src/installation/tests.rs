@@ -8,7 +8,7 @@ use crate::modes::{Vertical, VerticalModes};
 use crate::shown::SetBack;
 
 mod contradictions;
-mod decks;
+pub(crate) mod decks;
 mod spoils;
 
 use decks::{FIRST, SECOND};

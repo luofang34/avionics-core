@@ -341,3 +341,6 @@ impl Autopilot {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

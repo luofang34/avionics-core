@@ -9,7 +9,7 @@ use crate::modes::{Vertical, VerticalModes};
 use crate::shown::SetBack;
 
 /// A deck whose rules are all written.
-pub(super) const FIRST: Installation = Installation {
+pub(crate) const FIRST: Installation = Installation {
     fitted: Fitted {
         level_key: true,
         track_mode: true,
