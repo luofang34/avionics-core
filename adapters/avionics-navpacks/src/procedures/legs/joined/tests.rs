@@ -3,6 +3,7 @@
 use alloc::format;
 use alloc::vec::Vec;
 
+use avionics_base::legs::{LegSpeed, SpeedKind};
 use avionics_base::navdata::AltitudeLimit::{self, At, AtOrAbove, AtOrBelow, Between};
 
 use super::both;
@@ -125,4 +126,43 @@ fn a_hold_keeps_its_own_minimum_where_the_leg_to_it_does_not() {
     for (mark, feet) in [("+", "05000"), ("+", "05500"), (" ", "05000")] {
         assert_eq!(hold(mark, feet), Some(AtOrAbove(4_000.0)), "{mark}{feet}");
     }
+}
+
+/// The speeds at the fix where the way in ends, and at the first fix of the final segment alone.
+fn speeds(way_in: (&str, &str), on_final: (&str, &str)) -> [Option<LegSpeed>; 2] {
+    let of = |branch, sequence| ["QQAA", "F", "L09", branch, sequence];
+    let limit = |role, (kt, mark)| [(42, role), (99, kt), (117, mark)];
+    let mut all = records();
+    all.extend([
+        leg(of("ACHARL", "010"), "CHARLQQPC", "IF", &[]),
+        leg(of("ACHARL", "020"), "ALFAAQQPC", "TF", &limit(" ", way_in)),
+        leg(of("L", "010"), "ALFAAQQPC", "IF", &limit("I", on_final)),
+        leg(of("L", "020"), "RW09 QQPG", "TF", &[(42, "M")]),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let at = |way_in, index: usize| {
+        let legs = procedures.legs("QQAA", "L09", way_in).unwrap().unwrap();
+        legs[index].leg.speed
+    };
+    [at(Some("CHARL"), 1), at(None, 0)]
+}
+
+#[test]
+fn of_two_speeds_at_a_fix_the_lower_one_counts() {
+    let (fast, slow, none) = (("210", "-"), ("180", "-"), ("   ", " "));
+    let told = |kt, kind| Some(LegSpeed { kt, kind });
+    let (at_210, at_180) = (
+        told(210.0, SpeedKind::AtOrBelow),
+        told(180.0, SpeedKind::AtOrBelow),
+    );
+    assert_eq!(speeds(slow, fast), [at_180, at_210]);
+    assert_eq!(speeds(fast, slow), [at_180, at_180]);
+    assert_eq!(speeds(fast, none), [at_210, None]);
+    assert_eq!(speeds(none, fast), [at_210, at_210]);
+    // Of two that name one figure the later says how it is meant.
+    assert_eq!(speeds(("210", " "), fast), [at_210, at_210]);
+    // One that is a least speed does not set the other aside, whichever is the lower.
+    let at_least = ("160", "+");
+    assert_eq!(speeds(at_least, fast)[0], at_210);
+    assert_eq!(speeds(fast, at_least)[0], at_210);
 }

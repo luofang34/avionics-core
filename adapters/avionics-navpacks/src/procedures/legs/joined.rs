@@ -8,7 +8,7 @@ mod tests;
 use alloc::vec::Vec;
 
 use avionics_base::earth::{LatLon, wrap_360};
-use avionics_base::legs::{Code, Fix, Leg, Path};
+use avionics_base::legs::{Code, Fix, Leg, LegSpeed, Path, SpeedKind};
 use avionics_base::navdata::{AltitudeLimit, FixRole};
 
 use super::coding::PublishedLeg;
@@ -188,7 +188,7 @@ fn absorb(legs: &mut [PublishedLeg], published: &PublishedLeg) {
     } else {
         both(last.altitude, leg.altitude)
     };
-    last.speed = leg.speed.or(last.speed);
+    last.speed = slower(last.speed, leg.speed);
     last.overfly |= leg.overfly;
     if last.role == FixRole::Enroute || leg.role != FixRole::Enroute {
         last.role = leg.role;
@@ -214,6 +214,23 @@ fn both(earlier: Option<AltitudeLimit>, later: Option<AltitudeLimit>) -> Option<
         AltitudeLimit::Between(low, high)
     } else {
         AltitudeLimit::At(low)
+    })
+}
+
+/// Of two speeds at a fix the one that lets the aircraft fly less fast; the `later` where both do the
+/// same.
+fn slower(earlier: Option<LegSpeed>, later: Option<LegSpeed>) -> Option<LegSpeed> {
+    let (Some(one), Some(other)) = (earlier, later) else {
+        return later.or(earlier);
+    };
+    let most_kt = |speed: LegSpeed| match speed.kind {
+        SpeedKind::AtOrAbove => f64::INFINITY,
+        SpeedKind::At | SpeedKind::AtOrBelow => speed.kt,
+    };
+    Some(if most_kt(one) < most_kt(other) {
+        one
+    } else {
+        other
     })
 }
 
