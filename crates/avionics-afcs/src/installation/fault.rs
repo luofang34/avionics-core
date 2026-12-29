@@ -27,9 +27,6 @@ pub enum MissingRule {
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,
-    /// Envelope protection that works above a speed only
-    /// ([`in_flight`](super::Stability::in_flight)).
-    ProtectionBySpeed,
     /// A push that does not begin half way between where it ends and where it is greatest
     /// ([`PushLimit`](super::PushLimit)).
     UnevenPush,

@@ -6,9 +6,16 @@ use avionics_base::time::STEP;
 
 use super::flight::Flight;
 use super::given;
-use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
+use crate::installation::{InFlight, Installation, Stability};
 use crate::modes::Lateral;
+
+/// The first deck with other rules for the protection.
+fn with(change: impl FnOnce(&mut Stability)) -> Installation {
+    let mut of = FIRST;
+    change(of.stability.as_mut().unwrap());
+    of
+}
 
 /// The pilot holds a bank too steep for longer than the servos push for. Whether the aircraft is
 /// levelled then.
@@ -49,6 +56,39 @@ fn without_a_height_only_a_deck_whom_none_limits_is_levelled() {
             is_levelled(of, knows_height),
             levels,
             "{heights:?} {knows_height}"
+        );
+    }
+}
+
+/// 190-02177-03_b, section 8.11: it works in flight only, which the speed over the ground or that
+/// through the air shows.
+#[test]
+fn a_deck_that_names_speeds_is_protected_above_one_of_them() {
+    let by_speed = with(|rules| {
+        rules.in_flight = Some(InFlight {
+            ground_speed_kt: 30.0,
+            true_airspeed_kt: 50.0,
+        });
+    });
+    for (of, over_ground_kt, through_air_kt, pushes) in [
+        (by_speed, Some(31.0), 50.0, true),
+        (by_speed, Some(30.0), 51.0, true),
+        (by_speed, None, 51.0, true),
+        (by_speed, Some(30.0), 50.0, false),
+        (by_speed, None, 50.0, false),
+        (FIRST, Some(30.0), 50.0, true),
+        (FIRST, None, 50.0, true),
+    ] {
+        let mut flight = Flight::of(of);
+        given::banks(&mut flight.inputs, 50.0);
+        given::speeds(&mut flight.inputs, over_ground_kt, through_air_kt);
+        flight.step();
+        let case = (of == FIRST, over_ground_kt, through_air_kt);
+        assert_eq!(flight.shown().protection.watches, pushes, "{case:?}");
+        assert_eq!(
+            flight.autopilot.demand().push.roll.is_some(),
+            pushes,
+            "{case:?}"
         );
     }
 }

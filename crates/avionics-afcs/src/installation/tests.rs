@@ -33,7 +33,6 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
         MissingRule::SlowInSomeModes,
-        MissingRule::ProtectionBySpeed,
         MissingRule::UnevenPush,
         MissingRule::SlowPushLater,
         MissingRule::LevelNotWhenSlow,

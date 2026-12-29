@@ -118,14 +118,16 @@ impl Autopilot {
     /// That it waits for the test of the servos is assumed, and not written in 190-02291-02:
     /// until the test is over they are not known to work.
     pub(super) fn watches(&self, situation: &Situation<'_>) -> bool {
+        let Some((rules, state)) = situation.of.stability.zip(situation.state()) else {
+            return false;
+        };
         let servos = situation.servos;
-        let state = situation.state().filter(|state| state.air.is_some());
-        situation.of.stability.is_some()
-            && self.protection.is_on
+        self.protection.is_on
             && self.protection.is_high_enough
             && servos.fly
             && self.test == Test::Passed
-            && state.is_some_and(|state| state.is_within(&situation.of.steepest))
+            && flies(&rules, &state)
+            && state.is_within(&situation.of.steepest)
             && !servos.disconnect_held
             && !servos.is_steered
             && !self.engaged
@@ -171,6 +173,17 @@ impl Autopilot {
             self.protection.window.clear();
         }
     }
+}
+
+/// The aircraft flies, as far as the `rules` ask for that, and what the air says is known.
+fn flies(rules: &Stability, state: &State) -> bool {
+    let Some(air) = &state.air else {
+        return false;
+    };
+    rules.in_flight.is_none_or(|speeds| {
+        let over_ground_kt = state.ground_speed_kt.unwrap_or(0.0);
+        over_ground_kt > speeds.ground_speed_kt || air.tas_kt > speeds.true_airspeed_kt
+    })
 }
 
 fn push_roll(rules: &Stability, state: &State, was: Option<Push>) -> Option<Push> {

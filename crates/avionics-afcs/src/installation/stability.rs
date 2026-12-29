@@ -247,7 +247,7 @@ impl Stability {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 4] {
+    pub(super) fn missing(&self) -> [Asked; 3] {
         let limits = [
             Some(self.bank_deg),
             Some(self.nose_up_deg),
@@ -261,7 +261,6 @@ impl Stability {
             SlowPush::StallWarning { .. } => true,
         };
         [
-            (self.in_flight.is_some(), MissingRule::ProtectionBySpeed),
             (uneven, MissingRule::UnevenPush),
             (later, MissingRule::SlowPushLater),
             (!self.level.counts_slow, MissingRule::LevelNotWhenSlow),

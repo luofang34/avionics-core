@@ -87,6 +87,27 @@ pub(in crate::autopilot::tests) fn rolls(inputs: &mut Inputs, airspeed_kt: f64) 
     inputs.airframe = wheels(true);
 }
 
+/// Sets how fast the aircraft flies over the ground, where that is known, and through the air.
+pub(in crate::autopilot::tests) fn speeds(
+    inputs: &mut Inputs,
+    over_ground_kt: Option<f64>,
+    through_air_kt: f64,
+) {
+    let worked_out = WorkedOut {
+        altitude: reads(LEVEL_FT),
+        true_airspeed: reads(through_air_kt),
+        acceleration: reads(0.0),
+    };
+    inputs.worked_out = says(UnitKind::AirData, worked_out);
+    inputs.ground = over_ground_kt.and_then(|speed_kt| {
+        let track = Track {
+            true_track: reads(EAST_DEG),
+            ground_speed: reads(speed_kt),
+        };
+        says(UnitKind::SatelliteReceiver, track)
+    });
+}
+
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
     airs(inputs, [altitude_ft, vs_fpm], [100.0, 0.0]);

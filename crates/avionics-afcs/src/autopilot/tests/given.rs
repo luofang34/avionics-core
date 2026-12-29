@@ -18,7 +18,7 @@ use crate::inputs::{
 };
 
 pub(in crate::autopilot::tests) use aircraft::{
-    Motion, airs, banks, climbs, heads_to, magnetic_deg, moves, noses, rolls, turns,
+    Motion, airs, banks, climbs, heads_to, magnetic_deg, moves, noses, rolls, speeds, turns,
 };
 
 mod aircraft;
