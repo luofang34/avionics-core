@@ -68,6 +68,93 @@ fn an_approach_names_the_aid_it_is_flown_on() {
     }
 }
 
+/// The point `ident` of an approach from the west to the end 09, or of what comes before or behind.
+fn way(ident: &str, kind: PointKind, [deg, nm]: [f64; 2], role: FixRole) -> ProcedureLeg {
+    let mut point = point(ident, kind, deg, nm);
+    point.khz = (kind == PointKind::Vor).then_some(113_400);
+    ProcedureLeg::to(point, role)
+}
+
+/// The aid of a range approach that is flown over `before`, two fixes in line and `behind`.
+fn range(before: &[ProcedureLeg], behind: &[ProcedureLeg]) -> Option<String> {
+    let fix = |ident, nm, role| way(ident, PointKind::Fix, [270.0, nm], role);
+    let final_segment = [
+        fix("FINAL", 6.0, FixRole::Final),
+        fix("STEPS", 3.0, FixRole::Enroute),
+        fix("ENDSS", 1.0, FixRole::MissedApproachPoint),
+    ];
+    let legs = [before, &final_segment, behind].concat();
+    let head = head("VOR 09", Some("09"), ApproachGuidance::Vor);
+    aid(&head, &legs).map(|(name, _)| name)
+}
+
+/// The range of the final segment is on the field, and no leg leads over it unless the way in begins
+/// there. The missed approach ends at another one, and one way in comes from that.
+#[test]
+fn a_range_that_does_not_give_the_final_course_is_not_told_for_it() {
+    use PointKind::Vor;
+    let field = way("FLD", Vor, [90.0, 0.5], FixRole::Initial);
+    let other = |role| way("OTH", Vor, [130.0, 14.0], role);
+    let missed = [other(FixRole::Missed), other(FixRole::MissedHold)];
+    let told = Some("VOR FLD".to_string());
+    assert_eq!(range(&[], &missed), None);
+    assert_eq!(range(&[other(FixRole::Initial)], &missed), None);
+    assert_eq!(range(core::slice::from_ref(&field), &missed), told);
+    assert_eq!(range(&[other(FixRole::Initial), field], &missed), told);
+}
+
+/// The final course leads away from its own range, and by chance towards another far ahead.
+#[test]
+fn a_range_that_only_the_missed_approach_leads_to_is_not_told() {
+    use PointKind::Vor;
+    let ahead = [way("FAR", Vor, [90.0, 22.0], FixRole::Missed)];
+    let own = way("OWN", Vor, [270.0, 30.0], FixRole::Initial);
+    assert_eq!(range(&[], &ahead), None);
+    assert_eq!(range(&[own], &ahead), Some("VOR OWN".to_string()));
+}
+
+#[test]
+fn of_two_ranges_on_the_line_of_a_final_course_none_is_told() {
+    let on_line = |ident, nm| way(ident, PointKind::Vor, [270.0, nm], FixRole::Initial);
+    let (one, two) = (on_line("ONE", 30.0), on_line("TWO", 15.0));
+    assert_eq!(range(&[one.clone(), two], &[]), None);
+    // The way in can lead over one of them twice.
+    let twice = range(&[one.clone(), one], &[]);
+    assert_eq!(twice, Some("VOR ONE".to_string()));
+}
+
+/// A degree beside the line is what the rounding of a chart can make, two are another radial.
+#[test]
+fn a_range_gives_only_the_course_that_is_its_radial() {
+    let beside = |deg| way("AID", PointKind::Vor, [270.0 + deg, 20.0], FixRole::Initial);
+    for (deg, is_told) in [
+        (0.0, true),
+        (0.8, true),
+        (-0.8, true),
+        (2.0, false),
+        (-2.0, false),
+    ] {
+        assert_eq!(range(&[beside(deg)], &[]).is_some(), is_told, "{deg}");
+    }
+}
+
+/// Two fixes on one spot make no line, though a course can be worked out from them: to the north,
+/// where the range is.
+#[test]
+fn without_a_final_course_there_is_no_range() {
+    let first = way("AID", PointKind::Vor, [0.0, 20.0], FixRole::Initial);
+    let fix = |role| way("FIXES", PointKind::Fix, [0.0, 0.0], role);
+    let head = head("VOR 09", Some("09"), ApproachGuidance::Vor);
+    for roles in [
+        [FixRole::Enroute, FixRole::Missed],
+        [FixRole::Final, FixRole::MissedApproachPoint],
+        [FixRole::Final, FixRole::Missed],
+    ] {
+        let [one, other] = roles.map(fix);
+        assert_eq!(aid(&head, &[first.clone(), one, other]), None);
+    }
+}
+
 #[test]
 fn the_final_course_is_from_its_fix_to_the_missed_approach_point() {
     let ends = |legs: &[ProcedureLeg]| -> Vec<FixRole> {
