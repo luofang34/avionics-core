@@ -4,6 +4,12 @@
 
 use serde::{Deserialize, Serialize};
 
+mod numbers;
+
+pub use numbers::{
+    DESCENT_ROOM_FT, FRONT_COURSE_WITHIN_DEG, HOLDS_WITHIN_FT, KEPT_ALTITUDE_STEP_FT,
+};
+
 /// What the bank follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum Lateral {

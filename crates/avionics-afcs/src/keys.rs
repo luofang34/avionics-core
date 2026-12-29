@@ -35,7 +35,8 @@ pub enum Key {
     Approach,
     /// Follows the localizer that is received the other way.
     BackCourse,
-    /// Keeps the altitude.
+    /// Keeps the altitude, to the nearest
+    /// [whole step](crate::modes::KEPT_ALTITUDE_STEP_FT).
     Altitude,
     /// Keeps the vertical speed.
     VerticalSpeed,

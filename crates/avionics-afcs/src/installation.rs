@@ -45,7 +45,10 @@ pub struct Fitted {
     pub takeoff_mode: bool,
     /// The glide without the engine.
     pub glide: bool,
-    /// The button on the yoke to steer by hand while the autopilot stays engaged.
+    /// The button on the yoke to steer by hand while the autopilot stays engaged. It works with the
+    /// director alone as well. If the director is off, the button turns it on in its default modes,
+    /// [`Lateral::Roll`](crate::modes::Lateral::Roll) and
+    /// [`Vertical::Pitch`](crate::modes::Vertical::Pitch).
     pub steering_by_hand: bool,
 }
 
