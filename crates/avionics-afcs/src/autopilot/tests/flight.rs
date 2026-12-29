@@ -33,12 +33,15 @@ impl Flight {
         flight
     }
 
-    /// Flies on by a step, with all that is read as it was.
+    /// Flies on by a step, with all that is read as it was. The turn to the selected heading is
+    /// kept as a deck keeps it.
     pub(super) fn step(&mut self) {
         self.now = self.now.after(STEP);
         self.inputs = given::read_anew(&self.inputs, self.now);
         let tick = self.clock.tick(self.now).unwrap();
-        let _answer = self.autopilot.step(&tick, &self.inputs);
+        let answer = self.autopilot.step(&tick, &self.inputs);
+        let turn_deg = &mut self.inputs.selected.heading_turn_deg;
+        *turn_deg = answer.heading_turn_deg.unwrap_or(*turn_deg);
     }
 
     pub(super) fn press(&mut self, key: Key) -> Result<(), Refusal> {

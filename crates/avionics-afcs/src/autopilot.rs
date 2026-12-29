@@ -38,6 +38,7 @@ use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
+use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
 use protection::Guard;
@@ -150,6 +151,8 @@ pub struct Autopilot {
     /// The altitude the vertical mode began at, while it may still be the one the crew wants
     /// to leave.
     began_at_ft: Option<f64>,
+    /// Which way round the selected heading is.
+    way_round: WayRound,
     /// No display showed the flight instruments.
     was_dark: bool,
     /// What was read last, as far as the deck is told of it.
@@ -184,6 +187,7 @@ impl Autopilot {
             switch_answered: false,
             approach_course: None,
             began_at_ft: None,
+            way_round: WayRound::default(),
             was_dark: false,
             seen: Seen::default(),
         }
@@ -272,7 +276,9 @@ impl Autopilot {
             state.heading_deg
         };
         let selected = &situation.selected;
-        let turn_left_deg = bug_from.map(|now_deg| selected.turn_left_deg(now_deg));
+        let follows = matches!(self.lateral, Lateral::Heading | Lateral::Track);
+        let turn_left_deg =
+            bug_from.map(|now_deg| self.way_round.turn_left_deg(selected, now_deg, follows));
         let turn_deg = turn_left_deg.unwrap_or(selected.heading_turn_deg);
         self.check_modes(situation, &state);
         self.capture_lateral(situation, &state);

@@ -56,7 +56,7 @@ done 55:Autopilot 56:Navigation 57:Altitude 58:Approach 70695:TakeoffGoAround 71
 = descent_end 0:-
 = descent_near_end 0:-
 = descent_along_plan 0:-
-sum 0xb79bd6cbec888db1
+sum 0x0365fbbce2eda6b2
 > 0 off watches
 > 55 AP Roll Pitch trims
 > 56 AP Gps Pitch trims

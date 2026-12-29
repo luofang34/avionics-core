@@ -188,6 +188,8 @@ pub struct Selected {
     pub heading_deg: f64,
     /// The turn that is left to it, to the right above zero, as the last
     /// [answer](crate::answer::Answer::heading_turn_deg) gave it and with what the crew has turned
-    /// since. It goes beyond half a circle where the crew has turned the knob that far.
+    /// since. It goes beyond half a circle where the crew has turned the knob that far. Where the
+    /// aircraft has turned so far under another mode, the answer gives the shorter turn the other
+    /// way.
     pub heading_turn_deg: f64,
 }

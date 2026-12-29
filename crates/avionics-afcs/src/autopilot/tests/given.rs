@@ -5,6 +5,7 @@
 //! The aircraft flies level to the east, three thousand feet high, and so do the plan and every
 //! station. What is beside a course is far beside it, so that no turn onto it begins yet.
 
+use avionics_base::earth::wrap_360;
 use avionics_base::navdata::ApproachGuidance;
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Axis, Heading, Message, Quantity, Range, Reading, Servo, Told,
@@ -22,7 +23,7 @@ pub(in crate::autopilot::tests) const NOW: Time = Time::from_micros(60_000_000);
 const EAST_DEG: f64 = 90.0;
 /// The needle of the compass points to the west of the pole.
 const VARIATION_DEG: f64 = -10.0;
-const MAGNETIC_EAST_DEG: f64 = 100.0;
+pub(in crate::autopilot::tests) const MAGNETIC_EAST_DEG: f64 = 100.0;
 const LEVEL_FT: f64 = 3_000.0;
 
 /// What a unit says that has measured `value`.
@@ -40,6 +41,11 @@ fn heads(magnetic_deg: f64) -> Option<Message<Heading>> {
         ..Heading::default()
     };
     says(UnitKind::Magnetometer, body)
+}
+
+/// Sets which way the aircraft heads, by the compass.
+pub(in crate::autopilot::tests) fn heads_to(inputs: &mut Inputs, magnetic_deg: f64) {
+    inputs.heading = heads(wrap_360(magnetic_deg));
 }
 
 /// Sets how high the aircraft is and how fast it climbs.

@@ -56,7 +56,7 @@ done 350:Autopilot 351:Altitude 452:GlideBegins(true,68) 453:GlideEngages 10454:
 = descent_end 0:-
 = descent_near_end 0:-
 = descent_along_plan 0:-
-sum 0x69c1c753f5c1e852
+sum 0xb6fb9e77959070a1
 > 0 off watches
 > 350 AP Roll Pitch trims
 > 351 AP Roll Altitude trims
