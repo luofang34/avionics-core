@@ -87,28 +87,25 @@ impl Guard {
     }
 }
 
-/// How hard `value` is pushed back from its `limit`, if it is. Pushing begins at the limit
-/// and ends `margin` inside it; the force grows from there to its greatest `margin` past
-/// the limit, and then stays so until the value is inside the limit again.
-fn strength(value: f64, limit: f64, margin: f64, was: Option<f64>) -> Option<f64> {
-    let begins = if was.is_some() { limit - margin } else { limit };
+/// How hard `value` is pushed back at `limit`, if it is. `was` is how hard it was until now.
+fn strength_at(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
+    let begins = if was.is_some() {
+        limit.until
+    } else {
+        limit.from
+    };
     if value <= begins {
         return None;
     }
-    if value > limit && was.is_some_and(|was| was >= 1.0) {
+    if value > limit.from && was.is_some_and(|was| was >= 1.0) {
         return Some(1.0);
     }
-    Some(((value - (limit - margin)) / (2.0 * margin)).clamp(0.0, 1.0))
-}
-
-/// How hard `value` is pushed back at `limit`, which grows upward.
-fn strength_at(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
-    strength(value, limit.from, limit.from - limit.until, was)
+    Some(((value - limit.until) / (limit.full - limit.until)).clamp(0.0, 1.0))
 }
 
 /// The same at one that grows downward.
 fn strength_below(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
-    strength(-value, -limit.from, limit.until - limit.from, was)
+    strength_at(-value, limit.mirrored(), was)
 }
 
 impl Autopilot {

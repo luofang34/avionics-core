@@ -7,7 +7,7 @@ use avionics_base::time::STEP;
 use super::flight::Flight;
 use super::given;
 use crate::installation::tests::decks::FIRST;
-use crate::installation::{InFlight, Installation, Stability};
+use crate::installation::{InFlight, Installation, PushLimit, Stability};
 use crate::modes::Lateral;
 
 /// The first deck with other rules for the protection.
@@ -90,5 +90,47 @@ fn a_deck_that_names_speeds_is_protected_above_one_of_them() {
             pushes,
             "{case:?}"
         );
+    }
+}
+
+/// 190-02177-03_b, section 8.11, tables 8-5 and 8-6: the push begins inside of the middle between
+/// where it ends and where it is greatest.
+#[test]
+fn a_push_grows_from_where_it_ends_to_where_it_is_greatest() {
+    let up = PushLimit {
+        from: 16.0,
+        full: 20.0,
+        until: 14.0,
+    };
+    let of = with(|rules| {
+        rules.nose_up_deg = up;
+        rules.nose_down_deg = up.mirrored();
+    });
+    for side in [1.0, -1.0] {
+        let mut flight = Flight::of(of);
+        for (nose_deg, strength) in [
+            (16.0, None),
+            (17.0, Some(0.5)),
+            (14.6, Some(0.1)),
+            (18.5, Some(0.75)),
+            (21.0, Some(1.0)),
+            (17.0, Some(1.0)),
+            (15.5, Some(0.25)),
+            (14.0, None),
+            (15.5, None),
+        ] {
+            given::noses(&mut flight.inputs, side * nose_deg);
+            flight.step();
+            let push = flight.autopilot.demand().push.pitch;
+            let case = (side * nose_deg, push);
+            assert_eq!(push.is_some(), strength.is_some(), "{case:?}");
+            let (Some(push), Some(strength)) = (push, strength) else {
+                continue;
+            };
+            assert!((push.strength - strength).abs() < 1e-9, "{case:?}");
+            // Back to where it ends, or by as much from where the nose is.
+            let toward_deg = side * (nose_deg.min(16.0) - 2.0);
+            assert!((push.toward_deg - toward_deg).abs() < 1e-9, "{case:?}");
+        }
     }
 }

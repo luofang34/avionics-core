@@ -27,9 +27,6 @@ pub enum MissingRule {
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,
-    /// A push that does not begin half way between where it ends and where it is greatest
-    /// ([`PushLimit`](super::PushLimit)).
-    UnevenPush,
     /// A push at a low airspeed that begins after a time, or by the stall warning
     /// ([`SlowPush`](super::SlowPush)).
     SlowPushLater,
