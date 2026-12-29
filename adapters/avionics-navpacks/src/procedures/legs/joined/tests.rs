@@ -166,3 +166,20 @@ fn of_two_speeds_at_a_fix_the_lower_one_counts() {
     assert_eq!(speeds(at_least, fast)[0], at_210);
     assert_eq!(speeds(fast, at_least)[0], at_210);
 }
+
+/// The record of the missed approach point does not say that it is flown over.
+#[test]
+fn the_missed_approach_point_is_flown_over() {
+    let of = |sequence| ["QQAA", "F", "L09", "L", sequence];
+    let mut all = records();
+    all.extend([
+        leg(of("010"), "ALFAAQQPC", "IF", &[(42, "F")]),
+        leg(of("020"), "BRAVOQQPC", "TF", &[]),
+        leg(of("030"), "RW09 QQPG", "TF", &[(42, "M")]),
+        leg(of("040"), "CHARLQQPC", "DF", &[(41, "M")]),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let legs = procedures.legs("QQAA", "L09", None).unwrap().unwrap();
+    let over: Vec<_> = legs.iter().map(|to| to.leg.overfly).collect();
+    assert_eq!(over, [false, false, true, false]);
+}

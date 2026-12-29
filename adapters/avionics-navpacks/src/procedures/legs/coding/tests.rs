@@ -120,3 +120,35 @@ fn an_altitude_to_cross_on_the_final_approach_is_no_minimum() {
         ]
     );
 }
+
+/// Its bearings are measured at the one, its distances at the other, a mile to the north.
+#[test]
+fn a_station_with_two_antennas_has_its_bearings_from_one_and_its_distances_from_the_other() {
+    let station = record(&[
+        (0, "SQQQD"),
+        (13, "QQW"),
+        (19, "QQ0"),
+        (22, "11340V"),
+        (32, "N10100000W030100000"),
+        (55, "N10110000W030100000E0090"),
+    ]);
+    let of = |sequence| ["QQAA", "D", "ANTEN1", "1RW09", sequence];
+    let by = [(50, "QQW QQ"), (78, "D "), (70, "0600")];
+    let mut all = records();
+    all.extend([
+        station,
+        leg(of("010"), "", "VR", &[&by[..], &[(62, "2100")]].concat()),
+        leg(of("020"), "", "CR", &[&by[..], &[(62, "2100")]].concat()),
+        leg(of("030"), "", "VD", &[&by[..], &[(74, "0050")]].concat()),
+        leg(of("040"), "", "CD", &[&by[..], &[(74, "0050")]].concat()),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let legs = procedures.legs("QQAA", "ANTEN1.RW09", None).unwrap();
+    let north_min = legs.unwrap().into_iter().map(|to| match *to.leg.end() {
+        End::Radial { station, .. } | End::Distance { station, .. } => {
+            ((station.lat_deg - 10.0) * 60.0).round()
+        }
+        ref other => panic!("{other:?}"),
+    });
+    assert_eq!(north_min.collect::<Vec<_>>(), [10.0, 10.0, 11.0, 11.0]);
+}
