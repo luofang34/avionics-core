@@ -6,7 +6,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Descent {
     /// Where the aircraft is about it. None while that cannot be told, as without a speed over the
-    /// ground.
+    /// ground. One that is flown is then lost and armed again, and one that is armed waits.
     pub path: Option<DescentPath>,
     /// Why it cannot be flown where the aircraft is now, though it is planned. That it is on the
     /// ground, that another source is selected, that a course is held and that the final fix is
@@ -32,7 +32,7 @@ pub struct DescentPath {
     /// Behind its end the plan has another altitude to descend to.
     pub goes_on: bool,
     /// How far the aircraft is above the path. None until the deck begins to show that, a little
-    /// before the descent begins.
+    /// before the descent begins. A descent that is flown is lost without it, and armed again.
     ///
     /// The path is the slope, and before the descent begins the same slope drawn on upward. So this
     /// is below zero there and comes up to zero where the descent begins. It is not measured to the
@@ -46,8 +46,8 @@ pub struct DescentPath {
     pub path_fpm: f64,
 }
 
-/// What keeps a descent from being flown. One that is armed goes on waiting for what can pass by
-/// itself, and is given up for the rest.
+/// What keeps a descent from being flown. One that is flown is lost. One that is armed goes on
+/// waiting for what can pass by itself, and is given up for the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DescentBar {
     /// The plan gives no guidance. A descent that is armed goes on waiting.

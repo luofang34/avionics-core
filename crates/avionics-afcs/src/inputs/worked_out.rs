@@ -22,11 +22,13 @@ impl Quantity for KnotsPerSecond {
 /// [`Part::AirData`](avionics_base::readings::Part::AirData).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct WorkedOut {
-    /// The altitude by the setting of the altimeter, as the crew reads it.
+    /// The altitude by the setting of the altimeter, as the crew reads it. Without it the same is
+    /// lost as without the [air data](super::Inputs::air): the autopilot disconnects by itself.
     pub altitude: Reading<Feet>,
-    /// The true airspeed. The autopilot flies on without it.
+    /// The true airspeed. Nothing is lost without it: the airspeed stands for it.
     pub true_airspeed: Reading<Knots>,
-    /// How fast the airspeed changes.
+    /// How fast the airspeed changes. Nothing is lost without it: it counts as steady, and an
+    /// airspeed is kept less closely.
     pub acceleration: Reading<KnotsPerSecond>,
 }
 
@@ -34,14 +36,14 @@ pub struct WorkedOut {
 /// database, by [`Part::Terrain`](avionics_base::readings::Part::Terrain).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AboveGround {
-    /// The height.
+    /// The height. The [message](super::Inputs::above_ground) says what is lost without it.
     pub height: Reading<Feet>,
 }
 
 /// What warns of a stall.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Stall {
-    /// It warns now.
+    /// It warns now. While that is not known it does not.
     pub warns: Reading<bool>,
 }
 

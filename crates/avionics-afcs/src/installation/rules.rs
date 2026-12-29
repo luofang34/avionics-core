@@ -37,8 +37,9 @@ pub struct DescentMet {
 }
 
 /// What becomes of a descent of the plan. One that is lost gives way to
-/// [`Vertical::Pitch`](crate::modes::Vertical::Pitch) and is armed again. It is met again within
-/// [`within_ft`](DescentMet::within_ft), as one that has been far enough from its path already.
+/// [`Vertical::Pitch`](crate::modes::Vertical::Pitch) and is armed again, as long as nothing
+/// [bars](crate::inputs::DescentBar) that. It is met again [within](DescentMet::within_ft) the
+/// same distance as one that was interrupted, and counts as one that has been far enough away.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DescentRules {
     /// When it is met again.

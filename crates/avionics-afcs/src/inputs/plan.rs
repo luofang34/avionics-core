@@ -5,10 +5,14 @@
 use avionics_base::legs::Side;
 use avionics_base::navdata::ApproachGuidance;
 
+#[cfg(doc)]
+use crate::modes::{Lateral, Vertical};
+
 /// The flight plan that leads, whether or not its course is the one that is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Plan {
-    /// Where to fly now. None while the plan cannot lead the aircraft.
+    /// Where to fly now. None while the plan cannot lead the aircraft: then [`Lateral::Gps`] is
+    /// lost, active or armed.
     pub steering: Option<Steering>,
     /// Its navigator steers by bank itself, and not by turns of the standard rate.
     pub steers_by_bank: bool,
@@ -19,7 +23,8 @@ pub struct Plan {
     /// What the approach in it gives. None without one, and from where its missed approach begins.
     pub approach: Option<ApproachGuidance>,
     /// The glidepath of that approach. None while the plan gives none where the aircraft is, and
-    /// while another source is selected.
+    /// while another source is selected: then [`Vertical::Glidepath`] is lost, but waits for it
+    /// where it is armed.
     pub glidepath: Option<Glidepath>,
     /// The approach has a glidepath by its chart and does not get it back: the service is no
     /// longer good enough for it, and the final fix lies behind.
