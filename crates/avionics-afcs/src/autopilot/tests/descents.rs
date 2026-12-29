@@ -96,3 +96,33 @@ fn an_interrupted_descent_is_met_again_after_its_time_and_from_far_enough() {
         }
     }
 }
+
+/// The same section: a descent is lost by a jump of its deviation that is over 200 ft and leaves it
+/// over 200 ft. One that leads the aircraft across the path ends nearer than that.
+#[test]
+fn a_descent_is_lost_when_its_path_jumps_away() {
+    let mut of: Installation = FIRST;
+    for (jump_ft, before_ft, now_ft, is_lost) in [
+        (Some(200.0), 0.0, 201.0, true),
+        (Some(200.0), 0.0, -201.0, true),
+        (Some(200.0), 0.0, 199.0, false),
+        (Some(200.0), 190.0, -20.0, false),
+        (Some(200.0), 150.0, 340.0, false),
+        (None, 0.0, 450.0, false),
+    ] {
+        of.rules.descent.jump_ft = jump_ft;
+        let mut flight = descending(of);
+        if before_ft != 0.0 {
+            fly_above(&mut flight, before_ft);
+        }
+        fly_above(&mut flight, now_ft);
+        let case = (jump_ft, before_ft, now_ft);
+        let flown = (Vertical::Descent, false);
+        let lost = (Vertical::Pitch, true);
+        let expected = if is_lost { lost } else { flown };
+        assert_eq!(vertical(&flight), expected, "{case:?}");
+        // The path comes back, and the aircraft meets it.
+        fly_above(&mut flight, 40.0);
+        assert_eq!(vertical(&flight), flown, "{case:?}");
+    }
+}

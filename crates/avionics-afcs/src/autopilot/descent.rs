@@ -20,6 +20,8 @@ const FULL_SCALE_FT: f64 = 500.0;
 pub(super) struct WayDown {
     /// How long ago another mode has interrupted it. None where it was armed in another way.
     interrupted: Option<Timer>,
+    /// How far the aircraft was above it a step ago, feet. None while it is not flown.
+    above_ft: Option<f64>,
 }
 
 impl WayDown {
@@ -140,6 +142,22 @@ impl Autopilot {
         self.way_down.interrupted = None;
     }
 
+    /// Remembers where the aircraft is about the descent that it flies.
+    pub(super) fn remember_deviation(&mut self, situation: &Situation<'_>) {
+        let is_flown = self.vertical == Vertical::Descent;
+        let path = situation.descent_path().filter(|_| is_flown);
+        self.way_down.above_ft = path.and_then(|path| path.above_ft);
+    }
+
+    /// The path has jumped away since the last step: the aircraft is `above_ft` over it now.
+    fn has_jumped(&self, above_ft: f64, situation: &Situation<'_>) -> bool {
+        let before = self.way_down.above_ft;
+        let most = situation.of.rules.descent.jump_ft;
+        before
+            .zip(most)
+            .is_some_and(|(before, most)| (above_ft - before).abs() > most && above_ft.abs() > most)
+    }
+
     /// The descent being flown can still be followed. The selected altitude is where it ends
     /// at the latest, so one that is not below the aircraft any more ends it.
     pub(super) fn follows_descent(&self, situation: &Situation<'_>, air: &AirState) -> bool {
@@ -147,6 +165,7 @@ impl Autopilot {
         let lost_ft = situation.of.rules.descent.lost_when_fast_ft;
         let strays = above_ft.zip(lost_ft);
         let strays = strays.is_some_and(|(above, lost)| above.abs() > lost);
+        let has_jumped = above_ft.is_some_and(|above| self.has_jumped(above, situation));
         let hurried = self.is_too_fast(situation, Some(air));
         // With no altitude selected nothing would level it off.
         let selected_ft = situation.selected.altitude_ft;
@@ -155,7 +174,7 @@ impl Autopilot {
             .descent
             .is_some_and(|descent| descent.barred.is_none());
         let is_followed = above_ft.is_some() && may_go_on && barred(situation).is_none();
-        is_followed && !ends_above && !(hurried && strays)
+        is_followed && !ends_above && !has_jumped && !(hurried && strays)
     }
 
     /// The aircraft may begin to follow the armed descent.

@@ -65,8 +65,6 @@ pub enum MissingRule {
 /// What an installation can ask for of a descent of the plan and the autopilot does not do yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingDescentRule {
-    /// A descent that a jump of its deviation ends ([`jump_ft`](super::DescentRules::jump_ft)).
-    LostByJump,
     /// A descent that a display ends which goes dark
     /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
     LostWithDisplay,
