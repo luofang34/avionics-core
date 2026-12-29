@@ -67,12 +67,41 @@ const fn place(kind: FaultKind) -> usize {
     }
 }
 
+/// The same for what an autopilot tells.
+const fn place_of_autopilot(cause: AutopilotCause) -> usize {
+    match cause {
+        AutopilotCause::DisconnectedByHand => 0,
+        AutopilotCause::DisconnectedByItself => 1,
+        AutopilotCause::YawDamperOffByHand => 2,
+        AutopilotCause::YawDamperOffByItself => 3,
+        AutopilotCause::LateralModeLost => 4,
+        AutopilotCause::VerticalModeLost => 5,
+        AutopilotCause::NearsSlowest => 6,
+        AutopilotCause::TooSlow => 7,
+        AutopilotCause::TooFast => 8,
+        AutopilotCause::LevelsByItself => 9,
+        AutopilotCause::EffortRight => 10,
+        AutopilotCause::EffortLeft => 11,
+        AutopilotCause::EffortUp => 12,
+        AutopilotCause::EffortDown => 13,
+        AutopilotCause::ServoFailed => 14,
+        AutopilotCause::TrimSwitchStuck => 15,
+        AutopilotCause::SystemFailed => 16,
+        AutopilotCause::TestRuns => 17,
+        AutopilotCause::TestFailed => 18,
+        AutopilotCause::WaitsForLowerAltitude => 19,
+    }
+}
+
 #[test]
 fn a_deck_that_goes_through_all_meets_each_once_with_a_stage_at_least() {
     for (nth, kind) in FaultKind::ALL.into_iter().enumerate() {
         assert_eq!(place(kind), nth, "{kind:?}");
     }
+    for (nth, cause) in AutopilotCause::ALL.into_iter().enumerate() {
+        assert_eq!(place_of_autopilot(cause), nth, "{cause:?}");
+    }
     let all: HashSet<What> = What::all().collect();
-    assert_eq!(all.len(), FaultKind::ALL.len());
+    assert_eq!(all.len(), FaultKind::ALL.len() + AutopilotCause::ALL.len());
     assert!(all.iter().all(|what| what.stages() > 0));
 }
