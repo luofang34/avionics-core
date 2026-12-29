@@ -89,7 +89,8 @@ pub struct LevelRule {
     pub within: Duration,
     /// A push for a low airspeed counts as well.
     pub counts_slow: bool,
-    /// The heights for it. None: wherever the servos push.
+    /// The heights for it. None: wherever the servos push, also where the height above the ground is
+    /// not known.
     pub heights: Option<LevelHeights>,
 }
 

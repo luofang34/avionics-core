@@ -62,23 +62,19 @@ impl Guard {
     }
 
     /// It waits for a height only while there is one to wait for. Without, it watches at
-    /// once, but never levels.
+    /// once, but levels only where no height limits that.
     fn arm(&mut self, rules: &Stability, above_ground_ft: Option<f64>) {
-        let Some(height) = above_ground_ft else {
-            self.is_high_enough = true;
-            self.may_level = false;
-            return;
-        };
-        if height > rules.watches_above_ft {
-            self.is_high_enough = true;
-        } else if height < rules.ends_below_ft {
-            self.is_high_enough = false;
+        match above_ground_ft {
+            Some(height) if height < rules.ends_below_ft => self.is_high_enough = false,
+            Some(height) if height <= rules.watches_above_ft => {}
+            _ => self.is_high_enough = true,
         }
-        match rules.level.heights {
-            Some(heights) if height > heights.above_ft => self.may_level = true,
-            Some(heights) if height < heights.below_ft => self.may_level = false,
-            Some(_) => {}
-            None => self.may_level = true,
+        match (rules.level.heights, above_ground_ft) {
+            (None, _) => self.may_level = true,
+            (Some(_), None) => self.may_level = false,
+            (Some(limits), Some(height)) if height > limits.above_ft => self.may_level = true,
+            (Some(limits), Some(height)) if height < limits.below_ft => self.may_level = false,
+            (Some(_), Some(_)) => {}
         }
     }
 

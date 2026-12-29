@@ -73,14 +73,23 @@ pub(in crate::autopilot::tests) fn airs(
     inputs.worked_out = says(UnitKind::AirData, worked_out);
 }
 
-/// Sets how far the nose is up, with the wings level.
-pub(in crate::autopilot::tests) fn noses(inputs: &mut Inputs, pitch_deg: f64) {
-    let attitude = Attitude {
+fn attitude(pitch_deg: f64, bank_deg: f64) -> Option<Message<Attitude>> {
+    let body = Attitude {
         pitch: reads(pitch_deg),
-        bank: reads(0.0),
+        bank: reads(bank_deg),
         ..Attitude::default()
     };
-    inputs.attitude = says(UnitKind::Attitude, attitude);
+    says(UnitKind::Attitude, body)
+}
+
+/// Sets how far the nose is up, with the wings level.
+pub(in crate::autopilot::tests) fn noses(inputs: &mut Inputs, pitch_deg: f64) {
+    inputs.attitude = attitude(pitch_deg, 0.0);
+}
+
+/// Sets how far the aircraft is banked, with the nose as it flies level.
+pub(in crate::autopilot::tests) fn banks(inputs: &mut Inputs, bank_deg: f64) {
+    inputs.attitude = attitude(2.0, bank_deg);
 }
 
 pub(in crate::autopilot::tests) fn servos(are_ready: bool) -> Servos {

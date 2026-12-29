@@ -72,7 +72,8 @@ pub struct Inputs {
     /// as let go.
     pub yoke: Option<Message<Yoke>>,
     /// The height above the ground. Without it the envelope protection watches at every height, but
-    /// leaves a low airspeed alone and never levels the aircraft.
+    /// leaves a low airspeed alone. It levels the aircraft then only where
+    /// [no height](crate::installation::LevelRule::heights) limits that.
     pub above_ground: Option<Message<AboveGround>>,
     /// The magnetic variation, by which a course of the plan and the track over the ground become
     /// magnetic. Without it [`Lateral::Gps`] is lost, and with the track what is lost without that.
