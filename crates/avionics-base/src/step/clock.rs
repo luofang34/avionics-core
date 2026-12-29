@@ -4,6 +4,8 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::time::{STEP, Time};
 
 /// The instant of a step is not later than that of the one before.
@@ -26,7 +28,7 @@ impl core::error::Error for StepError {}
 
 /// Knows when a part was last stepped. It belongs to the state of the part, so a rewind puts
 /// it back with the rest, and an earlier instant after that is none that goes back.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Clock {
     last: Option<Time>,
 }
