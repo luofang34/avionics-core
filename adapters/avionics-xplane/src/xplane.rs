@@ -8,15 +8,15 @@ use std::time::{Duration, Instant};
 
 use avionics_base::step::{Event, Events, Pacer, Steps};
 use avionics_base::transponder::Squawk;
-use avionics_base::tuning::Tune;
+use avionics_base::tuning::{Listen, Tune};
 
 use crate::dials::{Change, Dials};
-use crate::error::{LinkError, SquawkError, TuneError};
+use crate::error::{LinkError, ListenError, SquawkError, TuneError};
 use crate::installation::Installation;
 use crate::link::Link;
 use crate::moments::{Moments, Went};
 use crate::record::Record;
-use crate::{squawk, tuning};
+use crate::{hearing, squawk, tuning};
 
 /// X-Plane's time goes on with its frames alone. While it draws none, as when it loads scenery
 /// or the computer is busy, the simulation stands still, and no sensor has failed. This is how
@@ -150,11 +150,31 @@ impl XPlane {
     /// When X-Plane neither flies nor is paused, or there is no such radio or no such frequency.
     /// Nothing is written then, and nothing of it later either.
     pub fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), TuneError> {
-        if !self.listens(now) {
+        if !self.is_heard_live(now) {
             return Err(TuneError::NoFlight);
         }
         self.link
             .write(&tuning::datagrams(tune, self.link.fitted())?);
+        Ok(())
+    }
+
+    /// Has the pilot listen to one of the radios that are fitted as `listen` asks, once. It is `now` as this
+    /// begins. Whether X-Plane has taken it the next records tell.
+    ///
+    /// X-Plane has one switch for listening to a radio to navigate by and none for the letters of its station
+    /// alone: whoever does not want the letters does not hear the radio at all.
+    ///
+    /// # Errors
+    ///
+    /// When X-Plane neither flies nor is paused, the [audio panel](Installation::audio) is not read, or there is
+    /// no such radio, switch or volume. Nothing is written then, and nothing of it later either: one part that is
+    /// refused has all of it refused.
+    pub fn listen(&mut self, listen: &Listen, now: Instant) -> Result<(), ListenError> {
+        if !self.is_heard_live(now) {
+            return Err(ListenError::NoFlight);
+        }
+        self.link
+            .write(&hearing::datagrams(listen, self.link.fitted())?);
         Ok(())
     }
 
@@ -168,7 +188,7 @@ impl XPlane {
     /// When X-Plane neither flies nor is paused, or there is no such transponder. Nothing is
     /// written then, and nothing of it later either.
     pub fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), SquawkError> {
-        if !self.listens(now) {
+        if !self.is_heard_live(now) {
             return Err(SquawkError::NoFlight);
         }
         self.link
@@ -177,7 +197,7 @@ impl XPlane {
     }
 
     /// Whether what is written now is for the flight that the deck sees.
-    fn listens(&self, now: Instant) -> bool {
+    fn is_heard_live(&self, now: Instant) -> bool {
         matches!(self.simulation(now), Simulation::Flies | Simulation::Paused)
     }
 
