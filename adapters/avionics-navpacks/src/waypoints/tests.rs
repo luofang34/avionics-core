@@ -8,7 +8,9 @@ use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
     Database, Ended, Found, NavDb, NavDbError, NavPoint, NavaidKind, PointKind,
 };
+use flightbag_core::comms::FBCOMM01_MAGIC;
 use flightbag_core::lower_hex;
+use flightbag_core::waypoints::{HEADER_SIZE, SimWptIndex, V2_RECORD_STRIDE};
 use sha2::{Digest as _, Sha256};
 
 use super::{Listed, Waypoints};
@@ -138,6 +140,61 @@ fn a_file_whose_sum_nobody_lists_is_read_as_it_is() {
     pack[16 + 8] = 99;
     let (found, how) = ask(&Waypoints::read(&pack, &unlisted).unwrap());
     assert_eq!((found.len(), how.left_out), (0, 1));
+}
+
+/// The last of the texts are at the end of the file, and nothing else would tell that they are gone.
+#[test]
+fn a_file_that_was_cut_short_is_refused_without_a_sum() {
+    let unlisted = Listed {
+        sha256_hex: None,
+        effective_ymd: None,
+    };
+    let mut without_text = ENTRIES;
+    without_text[10].2 = "";
+    for older in [false, true] {
+        for entries in [ENTRIES, without_text] {
+            let whole = packed(&entries, older);
+            assert!(Waypoints::read(&whole, &unlisted).is_ok());
+            for cut in [1, 5, whole.len() / 2] {
+                let read = Waypoints::read(&whole[..whole.len() - cut], &unlisted);
+                assert_eq!(read.err(), Some(NavDbError::Unreadable), "{cut}");
+            }
+        }
+    }
+}
+
+/// The first entry in the place of the last, and one without a text that says it is far beyond the
+/// end.
+#[test]
+fn the_texts_need_not_be_in_the_order_of_the_entries() {
+    let mut pack = packed(&ENTRIES, false);
+    let (first, rest) = pack[HEADER_SIZE..].split_at_mut(V2_RECORD_STRIDE);
+    first.swap_with_slice(&mut rest[9 * V2_RECORD_STRIDE..10 * V2_RECORD_STRIDE]);
+    let without_text = HEADER_SIZE + 5 * V2_RECORD_STRIDE;
+    pack[without_text + 20..without_text + 24].fill(0xff);
+    let waypoints = read(&pack).unwrap();
+    assert_eq!(one(&waypoints, "QAA").name, "North Meadow");
+    assert_eq!(one(&waypoints, "QAE").name, "West Meadow");
+    assert_eq!(one(&waypoints, "QAF").name, "");
+}
+
+/// A sound table without any station, so that whether it was read shows on every computer: a
+/// damaged one could claim more memory than there is.
+#[test]
+fn the_frequencies_behind_the_texts_are_not_read() {
+    let mut pack = packed(&ENTRIES, false);
+    let table: Vec<u8> = [1_u32, 0, 0]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    pack.extend(&table);
+    pack.extend((table.len() as u64).to_le_bytes());
+    pack.extend(FBCOMM01_MAGIC);
+    let whole = SimWptIndex::from_bytes(&pack).unwrap();
+    assert!(whole.comms().is_some());
+    let waypoints = read(&pack).unwrap();
+    assert!(waypoints.pack.comms().is_none());
+    assert_eq!(one(&waypoints, "QAA").khz, Some(112_350));
 }
 
 #[test]

@@ -13,7 +13,9 @@ use avionics_base::earth::LatLon;
 use avionics_base::navdata::{
     Count, Database, Edition, Found, NavDb, NavDbError, NavPoint, NavaidMark, PointKind,
 };
-use flightbag_core::waypoints::{HEADER_SIZE, NavPointRecord, SimWptIndex};
+use flightbag_core::waypoints::{
+    HEADER_SIZE, NavPointRecord, SIMWPT01_MAGIC, SimWptIndex, V1_RECORD_STRIDE, V2_RECORD_STRIDE,
+};
 use sha2::{Digest as _, Sha256};
 
 use crate::dates::{self, Dates};
@@ -25,8 +27,8 @@ const COVERAGE: &str = "Navaids and fixes, US";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Listed<'a> {
     /// The SHA-256 of the file, in 64 hexadecimal digits. None if the list has none; then the file
-    /// is read as it is. Of what is damaged only entries that are missing are noticed: they count
-    /// among those left out.
+    /// is read as it is. That a name or an entry was cut off is still noticed, and so is an entry
+    /// that cannot be read, which counts among those left out. Any other damage is not.
     pub sha256_hex: Option<&'a str>,
     /// The first day of the edition: year, month, day. None if the list has none; then nobody can
     /// tell how long the file is good.
@@ -55,8 +57,8 @@ impl Waypoints {
     ///
     /// # Errors
     ///
-    /// [`NavDbError::Unreadable`] if it is not the listed file, of another kind, or has nothing
-    /// that can be read.
+    /// [`NavDbError::Unreadable`] if it is not the listed file, of another kind, cut short, or has
+    /// nothing that can be read.
     pub fn read(pack: &[u8], listed: &Listed<'_>) -> Result<Self, NavDbError> {
         if let Some(listed) = listed.sha256_hex {
             let sum = flightbag_core::lower_hex(&Sha256::digest(pack));
@@ -64,7 +66,11 @@ impl Waypoints {
                 return Err(NavDbError::Unreadable);
             }
         }
-        let read = SimWptIndex::from_bytes(pack).ok_or(NavDbError::Unreadable)?;
+        // The frequencies after the texts are not asked for here. Their reader reserves as much
+        // memory as a damaged count tells it to, so it does not get them.
+        let end = end_of_texts(pack).and_then(|end| pack.get(..end));
+        let read = end.and_then(SimWptIndex::from_bytes);
+        let read = read.ok_or(NavDbError::Unreadable)?;
         if read.record_count() == 0 {
             return Err(NavDbError::Unreadable);
         }
@@ -148,6 +154,29 @@ impl Waypoints {
 fn entries(pack: &[u8]) -> Option<u32> {
     let count = pack.get(..HEADER_SIZE)?.last_chunk()?;
     Some(u32::from_le_bytes(*count))
+}
+
+/// Where in `pack` the last text of its entries ends. That can be beyond the end of a file that was
+/// cut short: the texts come after all the entries, and Flightbag's reader gives an entry without
+/// its text no other mark than its identifier in place of its name.
+fn end_of_texts(pack: &[u8]) -> Option<usize> {
+    let size = if pack.starts_with(&SIMWPT01_MAGIC) {
+        V1_RECORD_STRIDE
+    } else {
+        V2_RECORD_STRIDE
+    };
+    let count = usize::try_from(entries(pack)?).ok()?;
+    let texts = count.checked_mul(size)?.checked_add(HEADER_SIZE)?;
+    let mut each = pack.get(HEADER_SIZE..texts)?.chunks_exact(size);
+    each.try_fold(texts, |last, entry| {
+        let long = usize::from(*entry.get(9)?);
+        if long == 0 {
+            return Some(last);
+        }
+        let from = u32::from_le_bytes(*entry.get(20..)?.first_chunk()?);
+        let from = texts.checked_add(usize::try_from(from).ok()?)?;
+        Some(last.max(from.checked_add(long)?))
+    })
 }
 
 impl NavDb for Waypoints {
