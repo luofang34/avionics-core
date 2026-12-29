@@ -174,6 +174,34 @@ impl Autopilot {
             })
     }
 
+    /// The path leads to another end than the one that was reached, or to another altitude there.
+    fn leads_elsewhere(&self, path: DescentPath) -> bool {
+        self.way_down.reached.is_none_or(|reached| {
+            let off_ft = path.target_ft - reached.altitude_ft;
+            path.end != reached.number || off_ft.abs() > HOLDS_WITHIN_FT
+        })
+    }
+
+    /// Arms the next descent of the plan, where the installation says so, once the last one has
+    /// led to its altitude.
+    pub(super) fn arm_next_descent(&mut self, situation: &Situation<'_>) {
+        let has_next = situation
+            .descent_path()
+            .is_some_and(|path| path.goes_on || self.leads_elsewhere(path));
+        let may_wait = is_ahead(situation) && self.is_along_descent(situation);
+        if situation.of.rules.descent.arms_next && has_next && may_wait {
+            self.descent_armed = Some(ArmedDescent::Next);
+        }
+    }
+
+    /// A descent along `path` is waited for.
+    pub(super) fn awaits(&self, path: DescentPath) -> bool {
+        self.descent_armed.is_some_and(|armed| match armed {
+            ArmedDescent::Next => self.leads_elsewhere(path),
+            ArmedDescent::InScale | ArmedDescent::Interrupted | ArmedDescent::Crossing => true,
+        })
+    }
+
     /// Arms the descent to the altitude that is new there, where it may be flown.
     pub(super) fn arm_changed_descent(&mut self, situation: &Situation<'_>) {
         if is_ahead(situation) && self.is_along_descent(situation) {
@@ -225,6 +253,14 @@ impl Autopilot {
     /// The aircraft may begin to follow the armed descent.
     pub(super) fn meets_descent(&mut self, situation: &Situation<'_>, air: &AirState) -> bool {
         let along = self.is_along_descent(situation);
+        let is_next = self.descent_armed == Some(ArmedDescent::Next);
+        if is_next
+            && situation
+                .descent_path()
+                .is_some_and(|path| self.awaits(path))
+        {
+            self.descent_armed = Some(ArmedDescent::InScale);
+        }
         // Near its end the deviation is no longer shown, and there is nothing to follow.
         let above_ft = situation
             .descent_path()
@@ -247,6 +283,7 @@ impl Autopilot {
                 }
                 false
             }
+            ArmedDescent::Next => false,
         };
         met && has_room(situation, air)
     }
@@ -258,7 +295,7 @@ impl Autopilot {
             return false;
         };
         let leads_down = path.above_ft.is_some() && path.target_ft < air.altitude_ft;
-        self.descent_armed.is_some() && leads_down && !has_room(situation, &air)
+        self.awaits(path) && leads_down && !has_room(situation, &air)
     }
 }
 

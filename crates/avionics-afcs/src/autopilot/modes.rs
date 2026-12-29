@@ -104,6 +104,8 @@ pub(super) enum ArmedDescent {
     Interrupted,
     /// Where the aircraft meets the path again.
     Crossing,
+    /// Not yet: it has just led to its altitude, and the next one of the plan is still to come.
+    Next,
 }
 
 /// What each vertical mode holds, and the bank roll hold keeps.

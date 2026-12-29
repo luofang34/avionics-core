@@ -57,7 +57,6 @@ use steering::Hand;
 
 #[cfg(doc)]
 use crate::{
-    inputs::DescentPath,
     installation::{Installation, MissingRule},
     shown::{Director, ServosShown, SpeedShown},
 };
@@ -83,9 +82,8 @@ const LONGEST: Duration = Duration::from_secs(1);
 /// [checked](Installation::checked), so it does not fly by other rules than it asked for. What a
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
-/// - Nothing follows from the [stall warning](Inputs::stall), the
-///   [effort of a servo](Servo::effort), which [end](DescentPath::end) a descent leads to, and
-///   whether the plan [goes on](DescentPath::goes_on) behind it.
+/// - Nothing follows from the [stall warning](Inputs::stall) and the [effort of a
+///   servo](Servo::effort).
 /// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
 ///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.

@@ -217,7 +217,8 @@ fn captures(mut modes: Modes, facts: Facts) -> Modes {
             }
             false
         }
-        None => false,
+        // This aircraft arms none by itself.
+        Some(ArmedDescent::Next) | None => false,
     };
     if met && along(Vertical::Descent) && facts.descent_is(HasRoom) {
         (modes.vertical, modes.descent_armed) = (Vertical::Descent, None);
