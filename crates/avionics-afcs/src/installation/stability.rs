@@ -4,11 +4,14 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, MissingRule, Named, Pair};
+use crate::autopilot::LONGEST_WINDOW;
 
 /// A limit and the push at it. The push grows from nothing at `until` to its greatest at `full`,
 /// but begins only at `from`, and once it is at its greatest it stays so back to `from`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PushLimit {
     /// Where the push begins.
     pub from: f64,
@@ -41,7 +44,7 @@ impl PushLimit {
 /// The push for an airspeed that is too low. It is left out while the
 /// [place](crate::inputs::Inputs::is_place_trusted) of the aircraft or its height above the ground
 /// is not known.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum SlowPush {
     /// By the airspeed.
     Airspeed {
@@ -60,7 +63,7 @@ pub enum SlowPush {
 }
 
 /// The speeds that show that the aircraft flies. One of the two is enough.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct InFlight {
     /// More than this over the ground.
     pub ground_speed_kt: f64,
@@ -69,7 +72,7 @@ pub struct InFlight {
 }
 
 /// Heights above the ground between which it may or may not level the aircraft, as it was before.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct LevelHeights {
     /// It may, once above this.
     pub above_ft: f64,
@@ -78,11 +81,11 @@ pub struct LevelHeights {
 }
 
 /// When the autopilot engages itself to level the aircraft.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct LevelRule {
     /// The servos have pushed for so long in all,
     pub after: Duration,
-    /// within this time.
+    /// within this time, of which it can look back at some twenty seconds.
     pub within: Duration,
     /// A push for a low airspeed counts as well.
     pub counts_slow: bool,
@@ -93,7 +96,7 @@ pub struct LevelRule {
 /// The envelope protection. It never pushes beyond the
 /// [steepest attitude](super::Installation::steepest), nor while the autopilot is engaged or a
 /// button holds the servos back.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Stability {
     /// It begins to watch above this height over the ground.
     pub watches_above_ft: f64,
@@ -178,7 +181,7 @@ impl Stability {
         values.chain(heights.into_iter().flatten())
     }
 
-    pub(super) fn contradictions(&self) -> [Pair; 10] {
+    pub(super) fn contradictions(&self) -> [Pair; 11] {
         let (up, down) = (self.nose_up_deg, self.nose_down_deg.mirrored());
         let slow = self.slow_limit().map(PushLimit::mirrored);
         let level = self.level;
@@ -228,6 +231,10 @@ impl Stability {
             (
                 level.after.is_zero() || level.after > level.within,
                 ["stability.level.after", "stability.level.within"],
+            ),
+            (
+                level.within > LONGEST_WINDOW,
+                ["stability.level.within", "what is remembered"],
             ),
             (
                 level.heights.is_some_and(upside_down),

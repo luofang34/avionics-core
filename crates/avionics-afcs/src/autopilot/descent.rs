@@ -2,18 +2,40 @@
 // Copyright (C) 2026 Fang Luo
 //! The descent of the plan: when there is one to fly, and what its key does.
 
-use super::capture::HOLD_WITHIN_FT;
 use super::laws::{AirState, State};
-use super::{
-    Afcs, ArmedDescent, DescentBar, DescentPath, Guide, Lateral, Refusal, Situation, Vertical,
-};
+use super::modes::ArmedDescent;
+use super::{Autopilot, Situation};
+use crate::inputs::{DescentBar, DescentPath, Guide};
+use crate::keys::Refusal;
+use crate::modes::{DESCENT_ROOM_FT, HOLDS_WITHIN_FT, Lateral, Vertical};
 
-/// The selected altitude must be this far below for a descent to be captured, feet.
-const ROOM_FT: f64 = 75.0;
 /// Above the path a descent is captured from this far, feet: full scale of its deviation.
 const FULL_SCALE_FT: f64 = 500.0;
-/// A descent is given up this far from its path while the aircraft is too fast, feet.
-const LOST_FT: f64 = 200.0;
+
+impl DescentBar {
+    /// It can pass by itself, and a descent that is armed waits for that.
+    const fn can_pass(self) -> bool {
+        match self {
+            Self::NoGuidance
+            | Self::NoPlace
+            | Self::PlanWaits
+            | Self::BesidePlan
+            | Self::AcrossPlan
+            | Self::LegWithoutPath
+            | Self::NoAltitude
+            | Self::EndsAbove
+            | Self::TooSteep => true,
+            Self::ParallelTrack | Self::DeadReckoning | Self::TurnedOff => false,
+        }
+    }
+}
+
+impl DescentPath {
+    /// The height above the path where that can still be captured, feet.
+    fn captured_above_ft(self) -> Option<f64> {
+        self.above_ft.filter(|_| !self.is_near_end)
+    }
+}
 
 /// What there is no vertical navigation with, by the note in the autopilot's supplement
 /// (section 4, "Vertical navigation"). A descent is neither armed nor captured nor flown
@@ -22,46 +44,47 @@ const LOST_FT: f64 = 200.0;
 /// Three more lines of the note are asked for where they matter: a descent needs a waypoint
 /// with an altitude ahead ([`is_ahead`]), it is not armed on the path of an approach, and it
 /// waits for a selected altitude below the aircraft.
+///
+/// What can pass by itself is not among them.
 fn barred(situation: &Situation<'_>) -> Option<Refusal> {
-    let (course, plan) = (&situation.course, &situation.plan);
-    let of_navigator = situation.descent.and_then(|descent| descent.barred);
-    let of_navigator = of_navigator.filter(|bar| *bar != DescentBar::NoPath);
+    let plan = &situation.plan;
+    let of_plan = situation.descent.and_then(|descent| descent.barred);
+    let of_plan = of_plan.filter(|bar| !bar.can_pass());
+    let is_received = situation.guide() != Some(Guide::Gps);
     let lines = [
         (situation.on_ground, Refusal::OnGround),
-        (course.guide != Guide::Gps, Refusal::DescentWithReceiver),
+        (is_received, Refusal::DescentWithReceiver),
         (plan.is_course_held, Refusal::DescentWithHeldCourse),
         (plan.is_past_final_fix, Refusal::DescentPastFinalFix),
     ];
     let line = lines.into_iter().find(|(holds, _)| *holds);
-    line.map(|(_, why)| why)
-        .or(of_navigator.map(Refusal::Descent))
+    line.map(|(_, why)| why).or(of_plan.map(Refusal::Descent))
 }
 
 /// The descent may be armed: there is one ahead, and nothing says that its end has been
-/// passed. The navigator's path comes back once the aircraft is within its limits again.
+/// passed. Its path comes back once what bars it has passed.
 pub(super) fn is_ahead(situation: &Situation<'_>) -> bool {
     let ahead = situation.descent.is_some_and(|descent| {
-        let comes_back = descent.barred == Some(DescentBar::NoPath);
-        descent.path.is_some() || comes_back || situation.plan.steering.is_none()
+        let comes_back = descent.barred.is_some_and(DescentBar::can_pass);
+        descent.path.is_some() || comes_back || !situation.has_steering()
     });
     ahead && barred(situation).is_none()
 }
 
-/// The lateral mode the descent is flown with, where it needs one: that of the external
-/// navigator's plan follows its course, one of the display's own plan goes with any.
+/// The lateral mode the descent is flown with, where it needs one. Another one goes with any.
 pub(super) fn course(situation: &Situation<'_>) -> Option<Lateral> {
-    let is_along_it = situation.plan.is_descent_along_it;
-    is_along_it.then_some(Lateral::Gps)
+    let is_along_plan = situation.descent.is_some_and(|of| of.is_along_plan);
+    is_along_plan.then_some(Lateral::Gps)
 }
 
-impl Afcs {
+impl Autopilot {
     /// Arms the descent, which is captured where it begins.
     pub(super) fn descend(
         &mut self,
         situation: &Situation<'_>,
         state: &State,
     ) -> Result<(), Refusal> {
-        if self.vertical == Vertical::Profile {
+        if self.vertical == Vertical::Descent {
             self.select_vertical(Vertical::Pitch, state);
             return Ok(());
         }
@@ -90,13 +113,18 @@ impl Afcs {
     /// at the latest, so one that is not below the aircraft any more ends it.
     pub(super) fn follows_descent(&self, situation: &Situation<'_>, air: &AirState) -> bool {
         let above_ft = situation.descent_path().and_then(|path| path.above_ft);
-        let strays = above_ft.is_some_and(|above| above.abs() > LOST_FT);
+        let lost_ft = situation.of.rules.descent.lost_when_fast_ft;
+        let strays = above_ft.zip(lost_ft);
+        let strays = strays.is_some_and(|(above, lost)| above.abs() > lost);
         let hurried = self.is_too_fast(situation, Some(air));
         // With no altitude selected nothing would level it off.
-        let ends_above = situation
-            .selected_ft
-            .is_none_or(|selected| selected >= air.altitude_ft);
-        above_ft.is_some() && barred(situation).is_none() && !ends_above && !(hurried && strays)
+        let selected_ft = situation.selected.altitude_ft;
+        let ends_above = selected_ft.is_none_or(|selected| selected >= air.altitude_ft);
+        let may_go_on = situation
+            .descent
+            .is_some_and(|descent| descent.barred.is_none());
+        let is_followed = above_ft.is_some() && may_go_on && barred(situation).is_none();
+        is_followed && !ends_above && !(hurried && strays)
     }
 
     /// The aircraft may begin to follow the armed descent.
@@ -109,12 +137,15 @@ impl Afcs {
         let (Some(armed), Some(above), true) = (self.descent_armed, above_ft, along) else {
             return false;
         };
-        let on_path = above.abs() < HOLD_WITHIN_FT;
+        let again = situation.of.rules.descent.met_again;
+        let off_ft = above.abs();
         let met = match armed {
-            ArmedDescent::InScale => on_path || (0.0..=FULL_SCALE_FT).contains(&above),
-            ArmedDescent::Crossing => on_path,
+            ArmedDescent::InScale => {
+                off_ft < HOLDS_WITHIN_FT || (0.0..=FULL_SCALE_FT).contains(&above)
+            }
+            ArmedDescent::Crossing => off_ft < again.within_ft,
             ArmedDescent::Interrupted => {
-                if !on_path {
+                if off_ft >= again.beyond_ft {
                     self.descent_armed = Some(ArmedDescent::Crossing);
                 }
                 false
@@ -125,7 +156,7 @@ impl Afcs {
 
     /// The armed descent begins within a minute or has begun, and cannot be captured before
     /// the crew selects a lower altitude.
-    pub fn waits_for_lower_altitude(&self, situation: &Situation<'_>) -> bool {
+    pub(super) fn waits_for_lower_altitude(&self, situation: &Situation<'_>) -> bool {
         let Some((air, path)) = situation.air_state().zip(situation.descent_path()) else {
             return false;
         };
@@ -136,7 +167,6 @@ impl Afcs {
 
 /// The selected altitude is far enough below for a descent to be captured.
 fn has_room(situation: &Situation<'_>, air: &AirState) -> bool {
-    situation
-        .selected_ft
-        .is_some_and(|selected| air.altitude_ft - selected >= ROOM_FT)
+    let selected_ft = situation.selected.altitude_ft;
+    selected_ft.is_some_and(|selected| air.altitude_ft - selected >= DESCENT_ROOM_FT)
 }

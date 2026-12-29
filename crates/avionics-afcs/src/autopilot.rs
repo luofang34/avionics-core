@@ -6,33 +6,24 @@
 //! autopilot couples the servos to them; without it the pilot flies the command bars.
 //! The aircraft's own control law moves the surfaces.
 
+mod alert;
 mod capture;
+mod decide;
 mod descent;
 mod emergency;
 mod heading;
 mod keys;
 mod laws;
-mod limits;
 mod modes;
 mod protection;
-mod refusal;
 mod reversion;
+mod seen;
 mod situation;
 mod speeds;
-mod status;
 
-pub use emergency::GlideModes;
-pub use keys::AfcsKey;
-pub use laws::plan_turn_deg;
-pub use limits::{AutopilotFit, AutopilotLimits, SpeedUnit};
-pub use modes::{ArmedDescent, Lateral, Vertical};
-pub use protection::{EnvelopeProtection, EnvelopePush, Push};
-pub use refusal::Refusal;
-pub use situation::{
-    Air, Attitude, Course, Descent, DescentBar, DescentPath, GlideSlope, Glidepath, Guide, Plan,
-    ReceiverBar, Servos, Situation, Steering,
-};
-pub use status::{AutopilotStatus, YawDamperStatus};
+pub use decide::Change;
+pub use laws::{BANKED_IN_S, plan_bank_deg, plan_turn_deg};
+pub(crate) use protection::LONGEST as LONGEST_WINDOW;
 
 use core::time::Duration;
 
@@ -40,147 +31,81 @@ use avionics_base::step::{Tick, Timer};
 use avionics_base::time::STEP;
 use serde::{Deserialize, Serialize};
 
-pub use heading::SelectedHeading;
+use crate::answer::Answer;
+use crate::demand::Commands;
+use crate::inputs::{Controller, Inputs};
+use crate::installation::CheckedInstallation;
+use crate::modes::{Lateral, Vertical};
+use crate::shown::SpeedLimit;
+use alert::{Disconnect, Flashes};
 use laws::Laws;
-pub use laws::{BANKED_IN_S, Followed, plan_bank_deg};
+use modes::{ArmedDescent, References};
+use protection::Guard;
+use seen::Seen;
+use situation::{Servos, Situation};
 
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
 const LONGEST: Duration = Duration::from_secs(1);
-/// How long a change of a mode is flashed.
-const FLASH: Duration = Duration::from_secs(10);
-/// How long a disconnection by hand is flashed.
-const DISCONNECT: Duration = Duration::from_secs(5);
-/// Seconds the servos test themselves after power is applied.
-const PREFLIGHT_TEST_S: f64 = 8.0;
 
-/// The attitude the director asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct Commands {
-    /// Bank, degrees, right positive.
-    pub roll_deg: f64,
-    /// Pitch, degrees, up positive.
-    pub pitch_deg: f64,
+/// How the test of the servos stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+enum Test {
+    /// They have no power.
+    NotBegun,
+    /// It began so long ago.
+    Runs(Timer),
+    /// They are known to work.
+    Passed,
 }
 
-/// What each vertical mode holds, and the bank roll hold keeps.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct References {
-    /// Bank of roll hold, degrees.
-    pub roll_deg: f64,
-    /// Pitch of pitch hold, degrees.
-    pub pitch_deg: f64,
-    /// Altitude of altitude hold, feet.
-    pub altitude_ft: f64,
-    /// Altitude held when the mode began, feet, which the wheel moves about.
-    pub altitude_begun_ft: f64,
-    /// Vertical speed, feet per minute.
-    pub vs_fpm: f64,
-    /// Airspeed, knots.
-    pub ias_kt: f64,
-}
-
-/// How the autopilot was disconnected.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Disconnect {
-    /// The pilot disconnected it so long ago.
-    Manual(Timer),
-    /// It disconnected itself; it alerts until acknowledged.
-    Automatic,
-}
-
-impl Disconnect {
-    /// Goes on to `tick`, and tells whether it has been told of long enough.
-    fn ends(&mut self, tick: &Tick) -> bool {
-        match self {
-            Self::Manual(since) => since.step(tick, true) >= DISCONNECT,
-            Self::Automatic => false,
-        }
-    }
-}
-
-/// Annunciations that flash for a while.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Flashing {
-    /// How long ago the lateral mode became active by itself.
-    pub lateral: Option<Timer>,
-    /// How long ago the vertical mode became active by itself.
-    pub vertical: Option<Timer>,
-    /// How long ago the reference, or its mode, was changed.
-    pub reference: Option<Timer>,
-    /// A lateral mode lost its data, and how long ago.
-    pub lost_lateral: Option<(Lateral, Timer)>,
-    /// A vertical mode lost its data, and how long ago.
-    pub lost_vertical: Option<(Vertical, Timer)>,
-}
-
-impl Flashing {
-    /// Goes on to `tick`, and ends what has flashed long enough.
-    fn step(&mut self, tick: &Tick) {
-        let ends = |since: &mut Timer| since.step(tick, true) >= FLASH;
-        self.lateral.take_if(ends);
-        self.vertical.take_if(ends);
-        self.reference.take_if(ends);
-        self.lost_lateral.take_if(|(_, since)| ends(since));
-        self.lost_vertical.take_if(|(_, since)| ends(since));
-    }
-}
-
-/// A speed the autopilot will not fly past.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SpeedLimit {
-    /// Too slow: the nose is lowered.
-    Minimum,
-    /// Too fast: the nose is raised.
-    Maximum,
-}
-
-/// The automatic flight control system.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Afcs {
+/// The autopilot with its flight director, the envelope protection and the yaw damper.
+///
+/// A deck [steps](Self::step) it, gives it the [keys](crate::keys::Key) with
+/// [`carry_out`](avionics_base::command::carry_out) and tells it of [events](Self::tell). After
+/// each of these it does what the [`Answer`] says, and takes what is [shown](Self::shown) and what
+/// the [servos are to do](Self::demand). Whether a key would do something, and why not, says
+/// [`can`](avionics_base::command::can).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Autopilot {
+    of: CheckedInstallation,
     /// The flight director is on.
-    pub director: bool,
+    director: bool,
     /// The autopilot is engaged.
-    pub engaged: bool,
+    engaged: bool,
     /// The yaw damper is engaged.
-    pub yaw_damper: bool,
-    /// The servos are testing themselves.
-    pub testing: bool,
+    yaw_damper: bool,
+    /// The test of the servos.
+    test: Test,
+    /// It has worked out something that is no number, and does nothing more until new power.
+    has_failed: bool,
     /// The active lateral mode.
-    pub lateral: Lateral,
+    lateral: Lateral,
     /// The active vertical mode.
-    pub vertical: Vertical,
+    vertical: Vertical,
     /// The lateral mode waiting to capture.
-    pub lateral_armed: Option<Lateral>,
+    lateral_armed: Option<Lateral>,
     /// The altitude waiting to be captured.
-    pub altitude_armed: Option<Vertical>,
+    altitude_armed: Option<Vertical>,
     /// The descent of the plan waiting to be captured.
-    pub descent_armed: Option<ArmedDescent>,
+    descent_armed: Option<ArmedDescent>,
     /// The glide slope or glidepath of the approach waiting to be captured, beside any
     /// descent that leads to it.
-    pub path_armed: Option<Vertical>,
+    path_armed: Option<Vertical>,
     /// What the modes hold.
-    pub reference: References,
+    reference: References,
     /// What the director asks for, while it can.
-    pub commands: Option<Commands>,
+    commands: Option<Commands>,
     /// The last disconnection, while it is alerted.
-    pub disconnect: Option<Disconnect>,
+    disconnect: Option<Disconnect>,
     /// The last disconnection of the yaw damper, while it is alerted.
-    pub yaw_disconnect: Option<Disconnect>,
-    /// There is an attitude to work with.
-    pub attitude_valid: bool,
-    /// The servos are able to engage.
-    pub servos_ready: bool,
-    /// The servo of the pitch trim works.
-    pub trim_ready: bool,
-    /// The wheels are on the ground, where the autopilot does not trim.
-    pub on_ground: bool,
-    /// Annunciations that flash.
-    pub flashing: Flashing,
+    yaw_disconnect: Option<Disconnect>,
+    /// What flashes because a mode has changed.
+    flashing: Flashes,
     /// The speed the autopilot flies away from, whatever the vertical mode wants.
-    pub limit: Option<SpeedLimit>,
+    limit: Option<SpeedLimit>,
     /// Envelope protection.
-    pub protection: EnvelopeProtection,
+    protection: Guard,
     laws: Laws,
     /// The change of the source to the localizer has been answered: the crew may have given
     /// the localizer up since.
@@ -191,45 +116,111 @@ pub struct Afcs {
     /// The altitude the vertical mode began at, while it may still be the one the crew wants
     /// to leave.
     began_at_ft: Option<f64>,
+    /// No display showed the flight instruments.
+    was_dark: bool,
+    /// What was read last, as far as the deck is told of it.
+    seen: Seen,
 }
 
-impl Afcs {
-    /// Flies on to `tick`. The first one counts as a [`STEP`]: nobody knows what was before it.
-    /// Returns the turn that is left to the `selected` heading, degrees; none while nothing
-    /// follows it, and the turn stays as it is.
-    pub fn step(
-        &mut self,
-        tick: &Tick,
-        situation: &Situation<'_>,
-        selected: SelectedHeading,
-    ) -> Option<f64> {
-        let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
-        let dt_s = gone_by.as_secs_f64();
-        self.flashing.step(tick);
-        for alert in [&mut self.disconnect, &mut self.yaw_disconnect] {
-            alert.take_if(|alert| alert.ends(tick));
+impl Autopilot {
+    /// One that has just been given power: its servos have still to test themselves.
+    #[must_use]
+    pub fn new(of: CheckedInstallation) -> Self {
+        Self {
+            of,
+            director: false,
+            engaged: false,
+            yaw_damper: false,
+            test: Test::NotBegun,
+            has_failed: false,
+            lateral: Lateral::default(),
+            vertical: Vertical::default(),
+            lateral_armed: None,
+            altitude_armed: None,
+            descent_armed: None,
+            path_armed: None,
+            reference: References::default(),
+            commands: None,
+            disconnect: None,
+            yaw_disconnect: None,
+            flashing: Flashes::default(),
+            limit: None,
+            protection: Guard::default(),
+            laws: Laws::default(),
+            switch_answered: false,
+            approach_course: None,
+            began_at_ft: None,
+            was_dark: false,
+            seen: Seen::default(),
         }
+    }
+
+    /// One whose servos have passed their test, for a deck that begins with the aircraft in
+    /// flight.
+    #[must_use]
+    pub fn tested(of: CheckedInstallation) -> Self {
+        Self {
+            test: Test::Passed,
+            ..Self::new(of)
+        }
+    }
+
+    /// Flies on to `tick`, at which `inputs` are read. The first one counts as a [`STEP`]: nobody
+    /// knows what was before it.
+    pub fn step(&mut self, tick: &Tick, inputs: &Inputs) -> Answer {
+        let of = self.of;
+        let controller = self.controller(inputs);
+        let situation = Situation::read(inputs, tick.now(), controller, of.get());
+        let turn_deg = self.fly_on(tick, &situation);
+        let heading_turn_deg = turn_deg.filter(|_| self.is_sound());
+        if !self.is_sound() {
+            self.fail();
+        }
+        self.look(&situation);
+        Answer {
+            heading_turn_deg,
+            fly_missed: false,
+            causes: self.causes(),
+        }
+    }
+
+    /// How its unit is. New power ends a failure that it has found in itself.
+    const fn controller(&mut self, inputs: &Inputs) -> Controller {
+        match inputs.units.autopilot {
+            Controller::Unpowered => {
+                self.has_failed = false;
+                Controller::Unpowered
+            }
+            Controller::Works if self.has_failed => Controller::Failed,
+            of_unit => of_unit,
+        }
+    }
+
+    /// Flies on to `tick`. Returns the turn that is left to the selected heading, degrees; none
+    /// while nothing follows it.
+    fn fly_on(&mut self, tick: &Tick, situation: &Situation<'_>) -> Option<f64> {
+        self.go_on_telling(tick);
         let servos = situation.servos;
-        self.testing = servos.available && situation.uptime_s < PREFLIGHT_TEST_S;
-        self.servos_ready = servos.available;
-        self.trim_ready = !servos.trim_failed;
-        self.on_ground = situation.on_ground;
-        self.attitude_valid = situation.attitude.is_some();
-        if self.yaw_damper && !servos.available {
+        self.go_on_testing(tick, &servos);
+        if situation.is_dark && !self.was_dark {
+            self.lose_display();
+        }
+        self.was_dark = situation.is_dark;
+        if self.yaw_damper && !servos.yaw {
             self.yaw_damper = false;
-            self.yaw_disconnect = Some(Disconnect::Automatic);
+            self.yaw_disconnect = Some(Disconnect::by_itself());
         }
         let Some(state) = situation.state() else {
             self.lose_attitude();
             return None;
         };
-        let may_fly = servos.available && state.air.is_some() && state.is_within(situation.limits);
+        let may_fly = servos.fly && state.air.is_some() && state.is_within(&situation.of.steepest);
         if self.engaged && !may_fly {
             self.drop_out();
         }
         if servos.disconnect_held {
             self.disconnect_by_hand();
-        } else if servos.trim_switch {
+        } else if servos.trim_armed {
             self.disengage();
         }
         self.protect(tick, situation, &state);
@@ -244,8 +235,9 @@ impl Afcs {
         } else {
             state.heading_deg
         };
+        let selected = &situation.selected;
         let turn_left_deg = bug_from.map(|now_deg| selected.turn_left_deg(now_deg));
-        let turn_deg = turn_left_deg.unwrap_or(selected.turn_deg);
+        let turn_deg = turn_left_deg.unwrap_or(selected.heading_turn_deg);
         self.check_modes(situation, &state);
         self.capture_lateral(situation, &state);
         // The course just captured may not be the one the descent is flown along.
@@ -253,8 +245,23 @@ impl Afcs {
         self.capture_path(situation, &state);
         self.capture_altitude(situation, &state);
         self.forget_approach_left();
-        self.commands = Some(self.fly(situation, &state, turn_deg, dt_s));
+        let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
+        self.commands = Some(self.fly(situation, &state, turn_deg, gone_by.as_secs_f64()));
         turn_left_deg
+    }
+
+    fn go_on_testing(&mut self, tick: &Tick, servos: &Servos) {
+        let runs = self.of.get().alerts.test.runs;
+        match &mut self.test {
+            Test::Passed => {}
+            test if servos.controller == Controller::Unpowered => *test = Test::NotBegun,
+            Test::NotBegun => self.test = Test::Runs(Timer::new()),
+            Test::Runs(since) => {
+                if since.step(tick, true) >= runs && servos.fly {
+                    self.test = Test::Passed;
+                }
+            }
+        }
     }
 
     /// Without attitude the director has nothing to command.
@@ -265,7 +272,7 @@ impl Afcs {
         self.turn_off();
         if self.yaw_damper {
             self.yaw_damper = false;
-            self.yaw_disconnect = Some(Disconnect::Automatic);
+            self.yaw_disconnect = Some(Disconnect::by_itself());
         }
         self.commands = None;
         self.limit = None;
@@ -274,32 +281,55 @@ impl Afcs {
 
     /// Without the display there is no director. The autopilot lets go, and can be engaged
     /// again.
-    pub fn lose_display(&mut self) {
+    fn lose_display(&mut self) {
         if self.engaged {
             self.drop_out();
         }
         self.turn_off();
     }
 
+    /// Everything that it asks for is a number.
+    fn is_sound(&self) -> bool {
+        let asked = self
+            .commands
+            .map(|asked| [asked.roll_deg, asked.pitch_deg])
+            .into_iter();
+        let push = self.protection.push();
+        let pushes = [push.roll, push.pitch].into_iter().flatten();
+        let pushes = pushes.map(|push| [push.toward_deg, push.strength]);
+        asked
+            .chain(pushes)
+            .all(|pair| pair.into_iter().all(f64::is_finite))
+    }
+
+    /// Lets go of everything, and does nothing more until new power. A deck has given a value
+    /// that is no number, or one that no aircraft reaches.
+    fn fail(&mut self) {
+        self.has_failed = true;
+        self.lose_attitude();
+        self.laws = Laws::default();
+        self.reference = References::default();
+    }
+
     /// Turns the director off. It keeps no mode, so the next key begins afresh.
-    pub fn turn_off(&mut self) {
+    fn turn_off(&mut self) {
         self.director = false;
         self.lateral = Lateral::default();
         self.vertical = Vertical::default();
-        self.flashing = Flashing::default();
+        self.flashing = Flashes::default();
         self.clear_modes();
     }
 
     fn drop_out(&mut self) {
         self.engaged = false;
-        self.disconnect = Some(Disconnect::Automatic);
+        self.disconnect = Some(Disconnect::by_itself());
     }
 
     /// The disconnect button on the yoke, which lets go of the yaw damper too.
-    pub fn disconnect_by_hand(&mut self) {
+    fn disconnect_by_hand(&mut self) {
         if self.yaw_damper {
             self.yaw_damper = false;
-            self.yaw_disconnect = Some(Disconnect::Manual(Timer::new()));
+            self.yaw_disconnect = Some(Disconnect::by_hand());
         }
         self.disengage();
     }
@@ -307,48 +337,7 @@ impl Afcs {
     fn disengage(&mut self) {
         if self.engaged {
             self.engaged = false;
-            self.disconnect = Some(Disconnect::Manual(Timer::new()));
+            self.disconnect = Some(Disconnect::by_hand());
         }
     }
-
-    /// Silences the alert of a disconnection.
-    pub fn acknowledge(&mut self) {
-        self.disconnect = None;
-        self.yaw_disconnect = None;
-    }
-
-    /// The vertical modes that wait, in the order they are shown.
-    pub fn vertical_armed(&self) -> impl Iterator<Item = Vertical> + use<> {
-        let descent = self.descent_armed.map(|_| Vertical::Profile);
-        [self.altitude_armed, descent, self.path_armed]
-            .into_iter()
-            .flatten()
-    }
-
-    /// What the servos are to do: follow the director, or push back at the envelope.
-    #[must_use]
-    pub fn servo_commands(&self) -> ServoCommands {
-        let trim_dead = !self.attitude_valid || !self.trim_ready;
-        ServoCommands {
-            follow: self.engaged.then_some(self.commands).flatten(),
-            push: self.protection.push(),
-            trim_dead,
-            auto_trim_dead: trim_dead || self.on_ground,
-        }
-    }
-}
-
-/// What the servos are to do.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct ServoCommands {
-    /// Attitude to fly, while the autopilot is engaged.
-    pub follow: Option<Commands>,
-    /// Force to apply against the pilot at the edge of the envelope.
-    pub push: EnvelopePush,
-    /// The servo of the pitch trim has failed, or the director and the autopilot have and the
-    /// electric trim with them: the switch on the yoke moves nothing.
-    pub trim_dead: bool,
-    /// The autopilot does not run the trim by itself: the trim is dead, or the aircraft is on
-    /// the ground.
-    pub auto_trim_dead: bool,
 }

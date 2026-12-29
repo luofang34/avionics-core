@@ -4,10 +4,12 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, Installation, MissingRule, Named, Pair};
 
 /// The steepest attitude in which the servos take or keep the controls, either way.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SteepestAttitude {
     /// The pitch.
     pub pitch_deg: f64,
@@ -16,7 +18,7 @@ pub struct SteepestAttitude {
 }
 
 /// Where a mode that waits for a course becomes active.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CourseCapture {
     /// As far from the course as the turn onto it is wide, and within one dot of it at the latest.
     Ahead,
@@ -26,7 +28,7 @@ pub enum CourseCapture {
 
 /// When a descent is met again that another mode has interrupted. The key pressed twice does not
 /// wait for this.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct DescentMet {
     /// So long after the interruption. None: at any time.
     pub after: Option<Duration>,
@@ -40,7 +42,7 @@ pub struct DescentMet {
 /// [`Vertical::Pitch`](crate::modes::Vertical::Pitch) and is armed again, as long as nothing
 /// [bars](crate::inputs::DescentBar) that. It is met again [within](DescentMet::within_ft) the
 /// same distance as one that was interrupted, and counts as one that has been far enough away.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct DescentRules {
     /// When it is met again.
     pub met_again: DescentMet,
@@ -60,7 +62,7 @@ pub struct DescentRules {
 }
 
 /// What becomes of an [arc](crate::inputs::Plan::arc) of the plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ArcRules {
     /// It is flown to its end first while [`Lateral::Localizer`](crate::modes::Lateral::Localizer)
     /// or [`Lateral::VorApproach`](crate::modes::Lateral::VorApproach) is armed, even where the
@@ -75,7 +77,7 @@ pub struct ArcRules {
 }
 
 /// Going around.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GoAround {
     /// The pitch, for the takeoff too.
     pub pitch_deg: f64,
@@ -87,7 +89,7 @@ pub struct GoAround {
 }
 
 /// What the modes do by themselves, and when.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Rules {
     /// Where a course is captured.
     pub course_capture: CourseCapture,

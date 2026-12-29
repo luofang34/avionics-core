@@ -14,6 +14,8 @@ mod speeds;
 mod stability;
 mod trim;
 
+use serde::{Deserialize, Serialize};
+
 pub use alerts::{AlertTimes, Effort, TestTimes};
 pub use banks::{BankLimits, RollHold, TurnBank};
 pub use fault::{Fault, MissingRule};
@@ -26,7 +28,7 @@ pub use stability::{InFlight, LevelHeights, LevelRule, PushLimit, SlowPush, Stab
 pub use trim::{TrimPoint, TrimRate};
 
 /// What is fitted. What is not has no key, no mode and no sign.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Fitted {
     /// A key that levels the aircraft. Without one only the envelope protection does it.
     pub level_key: bool,
@@ -53,7 +55,7 @@ pub struct Fitted {
 }
 
 /// How one aircraft differs from another.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Installation {
     /// What is fitted.
     pub fitted: Fitted,
@@ -80,8 +82,24 @@ pub struct Installation {
 }
 
 /// An installation that has been checked. Only [`Installation::checked`] makes one.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Installation", into = "Installation")]
 pub struct CheckedInstallation(Installation);
+
+impl From<CheckedInstallation> for Installation {
+    fn from(checked: CheckedInstallation) -> Self {
+        checked.0
+    }
+}
+
+/// What has been written down is checked again when it is read.
+impl TryFrom<Installation> for CheckedInstallation {
+    type Error = Fault;
+
+    fn try_from(of: Installation) -> Result<Self, Fault> {
+        of.checked()
+    }
+}
 
 impl CheckedInstallation {
     /// The installation.

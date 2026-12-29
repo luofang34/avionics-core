@@ -10,9 +10,13 @@
 use avionics_base::step::Timer;
 
 use super::laws::State;
-use super::{Afcs, AfcsKey, ArmedDescent, Guide, Lateral, Situation, Vertical, descent};
+use super::modes::ArmedDescent;
+use super::{Autopilot, Situation, descent};
+use crate::inputs::Guide;
+use crate::keys::Key;
+use crate::modes::{Lateral, Vertical};
 
-impl Afcs {
+impl Autopilot {
     /// Ends every mode whose source has gone.
     pub(super) fn check_modes(&mut self, situation: &Situation<'_>, state: &State) {
         self.arm_switched_localizer(situation);
@@ -56,9 +60,9 @@ impl Afcs {
             Lateral::Gps => {
                 // On the final approach only the localizer may lead to the runway.
                 let waits = plan.has_changed_to_localizer && !plan.is_past_final_fix;
-                plan.steering.is_some() && (situation.course.guide == Guide::Gps || waits)
+                situation.has_steering() && (situation.guide() == Some(Guide::Gps) || waits)
             }
-            Lateral::Vor => received(situation, Guide::Vor),
+            Lateral::Vor | Lateral::VorApproach => received(situation, Guide::Vor),
             Lateral::Localizer | Lateral::BackCourse => received(situation, Guide::Localizer),
             Lateral::Roll | Lateral::Level | Lateral::Takeoff | Lateral::GoAround => true,
         }
@@ -70,10 +74,8 @@ impl Afcs {
         }
         match self.vertical {
             Vertical::Glidepath => situation.plan.glidepath.is_some(),
-            Vertical::Glideslope => {
-                situation.may_receive().is_ok() && situation.course.glide_slope.is_some()
-            }
-            Vertical::Profile => state
+            Vertical::Glideslope => situation.glide_slope().is_some(),
+            Vertical::Descent => state
                 .air
                 .as_ref()
                 .is_some_and(|air| self.follows_descent(situation, air)),
@@ -94,7 +96,7 @@ impl Afcs {
         self.path_armed = path.filter(|_| has_air && path == given);
         let descent = self.descent_armed;
         self.descent_armed = descent.filter(|_| has_air && descent::is_ahead(situation));
-        let descent = descent.map(|_| Vertical::Profile);
+        let descent = descent.map(|_| Vertical::Descent);
         for (mode, waits) in [
             (descent, self.descent_armed.is_some()),
             (path, self.path_armed.is_some()),
@@ -130,20 +132,20 @@ impl Afcs {
         self.reference.pitch_deg = state.pitch_deg;
         self.altitude_armed = state.air.map(|_| Vertical::SelectedCapture);
         // The descent may be met again, but not where it was just given up.
-        if lost == Vertical::Profile && state.air.is_some() && descent::is_ahead(situation) {
+        if lost == Vertical::Descent && state.air.is_some() && descent::is_ahead(situation) {
             self.descent_armed = Some(ArmedDescent::Crossing);
         }
     }
 
     /// Ends the flashing of the lost mode that `key` selects, and tells whether there was one.
-    pub(super) fn answer_loss(&mut self, key: AfcsKey) -> bool {
+    pub(super) fn answer_loss(&mut self, key: Key) -> bool {
         let flashing = &mut self.flashing;
         let lateral = flashing
             .lost_lateral
-            .take_if(|(mode, _)| mode.key() == Some(key));
+            .take_if(|(mode, _)| mode.is_chosen_by(key));
         let vertical = flashing
             .lost_vertical
-            .take_if(|(mode, _)| mode.key() == Some(key));
+            .take_if(|(mode, _)| mode.is_chosen_by(key));
         lateral.is_some() || vertical.is_some()
     }
 
@@ -160,14 +162,14 @@ impl Afcs {
             course_of(*path, situation)
                 .is_none_or(|course| active == course || armed == Some(course))
         });
-        let along = course_of(Vertical::Profile, situation).is_none_or(|course| active == course);
+        let along = course_of(Vertical::Descent, situation).is_none_or(|course| active == course);
         self.descent_armed = self.descent_armed.filter(|_| along);
     }
 
     /// The crew chose another source than the one before, which was the plan if `from_plan`. What
     /// followed the old one ends, but an approach armed on the satellite course goes on waiting
     /// for its localizer.
-    pub fn source_chosen(&mut self, from_plan: bool, situation: &Situation<'_>) {
+    pub(super) fn source_chosen(&mut self, from_plan: bool, situation: &Situation<'_>) {
         let Some(state) = situation.state().filter(|_| self.director) else {
             return;
         };
@@ -185,7 +187,7 @@ impl Afcs {
     }
 
     /// The receiver being followed is tuned to another station.
-    pub fn station_tuned(&mut self, situation: &Situation<'_>) {
+    pub(super) fn station_tuned(&mut self, situation: &Situation<'_>) {
         let Some(state) = situation.state() else {
             return;
         };
@@ -198,17 +200,17 @@ impl Afcs {
 
 /// The selected receiver gives a signal of `guide` that may be flown.
 fn received(situation: &Situation<'_>, guide: Guide) -> bool {
-    let course = &situation.course;
-    situation.may_receive().is_ok() && course.guide == guide && course.needle.is_some()
+    let is_received = situation.guide() == Some(guide) && situation.needle().is_some();
+    situation.may_receive().is_ok() && is_received
 }
 
 /// `mode` may be armed: the source it is to follow is there, or comes by itself.
 fn may_wait(mode: Lateral, situation: &Situation<'_>) -> bool {
-    let guide = situation.course.guide;
+    let guide = situation.guide();
     match mode {
-        Lateral::Gps => guide == Guide::Gps && situation.plan.steering.is_some(),
+        Lateral::Gps => guide == Some(Guide::Gps) && situation.has_steering(),
         // A station may be out of reach for a while.
-        Lateral::Vor => guide == Guide::Vor,
+        Lateral::Vor | Lateral::VorApproach => guide == Some(Guide::Vor),
         Lateral::Localizer => {
             received(situation, Guide::Localizer)
                 || (situation.may_receive().is_ok() && situation.plan.is_localizer_ahead)
@@ -223,7 +225,7 @@ pub(super) fn course_of(path: Vertical, situation: &Situation<'_>) -> Option<Lat
     match path {
         Vertical::Glideslope => Some(Lateral::Localizer),
         Vertical::Glidepath => Some(Lateral::Gps),
-        Vertical::Profile => descent::course(situation),
+        Vertical::Descent => descent::course(situation),
         _ => None,
     }
 }

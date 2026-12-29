@@ -2,148 +2,92 @@
 // Copyright (C) 2026 Fang Luo
 //! Envelope protection: the servos push back when the pilot flies past its limits.
 
-use core::time::Duration;
-
 use avionics_base::step::{Held, Tick};
 use serde::{Deserialize, Serialize};
 
-use super::limits::AutopilotLimits;
-
 use super::laws::{AirState, State};
-use super::{Afcs, Situation};
+use super::{Autopilot, Situation, Test};
+use crate::demand::{EnvelopePush, Push};
+use crate::installation::{LevelRule, PushLimit, SlowPush, Stability};
 
 mod window;
 
+pub(crate) use window::LONGEST;
 use window::Window;
 
-/// Protection arms above this height over the ground, feet.
-const ARM_ABOVE_FT: f64 = 500.0;
-/// Protection disarms below this height, feet.
-const DISARM_BELOW_FT: f64 = 200.0;
-/// The autopilot may level the aircraft once it has been above this height, feet.
-const LEVEL_ABOVE_FT: f64 = 2_000.0;
-/// The autopilot no longer levels the aircraft below this height, feet.
-const LEVEL_BELOW_FT: f64 = 1_500.0;
-/// How long the servos push in all, within the window, before the autopilot is engaged.
-const LEVEL_AFTER: Duration = Duration::from_secs(10);
-/// The window.
-const WINDOW: Duration = Duration::from_secs(20);
-const _: () = assert!(WINDOW.as_micros() <= window::LONGEST.as_micros());
-/// The force changes over this much either side of a pitch limit, degrees.
-const PITCH_MARGIN_DEG: f64 = 5.0;
-/// The force changes over this much either side of a speed limit, knots.
-const SPEED_MARGIN_KT: f64 = 5.0;
-/// Holding the disconnect button this long in flight turns protection off.
-const HOLD_TO_DISABLE: Duration = Duration::from_secs(5);
-
-/// Largest share of a control that the servos take against the pilot: enough to feel and to
-/// fly back with, and less than an arm.
-const PUSH_SHARE: f64 = 0.45;
-
-/// The force the servos apply against the pilot about one axis.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct Push {
-    /// Attitude being pushed back to, degrees.
-    pub toward_deg: f64,
-    /// How hard, from the least force at 0 to the greatest at 1.
-    pub strength: f64,
-}
-
-impl Push {
-    /// The share of the control that this force takes: it grows with how far the limit is
-    /// exceeded.
-    #[must_use]
-    pub fn share(&self) -> f64 {
-        // A strength that is no number gives none.
-        if self.strength > 0.0 {
-            PUSH_SHARE * self.strength.min(1.0)
-        } else {
-            0.0
-        }
-    }
-}
-
-/// The force the servos apply against the pilot.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct EnvelopePush {
-    /// Against the bank.
-    pub roll: Option<Push>,
-    /// Against the pitch, or the pitch that lets the airspeed run away.
-    pub pitch: Option<Push>,
-}
-
-impl EnvelopePush {
-    /// The servos are pushing.
-    #[must_use]
-    pub const fn active(&self) -> bool {
-        self.roll.is_some() || self.pitch.is_some()
-    }
-}
-
 /// The state of envelope protection.
-#[derive(Debug, Clone, PartialEq)]
-pub struct EnvelopeProtection {
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(super) struct Guard {
     /// The pilot has left it on.
-    pub enabled: bool,
-    /// It watches the envelope.
-    pub armed: bool,
+    pub(super) is_on: bool,
+    /// The aircraft is high enough for it.
+    is_high_enough: bool,
     push: EnvelopePush,
     may_level: bool,
     held: Held,
     window: Window,
+    /// It has engaged the autopilot to level the aircraft, which that still does.
+    pub(super) levels: bool,
 }
 
-impl Default for EnvelopeProtection {
+impl Default for Guard {
     fn default() -> Self {
         Self {
-            enabled: true,
-            armed: false,
+            is_on: true,
+            is_high_enough: false,
             push: EnvelopePush::default(),
             may_level: false,
             held: Held::new(),
             window: Window::default(),
+            levels: false,
         }
     }
 }
 
-impl EnvelopeProtection {
+impl Guard {
     /// The force being applied.
-    #[must_use]
-    pub const fn push(&self) -> EnvelopePush {
+    pub(super) const fn push(&self) -> EnvelopePush {
         self.push
+    }
+
+    const fn is_pushing(&self) -> bool {
+        self.push.roll.is_some() || self.push.pitch.is_some()
     }
 
     pub(super) fn release(&mut self) {
         self.push = EnvelopePush::default();
-        self.armed = false;
+        self.is_high_enough = false;
         self.held = Held::new();
         self.window.clear();
     }
 
     /// It waits for a height only while there is one to wait for. Without, it watches at
     /// once, but never levels.
-    fn arm(&mut self, above_ground_ft: Option<f64>) {
+    fn arm(&mut self, rules: &Stability, above_ground_ft: Option<f64>) {
         let Some(height) = above_ground_ft else {
-            self.armed = true;
+            self.is_high_enough = true;
             self.may_level = false;
             return;
         };
-        if height > ARM_ABOVE_FT {
-            self.armed = true;
-        } else if height < DISARM_BELOW_FT {
-            self.armed = false;
+        if height > rules.watches_above_ft {
+            self.is_high_enough = true;
+        } else if height < rules.ends_below_ft {
+            self.is_high_enough = false;
         }
-        if height > LEVEL_ABOVE_FT {
-            self.may_level = true;
-        } else if height < LEVEL_BELOW_FT {
-            self.may_level = false;
+        match rules.level.heights {
+            Some(heights) if height > heights.above_ft => self.may_level = true,
+            Some(heights) if height < heights.below_ft => self.may_level = false,
+            Some(_) => {}
+            None => self.may_level = true,
         }
     }
 
-    /// How long the servos have pushed within the window, up to `tick`.
-    fn pushed(&mut self, tick: &Tick) -> Duration {
-        self.window.step(tick, self.push.active());
-        self.window.pushed(WINDOW)
+    /// The servos have pushed for so long within the window, up to `tick`, that the aircraft is
+    /// to be levelled.
+    fn has_pushed_enough(&mut self, tick: &Tick, rule: &LevelRule) -> bool {
+        let pushes = self.is_pushing();
+        self.window.step(tick, pushes);
+        self.window.pushed(rule.within) >= rule.after && self.may_level
     }
 }
 
@@ -161,24 +105,31 @@ fn strength(value: f64, limit: f64, margin: f64, was: Option<f64>) -> Option<f64
     Some(((value - (limit - margin)) / (2.0 * margin)).clamp(0.0, 1.0))
 }
 
-impl Afcs {
-    /// Envelope protection would push now, were the aircraft beyond a limit.
-    pub fn protection_watches(&self, situation: &Situation<'_>) -> bool {
-        let state = situation.state();
-        state.is_some_and(|state| self.watches(situation, &state))
-    }
+/// How hard `value` is pushed back at `limit`, which grows upward.
+fn strength_at(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
+    strength(value, limit.from, limit.from - limit.until, was)
+}
 
-    /// Protection is on, has the servos to itself, and is in the attitudes they work in.
+/// The same at one that grows downward.
+fn strength_below(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
+    strength(-value, -limit.from, limit.until - limit.from, was)
+}
+
+impl Autopilot {
+    /// Envelope protection would push now, were the aircraft beyond a limit: it is on, has the
+    /// servos to itself, and is in the attitudes they work in.
     ///
     /// That it waits for the test of the servos is assumed, and not written in 190-02291-02:
     /// until the test is over they are not known to work.
-    fn watches(&self, situation: &Situation<'_>, state: &State) -> bool {
+    pub(super) fn watches(&self, situation: &Situation<'_>) -> bool {
         let servos = situation.servos;
-        self.protection.enabled
-            && self.protection.armed
-            && servos.available
-            && !self.testing
-            && state.is_within(situation.limits)
+        let state = situation.state().filter(|state| state.air.is_some());
+        situation.of.stability.is_some()
+            && self.protection.is_on
+            && self.protection.is_high_enough
+            && servos.fly
+            && self.test == Test::Passed
+            && state.is_some_and(|state| state.is_within(&situation.of.steepest))
             && !servos.disconnect_held
             && !self.engaged
     }
@@ -186,19 +137,22 @@ impl Afcs {
     /// Pushes back at the edge of the envelope, which only the attitude and the airspeed
     /// together show.
     pub(super) fn protect(&mut self, tick: &Tick, situation: &Situation<'_>, state: &State) {
-        let Some(air) = &state.air else {
+        let (Some(air), Some(rules)) = (&state.air, &situation.of.stability) else {
             self.protection.release();
             return;
         };
         let servos = situation.servos;
         let guard = &mut self.protection;
-        guard.arm(situation.above_ground_ft);
+        guard.arm(rules, situation.above_ground_ft);
         let is_held = servos.disconnect_held && !situation.on_ground;
         let held = guard.held.step(tick, is_held);
-        if held.is_some_and(|held| held >= HOLD_TO_DISABLE) {
-            guard.enabled = false;
+        if held
+            .zip(rules.off_after)
+            .is_some_and(|(held, off)| held >= off)
+        {
+            guard.is_on = false;
         }
-        let watches = self.watches(situation, state);
+        let watches = self.watches(situation);
         let guard = &mut self.protection;
         if !watches {
             guard.push = EnvelopePush::default();
@@ -206,63 +160,64 @@ impl Afcs {
             return;
         }
         let was = guard.push;
-        let limits = situation.limits;
-        let low_speed = situation.above_ground_ft.is_some();
+        // A low speed is left alone while the height over the ground is not known: it may be a
+        // landing.
+        let is_landing = situation.above_ground_ft.is_none() || !situation.is_place_trusted;
         guard.push = EnvelopePush {
-            roll: push_roll(limits, state, was.roll),
-            pitch: push_pitch(limits, state, air, low_speed, was.pitch),
+            roll: push_roll(rules, state, was.roll),
+            pitch: push_pitch(rules, state, air, is_landing, was.pitch),
         };
-        let levels = guard.pushed(tick) >= LEVEL_AFTER && guard.may_level;
+        let levels = guard.has_pushed_enough(tick, &rules.level);
         if levels && self.level(situation, state).is_ok() {
+            self.protection.levels = true;
             self.protection.push = EnvelopePush::default();
             self.protection.window.clear();
         }
     }
 }
 
-fn push_roll(limits: &AutopilotLimits, state: &State, was: Option<Push>) -> Option<Push> {
-    let [limit, release] = limits.protected_bank_deg;
+fn push_roll(rules: &Stability, state: &State, was: Option<Push>) -> Option<Push> {
     let was = was.map(|push| push.strength);
-    let strength = strength(state.roll_deg.abs(), limit, limit - release, was)?;
+    let strength = strength_at(state.roll_deg.abs(), rules.bank_deg, was)?;
     Some(Push {
-        toward_deg: release * state.roll_deg.signum(),
+        toward_deg: rules.bank_deg.until * state.roll_deg.signum(),
         strength,
     })
 }
 
 /// The nose is pushed down from too steep a pitch and too low a speed, and up from the
-/// other two. Nothing is pushed when it is both, which no pitch would mend. A low speed is
-/// left alone while the height over the ground is not known: it may be a landing.
+/// other two. Nothing is pushed when it is both, which no pitch would mend.
 fn push_pitch(
-    limits: &AutopilotLimits,
+    rules: &Stability,
     state: &State,
     air: &AirState,
-    low_speed: bool,
+    is_landing: bool,
     was: Option<Push>,
 ) -> Option<Push> {
-    let [low, high] = limits.protected_pitch_deg;
-    let [slowest, fastest] = limits.protected_speed_kt;
+    let (high, low) = (rules.nose_up_deg, rules.nose_down_deg);
     let pushed = |down: bool| {
         was.filter(|push| (push.toward_deg < state.pitch_deg) == down)
             .map(|push| push.strength)
     };
     let (down, up) = (pushed(true), pushed(false));
-    let slow = || strength(-air.ias_kt, -slowest, SPEED_MARGIN_KT, down);
-    let nose_high = greater(
-        strength(state.pitch_deg, high, PITCH_MARGIN_DEG, down),
-        low_speed.then(slow).flatten(),
-    );
+    let slow = match rules.slow {
+        SlowPush::Airspeed { limit_kt, .. } if !is_landing => {
+            strength_below(air.ias_kt, limit_kt, down)
+        }
+        SlowPush::Airspeed { .. } | SlowPush::StallWarning { .. } => None,
+    };
+    let nose_high = greater(strength_at(state.pitch_deg, high, down), slow);
     let nose_low = greater(
-        strength(-state.pitch_deg, -low, PITCH_MARGIN_DEG, up),
-        strength(air.ias_kt, fastest, SPEED_MARGIN_KT, up),
+        strength_below(state.pitch_deg, low, up),
+        strength_at(air.ias_kt, rules.fast_kt, up),
     );
     match (nose_high, nose_low) {
         (Some(strength), None) => Some(Push {
-            toward_deg: state.pitch_deg.min(high) - PITCH_MARGIN_DEG,
+            toward_deg: state.pitch_deg.min(high.from) - (high.from - high.until),
             strength,
         }),
         (None, Some(strength)) => Some(Push {
-            toward_deg: state.pitch_deg.max(low) + PITCH_MARGIN_DEG,
+            toward_deg: state.pitch_deg.max(low.from) + (low.until - low.from),
             strength,
         }),
         _ => None,

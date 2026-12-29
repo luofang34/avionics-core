@@ -8,12 +8,12 @@ takes these crates at one revision and keeps its own pages, words and installati
 - [Sim5000](https://github.com/luofang34/Sim5000): an integrated deck for a business jet
 
 **In development, and for simulation only.** It is not approved for flight, navigation or training credit,
-and must not be used for them. The flight plan, the autopilot, the radios, the alerts and the maps still
-live in Sim3X and come over one by one.
+and must not be used for them. The flight plan, the radios, the alerts and the maps still live in Sim3X
+and come over one by one.
 
 | Path | What it is |
 |---|---|
-| `crates/avionics-afcs` | What a deck and its autopilot say to each other: what the autopilot reads, its keys, what it asks of the servos and what is shown of it, and how one aircraft differs from another. Nothing in it flies yet |
+| `crates/avionics-afcs` | The autopilot with its flight director, the envelope protection and the yaw damper: what it reads, its keys, what it asks of the servos and what is shown of it, and how one aircraft differs from another |
 | `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time, the readings of the units, lists and names of a fixed greatest size; navigation data and the legs of a flight plan |
 | `crates/avionics-plan` | The flight plan: its two ends, its procedures and its legs in the order they are flown, with courses and distances |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |

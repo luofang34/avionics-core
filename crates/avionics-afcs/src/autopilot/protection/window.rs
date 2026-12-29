@@ -6,16 +6,17 @@ use core::time::Duration;
 
 use avionics_base::step::Tick;
 use avionics_base::time::STEP;
+use serde::{Deserialize, Serialize};
 
 const WORDS: usize = 16;
 const STEPS: u32 = WORDS as u32 * u64::BITS;
 
 /// How far it looks back at most: one bit for each step.
-pub(super) const LONGEST: Duration = STEP.saturating_mul(STEPS);
+pub(crate) const LONGEST: Duration = STEP.saturating_mul(STEPS);
 
 /// In which of the last steps the servos pushed. The lowest bit of the first word is the last
 /// step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(super) struct Window([u64; WORDS]);
 
 impl Window {

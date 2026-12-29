@@ -10,52 +10,47 @@ use avionics_base::earth::wrap_180;
 
 use super::laws::{AirState, BANK_PER_DEG, ROLL_RATE_DPS, SLOWEST_KT, State};
 use super::reversion::course_of;
-use super::{Afcs, Guide, Lateral, Situation, Vertical};
+use super::{Autopilot, Situation};
+use crate::inputs::Guide;
+use crate::modes::{FRONT_COURSE_WITHIN_DEG, HOLDS_WITHIN_FT, Lateral, Vertical};
 
 /// Half of full scale: one dot.
 const ONE_DOT: f64 = 0.5;
 /// A glide slope or glidepath within this fraction of full scale is captured.
 const PATH_CAPTURE: f64 = 0.12;
-/// An altitude this close is held rather than captured, feet.
-pub(super) const HOLD_WITHIN_FT: f64 = 50.0;
 /// Slower than this the aircraft flies level as far as a capture goes, feet per minute.
 const LEVEL_FPM: f64 = 200.0;
 /// Seconds before reaching an altitude its capture starts.
 const CAPTURE_LEAD_S: f64 = 10.0;
-/// A localizer is not captured further off its course than this, degrees.
-const LOCALIZER_CONE_DEG: f64 = 105.0;
 /// A turn at the standard rate goes round in two minutes, degrees a second.
 const STANDARD_RATE_DPS: f64 = 3.0;
 /// What an aircraft lags behind the bank it is commanded, seconds. Assumed: nothing tells it.
 const BANK_LAG_S: f64 = 0.7;
 
-impl Afcs {
+impl Autopilot {
     /// The lateral mode the selected source gives. There is none without a signal, nor,
     /// from a receiver, without a position.
     pub(super) fn lateral_for_source(situation: &Situation<'_>, state: &State) -> Option<Lateral> {
-        let course = &situation.course;
-        if !course.is_guided() {
-            return None;
-        }
+        let course = situation.course.filter(|_| situation.is_guided())?;
         match course.guide {
             Guide::Gps => Some(Lateral::Gps),
             Guide::Vor => situation.may_receive().is_ok().then_some(Lateral::Vor),
             Guide::Localizer => {
                 situation.may_receive().ok()?;
-                localizer_course(state, course.deg)
+                localizer_course(state, course.course_deg)
             }
         }
     }
 
     /// The modes of the approach being flown that has a path of its own.
     pub(super) fn approach_path(situation: &Situation<'_>) -> Option<(Lateral, Vertical)> {
-        let (course, plan) = (&situation.course, &situation.plan);
-        let heard = course.needle.is_some();
-        if (heard && course.guide == Guide::Localizer) || plan.is_localizer_ahead {
+        let (guide, plan) = (situation.guide(), &situation.plan);
+        let heard = situation.needle().is_some();
+        if (heard && guide == Some(Guide::Localizer)) || plan.is_localizer_ahead {
             return Some((Lateral::Localizer, Vertical::Glideslope));
         }
         let guidance = plan.approach?;
-        let given = course.guide == Guide::Gps && !plan.is_glidepath_lost;
+        let given = guide == Some(Guide::Gps) && !plan.is_glidepath_lost;
         (given && guidance.has_glidepath()).then_some((Lateral::Gps, Vertical::Glidepath))
     }
 
@@ -65,14 +60,16 @@ impl Afcs {
         let Some(armed) = self.lateral_armed else {
             return;
         };
-        let shown = &situation.course;
+        let Some(shown) = situation.course else {
+            return;
+        };
         if shown.guide != Guide::Gps && situation.may_receive().is_err() {
             return;
         }
         let mode = match (armed, shown.guide) {
             (Lateral::Gps, Guide::Gps) | (Lateral::Vor, Guide::Vor) => armed,
             (Lateral::Localizer | Lateral::BackCourse, Guide::Localizer) => {
-                let Some(course) = localizer_course(state, shown.deg) else {
+                let Some(course) = localizer_course(state, shown.course_deg) else {
                     return;
                 };
                 // With a glide slope armed only the front course can be meant.
@@ -93,8 +90,8 @@ impl Afcs {
             return;
         }
         let course_deg = match mode {
-            Lateral::BackCourse => shown.deg + 180.0,
-            _ => shown.deg,
+            Lateral::BackCourse => shown.course_deg + 180.0,
+            _ => shown.course_deg,
         };
         let turn_room = shown
             .beside_nm
@@ -121,24 +118,22 @@ impl Afcs {
         if self.meets_descent(situation, air) {
             self.descent_armed = None;
             self.altitude_armed = None;
-            self.capture_as_vertical(Vertical::Profile);
+            self.capture_as_vertical(Vertical::Descent);
         }
     }
 
     /// The aircraft, on the course of the approach, reaches its `path`.
     fn meets_path(&self, path: Vertical, situation: &Situation<'_>) -> bool {
-        let (course, plan) = (&situation.course, &situation.plan);
+        let plan = &situation.plan;
         // A course the crew holds stops the sequence of the plan as well.
         let goes_on = !plan.is_suspended && !plan.is_course_held;
         let up = match path {
             Vertical::Glidepath if goes_on => plan.glidepath.map(|path| path.up),
-            Vertical::Glideslope if situation.may_receive().is_ok() => {
-                course.glide_slope.map(|slope| slope.up)
-            }
+            Vertical::Glideslope => situation.glide_slope().map(|slope| slope.up),
             _ => None,
         };
         course_of(path, situation) == Some(self.lateral)
-            && course.needle.is_some_and(|needle| needle.abs() < 1.0)
+            && situation.needle().is_some_and(|needle| needle.abs() < 1.0)
             && up.is_some_and(|up| up.abs() < PATH_CAPTURE)
     }
 
@@ -150,7 +145,7 @@ impl Afcs {
         situation: &Situation<'_>,
         altitude_ft: f64,
     ) -> Option<(Vertical, f64)> {
-        let selected_ft = situation.selected_ft?;
+        let selected_ft = situation.selected.altitude_ft?;
         let selected = Some((Vertical::SelectedCapture, selected_ft));
         let Some(target_ft) = situation.descent_path().map(|path| path.target_ft) else {
             return selected;
@@ -158,12 +153,12 @@ impl Afcs {
         let comes_first = target_ft > selected_ft;
         let ends_descent = comes_first
             && match self.vertical {
-                Vertical::Profile => true,
+                Vertical::Descent => true,
                 // The other modes may be climbing away from both.
                 _ => self.descent_armed.is_some() && target_ft <= altitude_ft,
             };
         if ends_descent {
-            Some((Vertical::ProfileCapture, target_ft))
+            Some((Vertical::DescentCapture, target_ft))
         } else {
             selected
         }
@@ -197,7 +192,7 @@ impl Afcs {
         let away = target - air.altitude_ft;
         // A mode the pilot begins at the altitude is to leave it, so it is not held to it.
         self.began_at_ft = self.began_at_ft.filter(|began| {
-            away.abs() <= HOLD_WITHIN_FT && (target - began).abs() <= HOLD_WITHIN_FT
+            away.abs() <= HOLDS_WITHIN_FT && (target - began).abs() <= HOLDS_WITHIN_FT
         });
         let closing_ft = (air.vs_fpm / 60.0 * CAPTURE_LEAD_S).abs();
         let approaching = away * air.vs_fpm > 0.0 && away.abs() <= closing_ft;
@@ -208,7 +203,7 @@ impl Afcs {
             self.reference.altitude_ft = target;
             self.altitude_armed = Some(Vertical::Altitude);
             // The altitude of the descent is where it ends.
-            if mode == Vertical::ProfileCapture {
+            if mode == Vertical::DescentCapture {
                 self.descent_armed = None;
             }
             self.capture_as_vertical(mode);
@@ -219,13 +214,14 @@ impl Afcs {
     fn level_off(&mut self, situation: &Situation<'_>, air: &AirState, state: &State) {
         let target = self.reference.altitude_ft;
         // Another altitude selected meanwhile is a new one to look for.
-        if self.vertical == Vertical::SelectedCapture && situation.selected_ft != Some(target) {
+        let selected_ft = situation.selected.altitude_ft;
+        if self.vertical == Vertical::SelectedCapture && selected_ft != Some(target) {
             self.select_vertical(Vertical::Pitch, state);
             self.began_at_ft = None;
             self.arm_altitude(situation, state);
             return;
         }
-        if (target - air.altitude_ft).abs() <= HOLD_WITHIN_FT {
+        if (target - air.altitude_ft).abs() <= HOLDS_WITHIN_FT {
             self.altitude_armed = None;
             self.reference.altitude_begun_ft = target;
             self.capture_as_vertical(Vertical::Altitude);
@@ -236,7 +232,7 @@ impl Afcs {
 /// The course of a localizer the present heading leads onto; none without a heading.
 fn localizer_course(state: &State, front_deg: f64) -> Option<Lateral> {
     let off = wrap_180(state.heading_deg? - front_deg).abs();
-    Some(if off <= LOCALIZER_CONE_DEG {
+    Some(if off <= FRONT_COURSE_WITHIN_DEG {
         Lateral::Localizer
     } else {
         Lateral::BackCourse
@@ -245,9 +241,9 @@ fn localizer_course(state: &State, front_deg: f64) -> Option<Lateral> {
 
 /// The course is less than a dot away.
 pub(super) fn within_a_dot(situation: &Situation<'_>) -> bool {
-    let course = &situation.course;
+    let needle = situation.needle();
     // For a heading there is nothing to wait for.
-    course.is_heading || course.needle.is_some_and(|needle| needle.abs() < ONE_DOT)
+    situation.is_on_heading() || needle.is_some_and(|needle| needle.abs() < ONE_DOT)
 }
 
 /// Distance from a course at which the turn onto it has to begin, nautical miles, so that the

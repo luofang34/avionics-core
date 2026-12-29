@@ -2,13 +2,16 @@
 // Copyright (C) 2026 Fang Luo
 //! The laws that turn the active modes into a pitch and a bank.
 
-use libm::{asin, atan, tan};
-
-use super::limits::{AutopilotLimits, blend};
 use avionics_base::earth::{FEET_PER_NM, wrap_180, wrap_360};
 use avionics_base::legs::{Side, turn_bank_deg};
+use libm::{asin, atan, exp, tan};
+use serde::{Deserialize, Serialize};
 
-use super::{Afcs, Commands, Lateral, Situation, Steering, Vertical};
+use super::{Autopilot, Situation};
+use crate::demand::Commands;
+use crate::inputs::{Given, Steering};
+use crate::installation::{BankLimits, CheckedInstallation, SteepestAttitude};
+use crate::modes::{Lateral, Vertical};
 
 /// Bank per degree of heading or track error.
 pub(super) const BANK_PER_DEG: f64 = 1.2;
@@ -97,9 +100,8 @@ impl State {
     }
 
     /// The attitude is one the servos take the controls in.
-    pub(super) const fn is_within(&self, limits: &AutopilotLimits) -> bool {
-        let [pitch, bank] = limits.attitude_deg;
-        self.pitch_deg.abs() <= pitch && self.roll_deg.abs() <= bank
+    pub(super) const fn is_within(&self, steepest: &SteepestAttitude) -> bool {
+        self.pitch_deg.abs() <= steepest.pitch_deg && self.roll_deg.abs() <= steepest.bank_deg
     }
 
     /// Bank of a standard-rate turn, degrees.
@@ -113,31 +115,19 @@ fn standard_rate_deg(tas_kt: f64) -> f64 {
     atan(0.002_746 * tas_kt.max(SLOWEST_KT)).to_degrees()
 }
 
-/// Whose plan is followed, and how fast: what the bank along it depends on.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Followed {
-    /// Its navigator steers by bank itself.
-    pub steers_by_bank: bool,
-    /// True airspeed, knots.
-    pub tas_kt: f64,
+/// The steepest bank a plan is followed at, degrees, at `true_airspeed_kt`. The director goes no
+/// farther, so a deck plans the turns of its plan from this. `steers_by_bank` says that the
+/// navigator of the plan [does so itself](crate::inputs::Plan::steers_by_bank).
+#[must_use]
+pub fn plan_bank_deg(true_airspeed_kt: f64, steers_by_bank: bool, banks: &BankLimits) -> f64 {
+    let by_navigator = banks.by_navigator_deg.filter(|_| steers_by_bank);
+    let most_deg = by_navigator.unwrap_or_else(|| standard_rate_deg(true_airspeed_kt));
+    most_deg.min(banks.greatest_deg)
 }
 
-/// The steepest bank the external navigator steers with, on an approach as well, degrees. The
-/// guide of an older navigator of the same family tells pilots to expect 15 degrees as a rule
-/// and 25 at most (190-00140-00, appendix D, p. 186).
-const NAVIGATOR_BANK_DEG: f64 = 25.0;
-
-/// The steepest bank a plan is followed at, degrees. The director goes no farther, and the
-/// turns of the plan are planned from it.
-pub fn plan_bank_deg(followed: Followed, limits: &AutopilotLimits) -> f64 {
-    // A navigator steers by bank and is held to the director's own limit; about the plan of
-    // the display every turn is a standard-rate one.
-    let most_deg = if followed.steers_by_bank {
-        NAVIGATOR_BANK_DEG
-    } else {
-        standard_rate_deg(followed.tas_kt)
-    };
-    most_deg.min(limits.bank_deg)
+/// Share of a step of `dt_s` a filter of time constant `tau_s` takes.
+fn blend(dt_s: f64, tau_s: f64) -> f64 {
+    1.0 - exp(-dt_s.max(0.0) / tau_s)
 }
 
 impl AirState {
@@ -149,7 +139,7 @@ impl AirState {
 }
 
 /// Quantities the laws carry from step to step.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub(super) struct Laws {
     incidence_deg: Option<f64>,
     pitch_deg: Option<f64>,
@@ -169,7 +159,7 @@ struct Line {
 }
 
 /// The localizer that is followed.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct Beam {
     /// The course flown along it, degrees magnetic.
     course_deg: f64,
@@ -266,7 +256,7 @@ impl Laws {
     }
 }
 
-impl Afcs {
+impl Autopilot {
     pub(super) fn fly(
         &mut self,
         situation: &Situation<'_>,
@@ -275,13 +265,14 @@ impl Afcs {
         dt_s: f64,
     ) -> Commands {
         self.laws.follow(state, dt_s);
-        let limits = situation.limits;
         let roll = self.roll(situation, state, heading_turn_deg, dt_s);
         let pitch = self.pitch(situation, state);
         let pitch = self.within_speeds(pitch, situation, state.air.as_ref());
+        let greatest_deg = situation.of.banks.greatest_deg;
+        let pitches = situation.of.ranges.pitch_deg;
         let asked = Commands {
-            roll_deg: roll.clamp(-limits.bank_deg, limits.bank_deg),
-            pitch_deg: pitch.clamp(limits.pitch_deg[0], limits.pitch_deg[1]),
+            roll_deg: roll.clamp(-greatest_deg, greatest_deg),
+            pitch_deg: pitch.clamp(pitches.least, pitches.greatest),
         };
         self.laws.limited(asked, state, dt_s)
     }
@@ -294,28 +285,31 @@ impl Afcs {
         dt_s: f64,
     ) -> f64 {
         let standard = state.standard_rate_deg();
-        let course = &situation.course;
-        let front = Line {
-            course_deg: course.deg,
+        let front = situation.course.map(|course| Line {
+            course_deg: course.course_deg,
             across_nm: course.beside_nm,
             antenna_nm: course.station_nm,
-        };
+        });
         // Forgotten unless a localizer is still followed.
         let known = self.laws.beam.take();
-        match self.lateral {
-            Lateral::Roll => self.reference.roll_deg,
-            Lateral::Heading | Lateral::Track => {
+        match (self.lateral, front) {
+            (Lateral::Roll, _) => self.reference.roll_deg,
+            (Lateral::Heading | Lateral::Track, _) => {
                 (heading_turn_deg * BANK_PER_DEG).clamp(-standard, standard)
             }
-            Lateral::Gps => {
+            (Lateral::Gps, _) => {
                 // Height is lost with every second on the way round to the airport.
                 let gliding = self.vertical == Vertical::Glide;
                 follow_plan(situation, state, gliding).unwrap_or(0.0)
             }
-            Lateral::Vor => course_bank(state, course.deg, course.beside_nm.unwrap_or(0.0))
-                .clamp(-standard, standard),
-            Lateral::Localizer => self.laws.along_beam(state, front, known, standard, dt_s),
-            Lateral::BackCourse => {
+            (Lateral::Vor | Lateral::VorApproach, Some(radial)) => {
+                let across_nm = radial.across_nm.unwrap_or(0.0);
+                course_bank(state, radial.course_deg, across_nm).clamp(-standard, standard)
+            }
+            (Lateral::Localizer, Some(front)) => {
+                self.laws.along_beam(state, front, known, standard, dt_s)
+            }
+            (Lateral::BackCourse, Some(front)) => {
                 let back = Line {
                     course_deg: wrap_360(front.course_deg + 180.0),
                     across_nm: front.across_nm.map(|across| -across),
@@ -323,15 +317,17 @@ impl Afcs {
                 };
                 self.laws.along_beam(state, back, known, standard, dt_s)
             }
-            Lateral::Level | Lateral::Takeoff | Lateral::GoAround => 0.0,
+            // The wings are level in the other modes, and where there is no course to follow.
+            _ => 0.0,
         }
     }
 
     fn pitch(&self, situation: &Situation<'_>, state: &State) -> f64 {
         let reference = &self.reference;
+        let go_around_deg = situation.of.rules.go_around.pitch_deg;
         let Some(air) = &state.air else {
             return match self.vertical {
-                Vertical::Takeoff | Vertical::GoAround => situation.limits.takeoff_pitch_deg,
+                Vertical::Takeoff | Vertical::GoAround => go_around_deg,
                 _ => reference.pitch_deg,
             };
         };
@@ -343,14 +339,14 @@ impl Afcs {
         match self.vertical {
             Vertical::Pitch => reference.pitch_deg,
             Vertical::Altitude => toward_height(reference.altitude_ft, HOLD_LIMIT_FPM),
-            Vertical::SelectedCapture | Vertical::ProfileCapture => {
+            Vertical::SelectedCapture | Vertical::DescentCapture => {
                 toward_height(reference.altitude_ft, air.vs_fpm.abs().max(HOLD_LIMIT_FPM))
             }
             Vertical::VerticalSpeed => climb(reference.vs_fpm),
             Vertical::Airspeed | Vertical::Glide => {
                 self.laws.pitch_for_speed(air, reference.ias_kt)
             }
-            Vertical::Profile => situation
+            Vertical::Descent => situation
                 .descent_path()
                 .map_or(reference.pitch_deg, |path| {
                     let above = path.above_ft.unwrap_or(0.0);
@@ -368,7 +364,7 @@ impl Afcs {
                 slope_climb(situation, state).map_or(reference.pitch_deg, climb)
             }
             Vertical::Level => climb(0.0),
-            Vertical::Takeoff | Vertical::GoAround => situation.limits.takeoff_pitch_deg,
+            Vertical::Takeoff | Vertical::GoAround => go_around_deg,
         }
     }
 }
@@ -383,25 +379,23 @@ fn follow_plan(situation: &Situation<'_>, state: &State, hurried: bool) -> Optio
             beside_nm,
             bend_nm,
         } => (course_deg, beside_nm, bend_nm),
-        Steering::Heading { deg, turn } => {
-            let to_deg = wrap_360(deg - situation.variation_deg);
-            let turn = state.heading_deg.map(|now| turn_deg(now, to_deg, turn));
+        Steering::Heading { heading_deg, side } => {
+            let to_deg = situation.magnetic_deg(heading_deg)?;
+            let turn = state.heading_deg.map(|now| turn_deg(now, to_deg, side));
             let standard = state.standard_rate_deg();
             return Some((turn.unwrap_or(0.0) * BANK_PER_DEG).clamp(-standard, standard));
         }
     };
-    let followed = Followed {
-        steers_by_bank: plan.steers_by_bank,
-        tas_kt: state.air.map_or(state.speed_kt(), |air| air.tas_kt),
-    };
+    let banks = &situation.of.banks;
     let limit = if hurried {
-        situation.limits.bank_deg
+        banks.greatest_deg
     } else {
-        plan_bank_deg(followed, situation.limits)
+        let true_airspeed_kt = state.air.map_or(state.speed_kt(), |air| air.tas_kt);
+        plan_bank_deg(true_airspeed_kt, plan.steers_by_bank, banks)
     };
     // The bank of its bend, and what brings the aircraft back to it.
     let round = bend_nm.map_or(0.0, |radius_nm| turn_bank_deg(state.speed_kt(), radius_nm));
-    let line = wrap_360(course_deg - situation.variation_deg);
+    let line = situation.magnetic_deg(course_deg)?;
     let bank = round + course_bank(state, line, beside_nm);
     Some(bank.clamp(-limit, limit))
 }
@@ -417,11 +411,14 @@ fn turn_deg(now: f64, to_deg: f64, side: Option<Side>) -> f64 {
     }
 }
 
-/// The error in heading, degrees, that asks an autopilot flying a heading for the bank that
-/// follows the plan.
-pub fn plan_turn_deg(situation: &Situation<'_>) -> Option<f64> {
-    let state = situation.state()?;
-    follow_plan(situation, &state, false).map(|bank_deg| bank_deg / BANK_PER_DEG)
+/// The error in heading, degrees, that asks an autopilot which flies a heading for the bank that
+/// follows the plan. None while there is none to follow.
+#[must_use]
+pub fn plan_turn_deg(given: &Given<'_>, of: &CheckedInstallation) -> Option<f64> {
+    let controller = given.inputs.units.autopilot;
+    let situation = Situation::read(given.inputs, given.now, controller, of.get());
+    let bank_deg = follow_plan(&situation, &situation.state()?, false)?;
+    Some(bank_deg / BANK_PER_DEG)
 }
 
 /// Bank that closes on and then follows a magnetic course the aircraft is `across_nm` to
@@ -451,7 +448,7 @@ fn about_path(path_fpm: f64, up_ft: f64) -> f64 {
 
 /// Vertical speed that follows the glide slope being received, feet per minute.
 fn slope_climb(situation: &Situation<'_>, state: &State) -> Option<f64> {
-    let slope = situation.course.glide_slope?;
+    let slope = situation.glide_slope()?;
     let up_deg = slope.up * GLIDE_SLOPE_FULL_DEG;
     let distance = slope.runway_nm.unwrap_or(ASSUMED_SLOPE_NM).max(0.2);
     let angle = slope.angle_deg.unwrap_or(ASSUMED_SLOPE_DEG);

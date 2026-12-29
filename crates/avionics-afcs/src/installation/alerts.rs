@@ -4,10 +4,12 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, MissingRule, Named, Pair};
 
 /// The test of the servos after they were given power.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestTimes {
     /// How long it runs.
     pub runs: Duration,
@@ -18,7 +20,7 @@ pub struct TestTimes {
 }
 
 /// How long the crew is told of something.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlertTimes {
     /// How long the sign of a disconnection by hand flashes. One that comes by itself lasts until
     /// it is answered.
@@ -32,7 +34,7 @@ pub struct AlertTimes {
 }
 
 /// What a servo has to hold before the crew is told.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Effort {
     /// The share of what it is able to: more than 0 and less than 1.
     pub share: f64,

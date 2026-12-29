@@ -115,7 +115,7 @@ impl Vertical {
 /// const HELD: VerticalModes = VerticalModes::NONE.and(Vertical::Altitude).and(Vertical::Airspeed);
 /// assert!(HELD.has(Vertical::Altitude) && !HELD.has(Vertical::Pitch));
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct VerticalModes(u16);
 
 impl VerticalModes {

@@ -1,60 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The modes of the flight director.
+//! What the modes have in common, and how one becomes active.
 
 use avionics_base::step::Timer;
 use libm::round;
 use serde::{Deserialize, Serialize};
 
+use super::Autopilot;
 use super::laws::State;
-use super::{Afcs, AfcsKey};
-
-/// A lateral mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum Lateral {
-    /// Holds a bank.
-    #[default]
-    Roll,
-    /// Flies the selected heading.
-    Heading,
-    /// Flies the selected ground track.
-    Track,
-    /// Follows the satellite navigator.
-    Gps,
-    /// Follows a radial.
-    Vor,
-    /// Follows a localizer's front course.
-    Localizer,
-    /// Follows a localizer's back course.
-    BackCourse,
-    /// Wings level.
-    Level,
-    /// Wings level for the takeoff.
-    Takeoff,
-    /// Wings level for the go-around.
-    GoAround,
-}
+use crate::installation::{Range, RollHold};
+use crate::keys::Key;
+use crate::modes::{KEPT_ALTITUDE_STEP_FT, Lateral, Vertical};
 
 impl Lateral {
-    /// The key that selects the mode, whose light stands for it.
+    /// Whether `key` chooses this mode. The key answers the loss of the mode too, and a deck
+    /// lights the lamp beside it.
     #[must_use]
-    pub const fn key(self) -> Option<AfcsKey> {
+    pub const fn is_chosen_by(self, key: Key) -> bool {
         match self {
-            Self::Roll => None,
-            Self::Heading => Some(AfcsKey::Heading),
-            Self::Track => Some(AfcsKey::Track),
-            Self::Gps | Self::Vor | Self::Localizer | Self::BackCourse => Some(AfcsKey::Nav),
-            Self::Level => Some(AfcsKey::Level),
-            Self::Takeoff | Self::GoAround => Some(AfcsKey::TakeoffGoAround),
+            Self::Roll => false,
+            Self::Heading => matches!(key, Key::Heading),
+            Self::Track => matches!(key, Key::Track),
+            Self::Gps | Self::Vor | Self::Localizer => matches!(key, Key::Navigation),
+            Self::VorApproach => matches!(key, Key::Approach),
+            Self::BackCourse => matches!(key, Key::Navigation | Key::BackCourse),
+            Self::Level => matches!(key, Key::Level),
+            Self::Takeoff | Self::GoAround => matches!(key, Key::TakeoffGoAround),
         }
     }
 
-    /// The mode follows a navigation source.
+    /// Whether the mode follows the course of a navigation source.
     #[must_use]
     pub const fn navigates(self) -> bool {
         matches!(
             self,
-            Self::Gps | Self::Vor | Self::Localizer | Self::BackCourse
+            Self::Gps | Self::Vor | Self::VorApproach | Self::Localizer | Self::BackCourse
         )
     }
 
@@ -64,65 +44,31 @@ impl Lateral {
     }
 }
 
-/// A vertical mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum Vertical {
-    /// Holds a pitch.
-    #[default]
-    Pitch,
-    /// Levels off at the selected altitude.
-    SelectedCapture,
-    /// Levels off at the altitude of the vertical profile.
-    ProfileCapture,
-    /// Holds an altitude.
-    Altitude,
-    /// Holds a vertical speed.
-    VerticalSpeed,
-    /// Holds an airspeed.
-    Airspeed,
-    /// Holds the airspeed of a glide without the engine, down to the ground.
-    Glide,
-    /// Follows a descent.
-    Profile,
-    /// Follows a satellite glidepath.
-    Glidepath,
-    /// Follows a glide slope.
-    Glideslope,
-    /// Zero vertical speed.
-    Level,
-    /// A pitch for the takeoff.
-    Takeoff,
-    /// A pitch for the go-around.
-    GoAround,
-}
-
 impl Vertical {
-    /// The key that selects the mode, whose light stands for it. An altitude is captured
-    /// without one.
+    /// Whether `key` chooses this mode. The key answers the loss of the mode too, and a deck
+    /// lights the lamp beside it. No key chooses the capture of an altitude.
     #[must_use]
-    pub const fn key(self) -> Option<AfcsKey> {
+    pub const fn is_chosen_by(self, key: Key) -> bool {
         match self {
-            Self::Pitch | Self::SelectedCapture | Self::ProfileCapture => None,
-            Self::Altitude => Some(AfcsKey::Altitude),
-            Self::VerticalSpeed => Some(AfcsKey::VerticalSpeed),
-            Self::Airspeed | Self::Glide => Some(AfcsKey::Airspeed),
-            Self::Profile => Some(AfcsKey::VerticalNav),
-            Self::Glidepath | Self::Glideslope => Some(AfcsKey::Approach),
-            Self::Level => Some(AfcsKey::Level),
-            Self::Takeoff | Self::GoAround => Some(AfcsKey::TakeoffGoAround),
+            Self::Pitch | Self::SelectedCapture | Self::DescentCapture => false,
+            Self::Altitude => matches!(key, Key::Altitude),
+            Self::VerticalSpeed => matches!(key, Key::VerticalSpeed),
+            Self::Airspeed | Self::Glide => matches!(key, Key::Airspeed),
+            Self::Descent => matches!(key, Key::Descent),
+            Self::Glidepath | Self::Glideslope => matches!(key, Key::Approach),
+            Self::Level => matches!(key, Key::Level),
+            Self::Takeoff | Self::GoAround => matches!(key, Key::TakeoffGoAround),
         }
     }
 
     /// The mode follows a path an approach gives, which means nothing off its course.
-    #[must_use]
-    pub const fn is_approach_path(self) -> bool {
+    pub(super) const fn is_approach_path(self) -> bool {
         matches!(self, Self::Glidepath | Self::Glideslope)
     }
 
     /// The mode levels off at an altitude.
-    #[must_use]
-    pub const fn captures(self) -> bool {
-        matches!(self, Self::SelectedCapture | Self::ProfileCapture)
+    pub(super) const fn captures(self) -> bool {
+        matches!(self, Self::SelectedCapture | Self::DescentCapture)
     }
 
     /// The mode is computed from the attitude alone; the others need air data.
@@ -139,14 +85,14 @@ impl Vertical {
                 | Self::Airspeed
                 | Self::Takeoff
                 | Self::GoAround
-                | Self::Profile
+                | Self::Descent
         )
     }
 }
 
 /// An armed descent, by where it is captured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ArmedDescent {
+pub(super) enum ArmedDescent {
     /// Wherever the deviation from it is in scale.
     InScale,
     /// Not yet: another mode took the aircraft off the path, and it is still on it.
@@ -155,14 +101,31 @@ pub enum ArmedDescent {
     Crossing,
 }
 
-impl Afcs {
+/// What each vertical mode holds, and the bank roll hold keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub(super) struct References {
+    /// Bank of roll hold, degrees.
+    pub(super) roll_deg: f64,
+    /// Pitch of pitch hold, degrees.
+    pub(super) pitch_deg: f64,
+    /// Altitude of altitude hold, feet.
+    pub(super) altitude_ft: f64,
+    /// Altitude held when the mode began, feet, which the wheel moves about.
+    pub(super) altitude_begun_ft: f64,
+    /// Vertical speed, feet per minute.
+    pub(super) vs_fpm: f64,
+    /// Airspeed, knots.
+    pub(super) ias_kt: f64,
+}
+
+impl Autopilot {
     /// Makes `mode` active because the pilot asked for it.
     pub(super) fn select_lateral(&mut self, mode: Lateral, state: &State) {
         self.lateral = mode;
         self.flashing.lateral = None;
         self.flashing.lost_lateral = None;
         if mode == Lateral::Roll {
-            self.reference.roll_deg = held_bank(state.roll_deg);
+            self.reference.roll_deg = held_bank(self.of.get().banks.roll_hold, state.roll_deg);
         }
     }
 
@@ -176,18 +139,19 @@ impl Afcs {
         let seeks = mode.seeks_altitude() && state.air.is_some();
         self.altitude_armed = seeks.then_some(Vertical::SelectedCapture);
         self.began_at_ft = state.air.map(|air| air.altitude_ft);
-        let reference = &mut self.reference;
+        let (ranges, reference) = (self.of.get().ranges, &mut self.reference);
+        let whole = |value: f64, step: f64| round(value / step) * step;
         if mode == Vertical::Pitch {
-            reference.pitch_deg = round(state.pitch_deg * 2.0) / 2.0;
+            reference.pitch_deg = whole(state.pitch_deg, ranges.pitch_deg.step);
         }
         let Some(air) = &state.air else { return };
         match mode {
             Vertical::Altitude => {
-                reference.altitude_ft = round(air.altitude_ft / 10.0) * 10.0;
+                reference.altitude_ft = whole(air.altitude_ft, KEPT_ALTITUDE_STEP_FT);
                 reference.altitude_begun_ft = reference.altitude_ft;
             }
             Vertical::VerticalSpeed => {
-                reference.vs_fpm = round(air.vs_fpm / 100.0) * 100.0;
+                reference.vs_fpm = whole(air.vs_fpm, ranges.vertical_speed_fpm.step);
             }
             Vertical::Airspeed => reference.ias_kt = air.whole_ias_kt,
             _ => {}
@@ -209,11 +173,16 @@ impl Afcs {
     }
 }
 
+/// `value` moved by `clicks` steps, as far as `range` goes.
+pub(super) fn moved(range: Range, value: f64, clicks: f64) -> f64 {
+    (value + clicks * range.step).clamp(range.least, range.greatest)
+}
+
 /// The bank roll hold keeps when it begins at `roll_deg`.
-pub(super) fn held_bank(roll_deg: f64) -> f64 {
-    if roll_deg.abs() < 6.0 {
+pub(super) fn held_bank(hold: RollHold, roll_deg: f64) -> f64 {
+    if roll_deg.abs() < hold.from_deg {
         0.0
     } else {
-        roll_deg.clamp(-20.0, 20.0)
+        roll_deg.clamp(-hold.to_deg, hold.to_deg)
     }
 }

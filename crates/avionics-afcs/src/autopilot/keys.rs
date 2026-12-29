@@ -3,61 +3,18 @@
 //! The keys of the mode controller.
 
 use avionics_base::step::Timer;
-use serde::{Deserialize, Serialize};
+use libm::round;
 
 use super::capture::within_a_dot;
 use super::laws::State;
-use super::modes::held_bank;
-use super::{Afcs, ArmedDescent, Disconnect, Guide, Lateral, Refusal, Situation, Vertical};
+use super::modes::{ArmedDescent, held_bank, moved};
+use super::{Autopilot, Disconnect, Situation, Test};
+use crate::inputs::{Controller, Guide};
+use crate::installation::{AirspeedOnGround, Fitted, Range};
+use crate::keys::{Key, Refusal};
+use crate::modes::{Lateral, Vertical};
 
-/// Farthest the wheel moves altitude hold from where it began, feet.
-const ALTITUDE_TRIM_FT: f64 = 200.0;
-/// Limits of the vertical speed reference, feet per minute.
-const VS_LIMIT_FPM: f64 = 2_000.0;
-
-/// A key of the mode controller, or a button on the yoke.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AfcsKey {
-    /// Engages or disengages the autopilot.
-    Autopilot,
-    /// Turns the flight director on or off.
-    Director,
-    /// Levels the aircraft.
-    Level,
-    /// Heading select.
-    Heading,
-    /// Track select.
-    Track,
-    /// Navigation.
-    Nav,
-    /// Approach.
-    Approach,
-    /// Altitude hold.
-    Altitude,
-    /// Vertical speed.
-    VerticalSpeed,
-    /// Indicated airspeed.
-    Airspeed,
-    /// Vertical navigation.
-    VerticalNav,
-    /// The nose up/down wheel, in clicks, nose up positive.
-    Wheel(i32),
-    /// The knob of roll hold's bank reference, in clicks. To the right, positive, the bank
-    /// becomes less, whichever side it is to.
-    Bank(i32),
-    /// The yaw damper.
-    YawDamper,
-    /// Takeoff or go-around.
-    TakeoffGoAround,
-    /// The disconnect button on the yoke.
-    Disconnect,
-    /// Turns envelope protection on or off.
-    Protection,
-    /// A touch on the alert of a disconnection, which silences it and does nothing else.
-    Acknowledge,
-}
-
-impl AfcsKey {
+impl Key {
     /// The key asks for something that air data are needed for.
     const fn needs_air_data(self) -> bool {
         matches!(
@@ -67,45 +24,47 @@ impl AfcsKey {
                 | Self::Altitude
                 | Self::VerticalSpeed
                 | Self::Airspeed
-                | Self::VerticalNav
+                | Self::Descent
         )
     }
 
     /// The installation has what the key asks for.
-    const fn installed(self, situation: &Situation<'_>) -> bool {
-        let fit = situation.limits.fit;
+    const fn is_fitted(self, fitted: &Fitted, on_ground: bool) -> bool {
         match self {
-            Self::YawDamper => fit.yaw_damper,
-            Self::Level => fit.level_key,
-            Self::Track => fit.track_mode,
-            Self::TakeoffGoAround => fit.takeoff_mode || !situation.on_ground,
+            Self::YawDamper => fitted.yaw_damper,
+            Self::Level => fitted.level_key,
+            Self::Track => fitted.track_mode,
+            Self::BackCourse => fitted.back_course_key,
+            Self::Bank(_) => fitted.bank_knob,
+            Self::TakeoffGoAround => fitted.takeoff_mode || !on_ground,
             _ => true,
         }
     }
 }
 
-impl Afcs {
-    /// Does what pressing `key` does, or tells why it cannot. The caller keeps what the
-    /// director was when it cannot.
-    pub fn press(&mut self, key: AfcsKey, situation: &Situation<'_>) -> Result<(), Refusal> {
-        // The breaker takes the keys with the servos, and the alert of that is silenced on the
-        // display alone (190-02472-00, "AFCS Aural Alert").
-        let heard = !situation.servos.unpowered;
+impl Autopilot {
+    /// Does what pressing `key` does, or tells why it cannot. Whoever asks keeps what the
+    /// autopilot was when it cannot.
+    pub(super) fn press(&mut self, key: Key, situation: &Situation<'_>) -> Result<(), Refusal> {
+        // The breaker takes the button with the servos.
+        let is_deaf = situation.servos.controller == Controller::Unpowered;
         match key {
-            AfcsKey::Protection => self.protection.enabled = !self.protection.enabled,
-            AfcsKey::Disconnect if !heard => {}
-            AfcsKey::Disconnect if self.engaged || self.yaw_damper => self.disconnect_by_hand(),
-            AfcsKey::Disconnect | AfcsKey::Acknowledge => self.acknowledge(),
-            // Who silences the alert of the disconnection does not ask for the autopilot too.
-            AfcsKey::Autopilot if heard && self.disconnect.is_some() => self.acknowledge(),
+            Key::Protection(on) => {
+                situation.of.stability.ok_or(Refusal::NotFitted)?;
+                self.protection.is_on = on;
+            }
+            Key::Disconnect if is_deaf => return Err(Refusal::NoAutopilot),
+            Key::Disconnect if self.engaged || self.yaw_damper => self.disconnect_by_hand(),
+            Key::Disconnect | Key::Acknowledge => self.acknowledge(),
+            Key::Autopilot if !is_deaf && self.disconnect.is_some() => self.acknowledge(),
+            Key::Silence => self.silence(),
             _ => {
-                // A key that answers an alert has done something, even where it can do no more:
-                // that of a mode that lost its source, and the autopilot's own after the yaw
-                // damper was disconnected.
+                // The key of a mode that lost its source has done something in ending the
+                // flashing of that, even where it can do no more.
                 let answers = self.answer_loss(key);
                 let alerted = self.yaw_disconnect.is_some();
                 let done = self.press_with_attitude(key, situation);
-                let silences = heard && key == AfcsKey::Autopilot && alerted && done.is_err();
+                let silences = !is_deaf && key == Key::Autopilot && alerted && done.is_err();
                 if silences {
                     self.acknowledge();
                 }
@@ -118,45 +77,44 @@ impl Afcs {
     }
 
     /// The keys of the director and the autopilot, which can do nothing without an attitude.
-    fn press_with_attitude(
-        &mut self,
-        key: AfcsKey,
-        situation: &Situation<'_>,
-    ) -> Result<(), Refusal> {
+    fn press_with_attitude(&mut self, key: Key, situation: &Situation<'_>) -> Result<(), Refusal> {
         let state = situation.state().ok_or(Refusal::NoAttitude)?;
         if state.air.is_none() && key.needs_air_data() {
             return Err(Refusal::NoAirData);
         }
-        if !key.installed(situation) {
+        if !key.is_fitted(&situation.of.fitted, situation.on_ground) {
             return Err(Refusal::NotFitted);
         }
         match key {
-            AfcsKey::Autopilot if self.engaged => self.disengage(),
-            AfcsKey::Autopilot => self.engage(situation, &state)?,
-            AfcsKey::Director => self.toggle_director(&state)?,
-            AfcsKey::YawDamper => {
-                self.yaw_disconnect = self.yaw_damper.then_some(Disconnect::Manual(Timer::new()));
+            Key::Autopilot if self.engaged => self.disengage(),
+            Key::Autopilot => self.engage(situation, &state)?,
+            Key::Director => self.toggle_director(&state)?,
+            Key::YawDamper => {
+                self.yaw_disconnect = self.yaw_damper.then(Disconnect::by_hand);
                 self.yaw_damper = !self.yaw_damper;
             }
-            AfcsKey::Level => self.level(situation, &state)?,
-            AfcsKey::TakeoffGoAround => self.takeoff_go_around(situation, &state),
-            AfcsKey::Heading => self.toggle_lateral(Lateral::Heading, situation, &state)?,
-            AfcsKey::Track => self.toggle_lateral(Lateral::Track, situation, &state)?,
-            AfcsKey::Nav => self.navigate(situation, &state)?,
-            AfcsKey::Approach => self.approach(situation, &state)?,
-            AfcsKey::Altitude => self.toggle_vertical(Vertical::Altitude, &state),
-            AfcsKey::VerticalSpeed => self.toggle_vertical(Vertical::VerticalSpeed, &state),
-            AfcsKey::Airspeed => {
+            Key::Level => self.level(situation, &state)?,
+            Key::TakeoffGoAround => self.takeoff_go_around(situation, &state),
+            Key::Heading => self.toggle_lateral(Lateral::Heading, situation, &state)?,
+            Key::Track => self.toggle_lateral(Lateral::Track, situation, &state)?,
+            Key::Navigation | Key::BackCourse => self.navigate(situation, &state)?,
+            Key::Approach => self.approach(situation, &state)?,
+            Key::Altitude => self.toggle_vertical(Vertical::Altitude, &state),
+            Key::VerticalSpeed => self.toggle_vertical(Vertical::VerticalSpeed, &state),
+            Key::Airspeed => {
                 self.toggle_vertical(Vertical::Airspeed, &state);
                 // Before the takeoff the only speed worth holding is the one to climb at.
-                if self.vertical == Vertical::Airspeed && situation.stands {
-                    self.reference.ias_kt = situation.limits.climb_kt;
+                if self.vertical == Vertical::Airspeed
+                    && situation.stands()
+                    && let AirspeedOnGround::Fixed(kt) = situation.of.ranges.airspeed_on_ground
+                {
+                    self.reference.ias_kt = kt;
                 }
             }
-            AfcsKey::VerticalNav => self.descend(situation, &state)?,
-            AfcsKey::Wheel(clicks) => self.wheel(clicks, situation)?,
-            AfcsKey::Bank(clicks) => self.turn_bank(clicks)?,
-            AfcsKey::Protection | AfcsKey::Disconnect | AfcsKey::Acknowledge => {}
+            Key::Descent => self.descend(situation, &state)?,
+            Key::Wheel(clicks) => self.wheel(clicks, situation)?,
+            Key::Bank(clicks) => self.turn_bank(clicks)?,
+            Key::Protection(_) | Key::Disconnect | Key::Acknowledge | Key::Silence => {}
         }
         self.arm_altitude(situation, &state);
         self.forget_approach_left();
@@ -176,18 +134,21 @@ impl Afcs {
         state: &State,
     ) -> Result<(), Refusal> {
         let servos = situation.servos;
-        if !servos.available || servos.disconnect_held {
+        if servos.controller != Controller::Works {
+            return Err(Refusal::NoAutopilot);
+        }
+        if !servos.fly || servos.disconnect_held {
             return Err(Refusal::ServosNotReady);
         }
-        if self.testing {
+        if self.test != Test::Passed {
             return Err(Refusal::TestRuns);
         }
-        if !state.is_within(situation.limits) {
+        if !state.is_within(&situation.of.steepest) {
             return Err(Refusal::TooSteep);
         }
         self.turn_on(state);
         self.engaged = true;
-        self.yaw_damper = situation.limits.fit.yaw_damper;
+        self.yaw_damper = situation.of.fitted.yaw_damper && servos.yaw;
         self.acknowledge();
         Ok(())
     }
@@ -266,7 +227,7 @@ impl Afcs {
     fn toggle_vertical(&mut self, mode: Vertical, state: &State) {
         self.turn_on(state);
         // A descent another mode interrupts waits to be captured again.
-        if self.vertical == Vertical::Profile {
+        if self.vertical == Vertical::Descent {
             self.descent_armed = Some(ArmedDescent::Interrupted);
         }
         let chosen = if self.vertical == mode {
@@ -315,7 +276,7 @@ impl Afcs {
 
     /// Arms the course of the selected source, or flies it where it is near.
     fn arm_course(&mut self, situation: &Situation<'_>, state: &State) -> Result<(), Refusal> {
-        if situation.course.guide != Guide::Gps {
+        if situation.guide() != Some(Guide::Gps) {
             situation.may_receive()?;
         }
         let mode = Self::lateral_for_source(situation, state).ok_or(Refusal::NoGuidance)?;
@@ -350,12 +311,12 @@ impl Afcs {
         let Some((lateral, path)) = Self::approach_path(situation) else {
             return self.approach_by_course(situation, state);
         };
-        if !situation.course.is_guided() {
+        if !situation.is_guided() {
             return Err(Refusal::NoGuidance);
         }
         if lateral == Lateral::Localizer {
             situation.may_receive()?;
-        } else if situation.ground_speed_kt.is_none() {
+        } else if state.ground_speed_kt.is_none() {
             return Err(Refusal::NoPosition);
         }
         if state.air.is_none() {
@@ -411,7 +372,7 @@ impl Afcs {
         let (lateral, vertical) = if situation.on_ground {
             (Lateral::Takeoff, Vertical::Takeoff)
         } else {
-            if !situation.limits.fit.flies_go_around {
+            if !situation.of.rules.go_around.stays_engaged {
                 self.disengage();
             }
             (Lateral::GoAround, Vertical::GoAround)
@@ -426,45 +387,52 @@ impl Afcs {
         }
         let clicks = f64::from(clicks);
         self.flashing.reference = Some(Timer::new());
-        let limits = situation.limits;
+        let ranges = &situation.of.ranges;
         let reference = &mut self.reference;
-        match self.vertical {
-            Vertical::Pitch => {
-                let turned = reference.pitch_deg + clicks * 0.5;
-                reference.pitch_deg = turned.clamp(limits.pitch_deg[0], limits.pitch_deg[1]);
+        match (self.vertical, ranges.altitude_by_wheel) {
+            (Vertical::Pitch, _) => {
+                reference.pitch_deg = moved(ranges.pitch_deg, reference.pitch_deg, clicks);
             }
-            Vertical::Altitude => {
-                let begun = reference.altitude_begun_ft;
-                let turned = reference.altitude_ft + clicks * 10.0;
-                reference.altitude_ft =
-                    turned.clamp(begun - ALTITUDE_TRIM_FT, begun + ALTITUDE_TRIM_FT);
+            (Vertical::Altitude, Some(wheel)) => {
+                let begun_ft = reference.altitude_begun_ft;
+                let about = Range {
+                    least: begun_ft - wheel.most_ft,
+                    greatest: begun_ft + wheel.most_ft,
+                    step: wheel.step_ft,
+                };
+                reference.altitude_ft = moved(about, reference.altitude_ft, clicks);
             }
-            Vertical::VerticalSpeed => {
-                let turned = reference.vs_fpm + clicks * 100.0;
-                reference.vs_fpm = turned.clamp(-VS_LIMIT_FPM, VS_LIMIT_FPM);
+            (Vertical::VerticalSpeed, _) => {
+                reference.vs_fpm = moved(ranges.vertical_speed_fpm, reference.vs_fpm, clicks);
             }
-            // Nose up is slower.
-            Vertical::Airspeed | Vertical::Glide => {
-                let turned = situation.speed_unit.stepped_kt(reference.ias_kt, -clicks);
-                reference.ias_kt = turned.clamp(limits.speed_kt[0], limits.speed_kt[1]);
+            // Nose up is slower. The speed is a whole number of what the crew reads it in.
+            (Vertical::Airspeed | Vertical::Glide, _) => {
+                let Range {
+                    least,
+                    greatest,
+                    step,
+                } = ranges.airspeed_kt;
+                let turned = (round(reference.ias_kt / step) - clicks) * step;
+                reference.ias_kt = turned.clamp(least, greatest);
             }
             _ => return Err(Refusal::NothingToAdjust),
         }
         Ok(())
     }
 
-    /// Turns the knob of the bank that roll hold keeps. Less than six degrees is no bank to
-    /// keep: the wings go level, and then there is none to change.
+    /// Turns the knob of the bank that roll hold keeps. Where that becomes too little to keep the
+    /// wings go level, and then there is none to change.
     fn turn_bank(&mut self, clicks: i32) -> Result<(), Refusal> {
         if !self.director {
             return Err(Refusal::DirectorOff);
         }
+        let hold = self.of.get().banks.roll_hold;
         let bank = &mut self.reference.roll_deg;
         if self.lateral != Lateral::Roll || *bank == 0.0 {
             return Err(Refusal::NothingToAdjust);
         }
         let kept = (bank.abs() - f64::from(clicks)).max(0.0);
-        *bank = held_bank(kept * bank.signum());
+        *bank = held_bank(hold, kept * bank.signum());
         Ok(())
     }
 }
