@@ -149,6 +149,7 @@ impl World {
             },
             traffic: &[],
             weather: &StandardAtmosphere,
+            sky: UtcTime::from_unix_seconds(0.0),
             servos: self.servos,
             signals: &[],
             signals_at: self.signals_at.map(sim),
