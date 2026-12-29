@@ -49,7 +49,7 @@ use situation::{Servos, Situation};
 use crate::{
     inputs::{DescentPath, Displays, Plan},
     installation::{Installation, MissingRule},
-    keys::{Event, Refusal},
+    keys::Refusal,
     shown::{Director, ServoTest, ServosShown, Shown, SpeedShown, TrimShown},
 };
 #[cfg(doc)]
@@ -91,7 +91,6 @@ enum Test {
 ///   another one, which [end](DescentPath::end) a descent leads to, whether it is
 ///   [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on) behind
 ///   it.
-/// - [`Event::VectorsToFinal`] changes nothing.
 /// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
 ///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), the effort [in roll](ServosShown::roll_effort) and

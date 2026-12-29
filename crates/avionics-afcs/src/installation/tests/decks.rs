@@ -60,6 +60,8 @@ pub(crate) const FIRST: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Ahead,
+        radial_ends_with_signal: false,
+        approach_ends_with_vectors: false,
         arc: ArcRules {
             is_flown_out: false,
             ends_when_left: false,
@@ -75,6 +77,7 @@ pub(crate) const FIRST: Installation = Installation {
             ends_with_display: false,
             arms_next: false,
             ends_when_changed: false,
+            is_armed_while_barred: false,
         },
         airspeed_never_leads_away: false,
         go_around: GoAround {
@@ -218,6 +221,8 @@ pub(super) const SECOND: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Near,
+        radial_ends_with_signal: true,
+        approach_ends_with_vectors: true,
         arc: ArcRules {
             is_flown_out: true,
             ends_when_left: true,
@@ -233,6 +238,7 @@ pub(super) const SECOND: Installation = Installation {
             ends_with_display: true,
             arms_next: true,
             ends_when_changed: true,
+            is_armed_while_barred: true,
         },
         airspeed_never_leads_away: true,
         go_around: GoAround {

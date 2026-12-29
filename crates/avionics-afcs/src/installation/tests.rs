@@ -39,13 +39,16 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::PresentAirspeedOnGround,
         MissingRule::BankOfTurns,
         MissingRule::CourseNearOnly,
+        MissingRule::RadialEndsWithSignal,
+        MissingRule::ApproachEndsWithVectors,
         MissingRule::ArcFlownOut,
         MissingRule::ArcOnceLeft,
-        MissingRule::DescentAfterTime,
-        MissingRule::DescentLostByJump,
-        MissingRule::DescentLostWithDisplay,
-        MissingRule::NextDescentArmed,
-        MissingRule::DescentChanged,
+        MissingRule::Descent(MissingDescentRule::AfterTime),
+        MissingRule::Descent(MissingDescentRule::LostByJump),
+        MissingRule::Descent(MissingDescentRule::LostWithDisplay),
+        MissingRule::Descent(MissingDescentRule::NextArmed),
+        MissingRule::Descent(MissingDescentRule::Changed),
+        MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
         MissingRule::AirspeedNeverAway,
         MissingRule::GoAroundAsOne,
         MissingRule::DisconnectedWithDisplay,
@@ -152,12 +155,18 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 14] = [
+    let asked: [(MissingRule, contradictions::Change); 17] = [
         (MissingRule::BankOfTurns, |of| {
             of.banks.along_course = TurnBank::Most(10.0);
         }),
         (MissingRule::BankOfTurns, |of| {
             of.banks.to_heading = TurnBank::Most(20.0);
+        }),
+        (MissingRule::RadialEndsWithSignal, |of| {
+            of.rules.radial_ends_with_signal = true;
+        }),
+        (MissingRule::ApproachEndsWithVectors, |of| {
+            of.rules.approach_ends_with_vectors = true;
         }),
         (MissingRule::ArcFlownOut, |of| {
             of.rules.arc.is_flown_out = true;
@@ -165,12 +174,18 @@ fn each_way_to_ask_for_a_missing_rule_is_seen() {
         (MissingRule::ArcOnceLeft, |of| {
             of.rules.arc.ends_when_left = true;
         }),
-        (MissingRule::NextDescentArmed, |of| {
+        (MissingRule::Descent(MissingDescentRule::NextArmed), |of| {
             of.rules.descent.arms_next = true;
         }),
-        (MissingRule::DescentChanged, |of| {
+        (MissingRule::Descent(MissingDescentRule::Changed), |of| {
             of.rules.descent.ends_when_changed = true;
         }),
+        (
+            MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
+            |of| {
+                of.rules.descent.is_armed_while_barred = true;
+            },
+        ),
         (MissingRule::AirspeedNeverAway, |of| {
             of.rules.airspeed_never_leads_away = true;
         }),
