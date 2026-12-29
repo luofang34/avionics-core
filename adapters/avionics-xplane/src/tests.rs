@@ -5,6 +5,7 @@
 mod audio;
 mod climb;
 mod dials;
+mod hearing;
 mod listening;
 mod power;
 mod powerplant;

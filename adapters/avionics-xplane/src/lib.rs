@@ -11,8 +11,9 @@
 //!
 //! X-Plane is changed only when a deck asks for it. [`XPlane::tune`] writes the frequencies in
 //! use and waiting of the two radios of each kind. [`XPlane::squawk`] writes the code and the mode
-//! of the transponder, and runs the one command that has it identify the aircraft. Nothing is
-//! written by itself, nothing while X-Plane is silent or shows what is past, and nothing is
+//! of the transponder, and runs the one command that has it identify the aircraft.
+//! [`XPlane::listen`] writes how loud the pilot hears a radio, and whether one to navigate by is heard.
+//! Nothing is written by itself, nothing while X-Plane is silent or shows what is past, and nothing is
 //! written twice. The other settings of the deck and its servos are to come beside them.
 //!
 //! ```no_run
@@ -46,6 +47,7 @@
 mod datarefs;
 mod dials;
 mod error;
+mod hearing;
 mod installation;
 mod link;
 mod moments;
@@ -63,7 +65,7 @@ mod wire;
 mod xplane;
 
 pub use dials::Change;
-pub use error::{LinkError, RecordError, SquawkError, TuneError};
+pub use error::{LinkError, ListenError, RecordError, SquawkError, TuneError};
 pub use installation::{
     DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Supplies, Supply,
 };

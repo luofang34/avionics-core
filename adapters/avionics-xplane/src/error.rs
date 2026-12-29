@@ -36,6 +36,27 @@ pub enum TuneError {
     NoFrequency,
 }
 
+/// Why nothing is changed of how a radio is listened to. Nothing was written then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ListenError {
+    /// X-Plane tells nothing now, or shows what is past again.
+    #[error("X-Plane does not fly")]
+    NoFlight,
+    /// The audio panel is not read, so nobody could tell what came of it.
+    #[error("the audio panel is not read")]
+    NoPanel,
+    /// The aircraft has no such radio.
+    #[error("no such radio is fitted")]
+    NoRadio,
+    /// X-Plane has no switch for that: none for the squelch of any radio, and none for the letters of a station
+    /// on a radio to talk with.
+    #[error("the radio has no such switch")]
+    NoSwitch,
+    /// It is no volume from none to all.
+    #[error("the volume is not between 0 and 100 percent")]
+    NoVolume,
+}
+
 /// Why nothing is asked of the transponder. Nothing was written then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SquawkError {

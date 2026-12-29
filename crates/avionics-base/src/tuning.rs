@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What a deck asks of the radios, the channels between which a knob goes, and a radio as the crew tunes it.
+//! What a deck asks of the radios and of how they are listened to, the channels between which a knob goes, and a radio as the crew tunes it.
 
 mod radio;
 
-use crate::readings::{Kilohertz, Unit};
+use crate::readings::{Kilohertz, Percent, Unit};
 
 pub use radio::{Frequencies, ON_ITS_WAY, PATIENCE, Tunable};
 
@@ -24,6 +24,21 @@ pub struct Tune {
     pub active: Option<Kilohertz>,
     /// What it is to change to next; none leaves it as it is.
     pub standby: Option<Kilohertz>,
+}
+
+/// What a deck asks of how a radio is listened to. As with [`Tune`] it says what is to be and never by how
+/// much it is to change, so asking twice does what asking once does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Listen {
+    /// The radio, of the kind `Com` or `Nav`.
+    pub radio: Unit,
+    /// How loud it is to be; none leaves it as it is.
+    pub volume: Option<Percent>,
+    /// Whether the automatic squelch is to be off, so that weak stations are heard and the noise with them;
+    /// none leaves it as it is.
+    pub squelch_off: Option<bool>,
+    /// Whether the letters of the station are to be heard; none leaves it as it is.
+    pub ident_audio: Option<bool>,
 }
 
 /// The channels of a kind of radio, evenly spaced over whole megahertz.

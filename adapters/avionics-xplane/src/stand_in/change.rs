@@ -6,8 +6,8 @@
 use std::ffi::CStr;
 
 use super::RADIOS;
-use crate::datarefs::Part;
 use crate::datarefs::transponder::{CODE, IDENTIFY, MODE};
+use crate::datarefs::{Part, Radio, listens};
 
 /// What changes something in X-Plane.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,7 +33,7 @@ impl Change {
     /// Whether a deck may ask for it.
     pub(super) fn is_let(&self) -> bool {
         match self {
-            Self::Value(path, _) => path == CODE || path == MODE || is_a_frequency(path),
+            Self::Value(path, _) => path == CODE || path == MODE || is_of_a_radio(path),
             Self::Command(path) => path == IDENTIFY,
         }
     }
@@ -51,10 +51,12 @@ fn text(path: &[u8]) -> Option<String> {
     Some(path.to_owned())
 }
 
-/// Whether the dataref at `path` is a frequency of one of the radios.
-fn is_a_frequency(path: &str) -> bool {
-    let mut parts = RADIOS.iter().flat_map(|(radio, index, _)| {
-        [Part::Active, Part::Standby].map(|part| radio.of(part, *index))
-    });
-    parts.any(|its| its == path)
+/// Whether the dataref at `path` is a frequency or the volume of one of the radios, or whether the pilot listens
+/// to one to navigate by.
+fn is_of_a_radio(path: &str) -> bool {
+    RADIOS.iter().any(|(radio, index, _)| {
+        let parts = [Part::Active, Part::Standby, Part::Volume];
+        let is_heard = *radio == Radio::Nav && listens(*index) == path;
+        is_heard || parts.iter().any(|part| radio.of(*part, *index) == path)
+    })
 }
