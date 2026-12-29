@@ -80,8 +80,13 @@ pub(super) struct Marks {
     pub(super) missed: bool,
 }
 
-/// The leg of `record`, its courses made true.
-pub(super) fn published(record: &[u8], places: &Places) -> Result<PublishedLeg, LegProblem> {
+/// The leg of `record`, its courses made true: with the variation of its station, else with
+/// `variation_deg`, else with that of the airport.
+pub(super) fn published(
+    record: &[u8],
+    places: &Places,
+    variation_deg: Option<f64>,
+) -> Result<PublishedLeg, LegProblem> {
     let letters = text(record, 47, 49);
     let code = Code::of(letters).ok_or_else(|| LegProblem::Code {
         letters: letters.to_owned(),
@@ -89,7 +94,11 @@ pub(super) fn published(record: &[u8], places: &Places) -> Result<PublishedLeg, 
     let is_kind = |kind: &[u8]| kind.first()?.is_ascii_alphanumeric().then_some(());
     column(record, "kind of route", 19, 1, is_kind)?;
     let [over, begins, role] = uses(record)?;
-    let row = Row { record, places };
+    let row = Row {
+        record,
+        places,
+        variation_deg,
+    };
     let given = row.given(code)?;
     let mut leg = Leg::coded(code, &given).map_err(|lacking| LegProblem::Lacks { lacking })?;
     leg.overfly = matches!(over, b'Y' | b'B');
@@ -135,6 +144,8 @@ fn kind(record: &[u8]) -> PointKind {
 struct Row<'a> {
     record: &'a [u8],
     places: &'a Places,
+    /// What its course is meant by, where another than its station or its airport tells that.
+    variation_deg: Option<f64>,
 }
 
 impl Row<'_> {
@@ -251,10 +262,10 @@ impl Row<'_> {
     }
 
     /// A magnetic direction in tenths of a degree made a true one in degrees, with the
-    /// variation of the station it is flown by, or else of the airport.
+    /// variation of the station it is flown by, or else of what its course is meant by.
     fn true_deg(&self, tenths: f64) -> Result<f64, LegProblem> {
         let of_station = self.station()?.and_then(|station| station.variation_deg);
-        match of_station {
+        match of_station.or(self.variation_deg) {
             Some(variation_deg) => Ok(wrap_360(tenths / 10.0 + variation_deg)),
             None => self.true_heading_deg(tenths),
         }

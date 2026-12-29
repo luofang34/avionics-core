@@ -81,7 +81,7 @@ impl Read {
     fn read(&mut self, published: &PublishedLegs, name: ProcedureName) {
         for record in published.records_of(name) {
             let letters = text(record, 47, 49);
-            match published.leg(name, record) {
+            match published.leg(name, record, None) {
                 Ok(read) => {
                     assert_eq!(read.leg.code().letters(), letters);
                     let of_kind = self.legs.entry(letters.to_owned()).or_default();

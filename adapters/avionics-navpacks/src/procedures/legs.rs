@@ -5,6 +5,7 @@
 
 mod coding;
 mod columns;
+mod holds;
 mod joined;
 mod path_points;
 mod places;
@@ -16,6 +17,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::iter;
 
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{ApproachGuidance, MOST_PROCEDURE_LEGS, PathPoint, ProcedureKind};
@@ -234,7 +236,21 @@ impl PublishedLegs {
         if records().nth(MOST_PROCEDURE_LEGS).is_some() {
             return Err(name.too_long());
         }
-        records().map(|record| self.leg(name, record)).collect()
+        let last = self.missed_point(name);
+        let before = iter::once(None).chain(records().map(Some));
+        let legs = before.zip(records()).map(|(before, record)| {
+            let variation_deg = holds::variation_deg(record, before, last, &self.places);
+            self.leg(name, record, variation_deg)
+        });
+        legs.collect()
+    }
+
+    /// The record of the missed approach point, where the final course leads to.
+    fn missed_point(&self, name: ProcedureName) -> Option<&[u8]> {
+        let mut core = self.records_of(name).filter(|record| {
+            name.kind() == ProcedureKind::Approach && phase_of(name.part, record) == COMMON_PHASE
+        });
+        core.find(|record| byte(record, 42) == b'M')
     }
 
     fn records_of(&self, name: ProcedureName) -> impl Iterator<Item = &[u8]> {
@@ -245,12 +261,21 @@ impl PublishedLegs {
         })
     }
 
-    fn leg(&self, name: ProcedureName, record: &[u8]) -> Result<PublishedLeg, ProcedureError> {
-        coding::published(record, &self.places).map_err(|source| ProcedureError::Leg {
-            airport: shown(&name.airport),
-            procedure: shown(&name.ident),
-            sequence: text(record, 26, 29).to_owned(),
-            source,
+    /// The leg of `record`. Its course is meant by `variation_deg`, where another than its station or
+    /// its airport tells that.
+    fn leg(
+        &self,
+        name: ProcedureName,
+        record: &[u8],
+        variation_deg: Option<f64>,
+    ) -> Result<PublishedLeg, ProcedureError> {
+        coding::published(record, &self.places, variation_deg).map_err(|source| {
+            ProcedureError::Leg {
+                airport: shown(&name.airport),
+                procedure: shown(&name.ident),
+                sequence: text(record, 26, 29).to_owned(),
+                source,
+            }
         })
     }
 }
