@@ -68,9 +68,6 @@ pub enum MissingDescentRule {
     /// A next descent of the plan that is armed by itself where one ends
     /// ([`arms_next`](super::DescentRules::arms_next)).
     NextArmed,
-    /// A descent whose altitude is changed while it is captured
-    /// ([`ends_when_changed`](super::DescentRules::ends_when_changed)).
-    Changed,
     /// A descent that is armed while something bars it that can pass
     /// ([`is_armed_while_barred`](super::DescentRules::is_armed_while_barred)).
     ArmedWhileBarred,

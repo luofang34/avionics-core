@@ -214,7 +214,7 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 5] {
+    pub(super) fn missing(&self) -> [Asked; 4] {
         let descent = self.descent;
         [
             (
@@ -224,10 +224,6 @@ impl Rules {
             (
                 descent.arms_next,
                 MissingRule::Descent(MissingDescentRule::NextArmed),
-            ),
-            (
-                descent.ends_when_changed,
-                MissingRule::Descent(MissingDescentRule::Changed),
             ),
             (
                 descent.is_armed_while_barred,

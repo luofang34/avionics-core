@@ -195,3 +195,49 @@ fn nothing_is_armed_again_once_the_guidance_is_turned_off() {
     assert_eq!(vertical(&flight), (Vertical::Pitch, true));
     is_off(&mut flight);
 }
+
+/// An aircraft whose descent has begun to capture its altitude of 2,000 ft, 130 ft above that.
+fn capturing(of: Installation) -> Flight {
+    let mut flight = descending(of);
+    given::climbs(&mut flight.inputs, 2_130.0, -800.0);
+    flight.step();
+    assert_eq!(vertical(&flight), (Vertical::DescentCapture, false));
+    flight
+}
+
+/// The guide 190-02177-03_b, section 7.4, on changing the target altitude: pitch hold follows, and
+/// the descent and the capture of the next altitude on the way down are armed.
+#[test]
+fn an_altitude_that_is_changed_while_it_is_captured_ends_its_capture() {
+    let mut of: Installation = FIRST;
+    for ends_when_changed in [true, false] {
+        of.rules.descent.ends_when_changed = ends_when_changed;
+        // By how much, whether the path leads to another end, and how far the aircraft is above it.
+        for (change_ft, end, above_ft, changed) in [
+            (-400.0, 3, None, Some((Vertical::Pitch, true))),
+            (-400.0, 3, Some(300.0), Some((Vertical::Descent, false))),
+            (0.5, 3, None, None),
+            (-1_000.0, 4, None, None),
+        ] {
+            let mut flight = capturing(of);
+            lead(&mut flight, |path| {
+                path.target_ft += change_ft;
+                (path.end, path.above_ft) = (end, above_ft);
+            });
+            let goes_on = (Vertical::DescentCapture, false);
+            let expected = changed.filter(|_| ends_when_changed).unwrap_or(goes_on);
+            if changed.is_some_and(|(mode, _)| mode == Vertical::Descent) {
+                flight.step();
+            }
+            assert_eq!(
+                vertical(&flight),
+                expected,
+                "{ends_when_changed} {change_ft} {end}"
+            );
+            if expected != goes_on {
+                let armed = flight.shown().director.unwrap().vertical_armed;
+                assert_eq!(armed.altitude, Some(Vertical::DescentCapture));
+            }
+        }
+    }
+}

@@ -231,7 +231,7 @@ impl Autopilot {
             self.altitude_armed = Some(Vertical::Altitude);
             // The altitude of the descent is where it ends.
             if mode == Vertical::DescentCapture {
-                self.descent_armed = None;
+                self.reach_end(situation);
             }
             self.capture_as_vertical(mode);
         }
@@ -245,6 +245,13 @@ impl Autopilot {
         if self.vertical == Vertical::SelectedCapture && selected_ft != Some(target) {
             self.select_vertical(Vertical::Pitch, state);
             self.began_at_ft = None;
+            self.arm_altitude(situation, state);
+            return;
+        }
+        if self.vertical == Vertical::DescentCapture && self.has_end_changed(situation) {
+            self.select_vertical(Vertical::Pitch, state);
+            self.began_at_ft = None;
+            self.arm_changed_descent(situation);
             self.arm_altitude(situation, state);
             return;
         }

@@ -15,6 +15,9 @@ use crate::modes::{DESCENT_ROOM_FT, HOLDS_WITHIN_FT, Lateral, Vertical};
 /// Above the path a descent is captured from this far, feet: full scale of its deviation.
 const FULL_SCALE_FT: f64 = 500.0;
 
+/// Two altitudes of the plan that are nearer to each other than this are the same, feet.
+const SAME_ALTITUDE_FT: f64 = 1.0;
+
 /// What is remembered of the descent, beside that it is flown or armed.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub(super) struct WayDown {
@@ -22,6 +25,16 @@ pub(super) struct WayDown {
     interrupted: Option<Timer>,
     /// How far the aircraft was above it a step ago, feet. None while it is not flown.
     above_ft: Option<f64>,
+    /// The end that it has led to, once the altitude there is captured.
+    reached: Option<End>,
+}
+
+/// An end of a descent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+struct End {
+    /// Its number in the plan.
+    number: u32,
+    altitude_ft: f64,
 }
 
 impl WayDown {
@@ -121,7 +134,7 @@ impl Autopilot {
         }
         planned.path.ok_or(Refusal::NoDescent)?;
         // A course that is only armed does not lead along the descent yet.
-        if course(situation).is_some_and(|course| self.lateral != course) {
+        if !self.is_along_descent(situation) {
             return Err(Refusal::DescentNotAlongPlan);
         }
         self.turn_on(state);
@@ -140,6 +153,37 @@ impl Autopilot {
     pub(super) fn arm_lost_descent(&mut self) {
         self.descent_armed = Some(ArmedDescent::Crossing);
         self.way_down.interrupted = None;
+    }
+
+    /// The altitude at the end of the descent is captured, and the descent is over.
+    pub(super) fn reach_end(&mut self, situation: &Situation<'_>) {
+        self.descent_armed = None;
+        self.way_down.reached = situation.descent_path().map(|path| End {
+            number: path.end,
+            altitude_ft: path.target_ft,
+        });
+    }
+
+    /// The crew has changed the altitude that is captured.
+    pub(super) fn has_end_changed(&self, situation: &Situation<'_>) -> bool {
+        let ends = self.way_down.reached.zip(situation.descent_path());
+        situation.of.rules.descent.ends_when_changed
+            && ends.is_some_and(|(reached, path)| {
+                let off_ft = path.target_ft - reached.altitude_ft;
+                path.end == reached.number && off_ft.abs() >= SAME_ALTITUDE_FT
+            })
+    }
+
+    /// Arms the descent to the altitude that is new there, where it may be flown.
+    pub(super) fn arm_changed_descent(&mut self, situation: &Situation<'_>) {
+        if is_ahead(situation) && self.is_along_descent(situation) {
+            self.descent_armed = Some(ArmedDescent::InScale);
+        }
+    }
+
+    /// The course is flown that the descent goes along, if it goes along one.
+    fn is_along_descent(&self, situation: &Situation<'_>) -> bool {
+        course(situation).is_none_or(|course| self.lateral == course)
     }
 
     /// Remembers where the aircraft is about the descent that it flies.
@@ -180,7 +224,7 @@ impl Autopilot {
 
     /// The aircraft may begin to follow the armed descent.
     pub(super) fn meets_descent(&mut self, situation: &Situation<'_>, air: &AirState) -> bool {
-        let along = course(situation).is_none_or(|course| self.lateral == course);
+        let along = self.is_along_descent(situation);
         // Near its end the deviation is no longer shown, and there is nothing to follow.
         let above_ft = situation
             .descent_path()
