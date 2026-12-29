@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! Where two great circles meet.
+//! Where a great circle leads, and where two of them meet.
 
 use std::format;
 
@@ -40,6 +40,23 @@ fn assert_leads_back(one: Line, two: Line) -> LatLon {
         assert_near(back, place, &format!("from {start:?} on {course_deg}"));
     }
     place
+}
+
+/// At a pole too, where the courses count from the meridian of the place: a waypoint can be made so
+/// far from one there.
+#[test]
+fn a_place_lies_on_the_course_that_leads_there() {
+    for lat_deg in [90.0, 89.999, 60.0, 0.0, -45.0, -89.999, -90.0] {
+        for course in 0..36 {
+            let course_deg = f64::from(course) * 10.0;
+            let start = LatLon::new(lat_deg, 20.0);
+            let place = start.moved(course_deg, 30.0);
+            let what = format!("from {lat_deg} on {course_deg}");
+            assert!((start.distance_nm(place) - 30.0).abs() < 1e-3, "{what}");
+            let off_deg = wrap_180(start.course_deg(place) - course_deg).abs();
+            assert!(off_deg < 1e-3, "{what}: {off_deg} off");
+        }
+    }
 }
 
 #[test]
