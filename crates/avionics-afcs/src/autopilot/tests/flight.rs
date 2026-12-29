@@ -17,6 +17,7 @@ use crate::keys::{Key, Refusal};
 use crate::shown::Shown;
 
 /// An autopilot in level flight, and its time.
+#[derive(Clone)]
 pub(super) struct Flight {
     pub(super) autopilot: Autopilot,
     clock: Clock,

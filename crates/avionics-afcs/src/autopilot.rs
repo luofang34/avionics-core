@@ -53,7 +53,7 @@ use steering::Hand;
 
 #[cfg(doc)]
 use crate::{
-    inputs::{DescentPath, Plan},
+    inputs::DescentPath,
     installation::{Installation, MissingRule},
     shown::{Director, ServosShown, SpeedShown},
 };
@@ -80,9 +80,9 @@ const LONGEST: Duration = Duration::from_secs(1);
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall), the
-///   [effort of a servo](Servo::effort), the [number of an arc](Plan::arc), which
-///   [end](DescentPath::end) a descent leads to, whether it is [direct](DescentPath::is_direct),
-///   and whether the plan [goes on](DescentPath::goes_on) behind it.
+///   [effort of a servo](Servo::effort), which [end](DescentPath::end) a descent leads to, whether
+///   it is [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on)
+///   behind it.
 /// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
 ///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
@@ -140,6 +140,8 @@ pub struct Autopilot {
     /// The course that the approach key has chosen where the approach has no path, while it is
     /// flown or armed. The same key takes it off again.
     approach_course: Option<Lateral>,
+    /// The number of the arc that the crew has left, where that is not flown again.
+    arc_left: Option<u32>,
     /// The altitude the vertical mode began at, while it may still be the one the crew wants
     /// to leave.
     began_at_ft: Option<f64>,
@@ -182,6 +184,7 @@ impl Autopilot {
             laws: Laws::default(),
             switch_answered: false,
             approach_course: None,
+            arc_left: None,
             began_at_ft: None,
             way_round: WayRound::default(),
             was_dark: false,

@@ -34,9 +34,6 @@ pub enum MissingRule {
     /// An approach that ends when the controller leads to the final course
     /// ([`approach_ends_with_vectors`](super::Rules::approach_ends_with_vectors)).
     ApproachEndsWithVectors,
-    /// An arc that is not taken up again once the crew has left it
-    /// ([`ends_when_left`](super::ArcRules::ends_when_left)).
-    ArcOnceLeft,
     /// One of the [rules for a descent](super::DescentRules) of the plan.
     Descent(MissingDescentRule),
     /// An airspeed that never leads away from the selected altitude

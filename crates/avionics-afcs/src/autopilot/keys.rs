@@ -79,6 +79,7 @@ impl Autopilot {
         if !key.is_fitted(&situation.of.fitted, situation.on_ground) {
             return Err(Refusal::NotFitted);
         }
+        let was = self.lateral;
         match key {
             Key::Autopilot if self.engaged => self.disengage(),
             Key::Autopilot => self.engage(situation, &state)?,
@@ -110,6 +111,7 @@ impl Autopilot {
             Key::Bank(clicks) => self.turn_bank(clicks)?,
             Key::Protection(_) | Key::Disconnect | Key::Acknowledge | Key::Silence => {}
         }
+        self.leave_arc(was, situation);
         self.end_go_around(situation, &state);
         self.arm_altitude(situation, &state);
         self.forget_approach_left();

@@ -28,6 +28,11 @@ fn lateral(flight: &Flight) -> (Lateral, Option<Lateral>) {
     (director.lateral, director.lateral_armed)
 }
 
+/// The lateral mode while the director is on.
+fn lateral_mode(flight: &Flight) -> Option<Lateral> {
+    flight.shown().director.map(|director| director.lateral)
+}
+
 /// 190-02177-03_b, section 7.4: an armed course becomes active within one dot. The turn from
 /// across takes more than half a mile, so an aircraft that waits for that flies through the course
 /// and comes back.
@@ -103,4 +108,82 @@ fn an_arc_is_flown_to_its_end_before_the_localizer() {
             assert_eq!(lateral(&flight), (Lateral::Localizer, None), "{is_by_key}");
         }
     }
+}
+
+/// On the arc of this number and along it, with the course to the east as its line here.
+fn along_arc(arc: Option<u32>) -> Inputs {
+    on_arc(given::by_glidepath(0.5), arc)
+}
+
+/// The same section: an arc that the crew has left for a heading or for roll hold is flown again
+/// only when its leg was activated anew.
+#[test]
+fn an_arc_that_the_crew_has_left_is_not_taken_up_again() {
+    let leave = [
+        Key::Heading,
+        Key::Track,
+        Key::Navigation,
+        Key::Level,
+        Key::TakeoffGoAround,
+        Key::Director,
+    ];
+    let flown = (Lateral::Gps, None);
+    for (ends_when_left, key, back) in leave
+        .iter()
+        .flat_map(|key| [Key::Navigation, Key::Approach].map(|back| (*key, back)))
+        .flat_map(|(key, back)| [true, false].map(|ends| (ends, key, back)))
+    {
+        let mut of: Installation = FIRST;
+        of.rules.arc.ends_when_left = ends_when_left;
+        let mut flight = Flight::of(of);
+        flight.inputs = along_arc(Some(7));
+        flight.press(Key::Navigation).unwrap();
+        flight.step();
+        assert_eq!(lateral(&flight), flown);
+        flight.press(key).unwrap();
+        flight.step();
+        let left = lateral_mode(&flight);
+        assert_ne!(left, Some(Lateral::Gps), "{key:?}");
+        flight.press(back).unwrap();
+        flight.step();
+        if !ends_when_left {
+            assert_eq!(lateral(&flight), flown, "{key:?}, {back:?}");
+            continue;
+        }
+        let waits = (left.unwrap_or_default(), Some(Lateral::Gps));
+        assert_eq!(lateral(&flight), waits, "{key:?}, {back:?}");
+        // The next leg, or the same one activated anew.
+        for next in [None, Some(8)] {
+            let mut flight = flight.clone();
+            flight.inputs = along_arc(next);
+            flight.step();
+            assert_eq!(lateral(&flight), flown, "{key:?}, {back:?}, {next:?}");
+        }
+    }
+}
+
+/// Whoever has not left it on the arc flies it: it becomes the active leg while the course is
+/// armed, or the plan leads nowhere for a while.
+#[test]
+fn an_arc_that_the_crew_has_not_left_is_flown() {
+    let mut of: Installation = FIRST;
+    of.rules.arc.ends_when_left = true;
+    let mut flight = Flight::of(of);
+    flight.inputs = along_arc(None);
+    flight.press(Key::Navigation).unwrap();
+    flight.press(Key::Heading).unwrap();
+    flight.inputs = on_arc(given::along_plan(8.0), None);
+    flight.press(Key::Navigation).unwrap();
+    assert_eq!(lateral(&flight), (Lateral::Heading, Some(Lateral::Gps)));
+    flight.inputs = along_arc(Some(7));
+    flight.step();
+    assert_eq!(lateral(&flight), (Lateral::Gps, None));
+    flight.inputs.plan.as_mut().unwrap().steering = None;
+    flight.step();
+    assert_eq!(lateral(&flight), (Lateral::Roll, None));
+    flight.inputs = along_arc(Some(7));
+    // The first press answers the loss, and does what it always does.
+    flight.press(Key::Navigation).unwrap();
+    flight.step();
+    assert_eq!(lateral(&flight), (Lateral::Gps, None));
 }

@@ -37,7 +37,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::VorApproach,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,
-        MissingRule::ArcOnceLeft,
         MissingRule::Descent(MissingDescentRule::AfterTime),
         MissingRule::Descent(MissingDescentRule::LostByJump),
         MissingRule::Descent(MissingDescentRule::LostWithDisplay),
@@ -147,15 +146,12 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 12] = [
+    let asked: [(MissingRule, contradictions::Change); 11] = [
         (MissingRule::RadialEndsWithSignal, |of| {
             of.rules.radial_ends_with_signal = true;
         }),
         (MissingRule::ApproachEndsWithVectors, |of| {
             of.rules.approach_ends_with_vectors = true;
-        }),
-        (MissingRule::ArcOnceLeft, |of| {
-            of.rules.arc.ends_when_left = true;
         }),
         (MissingRule::Descent(MissingDescentRule::NextArmed), |of| {
             of.rules.descent.arms_next = true;
