@@ -134,12 +134,6 @@ const KEYS: &[Row] = &[
         |m, f| m.engaged && f.has(Attitude) && f.has(Air),
         Does::Changes(|m, _| (m.engaged, m.alert) = (false, Alert::ByHand)),
     ),
-    row(
-        Key::Autopilot,
-        DISENGAGING,
-        |m, _| m.alert != Alert::None,
-        Does::Changes(|m, _| m.alert = Alert::None),
-    ),
     needs_attitude(Key::Autopilot),
     needs_air(Key::Autopilot),
     row(

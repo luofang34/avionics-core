@@ -56,61 +56,64 @@ done 55:Autopilot 56:Heading 57:Altitude 358:Autopilot 359:Heading 560:Disconnec
 = descent_end 0:-
 = descent_near_end 0:-
 = descent_along_plan 0:-
-sum 0x474479d99c81b118
+sum 0x0c6b1fb82f3b9679
 > 0 off watches
 > 55 AP Roll Pitch+SelectedCapture trims
 > 56 AP Heading Pitch+SelectedCapture trims
 > 57 AP Heading Altitude trims
 > 258 off no-attitude let-go
-> 358 off no-attitude
-> 359 off no-attitude refused:NoAttitude
-> 360 off no-attitude
-> 410 off watches
+> 358 off no-attitude let-go refused:NoAttitude
+> 360 off no-attitude let-go
+> 410 off watches let-go
+> 560 off watches
 > 562 Roll Pitch+SelectedCapture watches
 > 613 AP Roll Pitch+SelectedCapture trims
 > 614 AP Track Pitch+SelectedCapture trims
 > 615 AP Track VerticalSpeed+SelectedCapture trims
 > 816 off no-attitude let-go
-> 916 off no-attitude
-> 917 off no-attitude refused:NoAttitude
-> 918 off no-attitude
-> 968 off watches
+> 916 off no-attitude let-go refused:NoAttitude
+> 918 off no-attitude let-go
+> 968 off watches let-go
+> 1118 off watches
 > 1120 Roll Pitch+SelectedCapture watches
 > 1171 AP Roll Pitch+SelectedCapture trims
 > 1172 AP Gps Pitch+SelectedCapture trims
 > 1173 AP Gps Airspeed+SelectedCapture trims
 > 1374 off no-attitude let-go
-> 1474 off no-attitude
-> 1475 off no-attitude refused:NoAttitude
-> 1476 off no-attitude
-> 1526 off watches
+> 1474 off no-attitude let-go refused:NoAttitude
+> 1476 off no-attitude let-go
+> 1526 off watches let-go
+> 1676 off watches
 > 1678 Roll Pitch+SelectedCapture watches
 > 1729 AP Roll Pitch+SelectedCapture trims
 > 1730 AP Heading Pitch+SelectedCapture trims
 > 1731 AP Heading Altitude trims
 > 1932 Heading Pitch let-go lost:Altitude
 > 1933 Heading Pitch let-go
-> 2032 Heading Pitch
-> 2033 Roll Pitch
-> 2084 Roll Pitch+SelectedCapture watches
+> 2032 Heading Pitch let-go refused:NoAirData
+> 2033 Roll Pitch let-go
+> 2084 Roll Pitch+SelectedCapture watches let-go
+> 2234 Roll Pitch+SelectedCapture watches
 > 2236 off watches
 > 2287 AP Roll Pitch+SelectedCapture trims
 > 2288 AP Track Pitch+SelectedCapture trims
 > 2289 AP Track VerticalSpeed+SelectedCapture trims
 > 2490 Track Pitch let-go lost:VerticalSpeed
 > 2491 Track Pitch let-go
-> 2590 Track Pitch
-> 2591 Heading Pitch
-> 2642 Heading Pitch+SelectedCapture watches
+> 2590 Track Pitch let-go refused:NoAirData
+> 2591 Heading Pitch let-go
+> 2642 Heading Pitch+SelectedCapture watches let-go
+> 2792 Heading Pitch+SelectedCapture watches
 > 2794 off watches
 > 2845 AP Roll Pitch+SelectedCapture trims
 > 2846 AP Gps Pitch+SelectedCapture trims
 > 2847 AP Gps Airspeed+SelectedCapture trims
 > 3048 Gps Pitch let-go lost:Airspeed
 > 3049 Gps Pitch let-go
-> 3148 Gps Pitch
-> 3149 Heading Pitch
-> 3200 Heading Pitch+SelectedCapture watches
+> 3148 Gps Pitch let-go refused:NoAirData
+> 3149 Heading Pitch let-go
+> 3200 Heading Pitch+SelectedCapture watches let-go
+> 3350 Heading Pitch+SelectedCapture watches
 > 3352 off watches
 > 3403 AP Roll Pitch+SelectedCapture trims
 > 3404 AP Heading Pitch+SelectedCapture trims
@@ -163,25 +166,28 @@ sum 0x474479d99c81b118
 > 6752 AP Heading Pitch+SelectedCapture trims
 > 6753 AP Heading Altitude trims
 > 6954 Heading Altitude no-servos let-go
-> 7054 Heading Altitude no-servos
-> 7055 Roll Altitude no-servos
-> 7106 Roll Altitude watches
+> 7054 Heading Altitude no-servos let-go refused:ServosNotReady
+> 7055 Roll Altitude no-servos let-go
+> 7106 Roll Altitude watches let-go
+> 7256 Roll Altitude watches
 > 7258 off watches
 > 7309 AP Roll Pitch+SelectedCapture trims
 > 7310 AP Track Pitch+SelectedCapture trims
 > 7311 AP Track VerticalSpeed+SelectedCapture trims
 > 7512 Track VerticalSpeed+SelectedCapture no-servos let-go
-> 7612 Track VerticalSpeed+SelectedCapture no-servos
-> 7613 Heading VerticalSpeed+SelectedCapture no-servos
-> 7664 Heading VerticalSpeed+SelectedCapture watches
+> 7612 Track VerticalSpeed+SelectedCapture no-servos let-go refused:ServosNotReady
+> 7613 Heading VerticalSpeed+SelectedCapture no-servos let-go
+> 7664 Heading VerticalSpeed+SelectedCapture watches let-go
+> 7814 Heading VerticalSpeed+SelectedCapture watches
 > 7816 off watches
 > 7867 AP Roll Pitch+SelectedCapture trims
 > 7868 AP Gps Pitch+SelectedCapture trims
 > 7869 AP Gps Airspeed+SelectedCapture trims
 > 8070 Gps Airspeed+SelectedCapture no-servos let-go
-> 8170 Gps Airspeed+SelectedCapture no-servos
-> 8171 Heading Airspeed+SelectedCapture no-servos
-> 8222 Heading Airspeed+SelectedCapture watches
+> 8170 Gps Airspeed+SelectedCapture no-servos let-go refused:ServosNotReady
+> 8171 Heading Airspeed+SelectedCapture no-servos let-go
+> 8222 Heading Airspeed+SelectedCapture watches let-go
+> 8372 Heading Airspeed+SelectedCapture watches
 > 8374 off watches
 > 8425 AP Roll Pitch+SelectedCapture trims
 > 8426 AP Heading Pitch+SelectedCapture trims
@@ -262,7 +268,9 @@ sum 0x474479d99c81b118
 > 13448 AP Heading Pitch+SelectedCapture trims
 > 13449 AP Heading Altitude trims
 > 13650 off watches let-go
-> 13750 off watches
+> 13750 AP Roll Pitch+SelectedCapture trims
+> 13951 Roll Pitch+SelectedCapture watches disconnected
+> 13952 Roll Pitch+SelectedCapture watches
 > 14003 AP Roll Pitch+SelectedCapture trims
 > 14304 Roll Pitch+SelectedCapture watches disconnected
 > 14305 Roll Pitch+SelectedCapture watches

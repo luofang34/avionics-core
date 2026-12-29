@@ -7,8 +7,8 @@
 
 use avionics_base::navdata::ApproachGuidance;
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Axis, Heading, Message, Quantity, Range, Reading, Servo, Track,
-    TrimSwitch, UnitKind, Variation, Yoke,
+    AirData, Airframe, Attitude, Axis, Heading, Message, Quantity, Range, Reading, Servo, Told,
+    Track, TrimSwitch, Unit, UnitKind, Variation, Yoke,
 };
 use avionics_base::time::Time;
 
@@ -96,6 +96,36 @@ pub(in crate::autopilot::tests) fn yoke(disconnect: bool, arm: bool) -> Option<M
         ..Yoke::default()
     };
     says(UnitKind::Yoke, body)
+}
+
+/// `inputs` with all that is read in them, read again at `now` and found the same.
+pub(in crate::autopilot::tests) fn read_anew(inputs: &Inputs, now: Time) -> Inputs {
+    fn anew<T: Told>(message: Option<Message<T>>, now: Time) -> Option<Message<T>> {
+        let message = message?;
+        let Unit { kind, number } = message.from().unit();
+        let body = message.read_at(message.at());
+        Some(Message::measured(now, kind, number, body))
+    }
+    let servos = inputs.servos;
+    Inputs {
+        attitude: anew(inputs.attitude, now),
+        heading: anew(inputs.heading, now),
+        air: anew(inputs.air, now),
+        worked_out: anew(inputs.worked_out, now),
+        ground: anew(inputs.ground, now),
+        airframe: anew(inputs.airframe, now),
+        servos: Servos {
+            roll: anew(servos.roll, now),
+            pitch: anew(servos.pitch, now),
+            yaw: anew(servos.yaw, now),
+            pitch_trim: anew(servos.pitch_trim, now),
+        },
+        yoke: anew(inputs.yoke, now),
+        above_ground: anew(inputs.above_ground, now),
+        variation: anew(inputs.variation, now),
+        stall: anew(inputs.stall, now),
+        ..*inputs
+    }
 }
 
 /// Everything works, and the satellites are the source. There is no plan to lead anywhere.

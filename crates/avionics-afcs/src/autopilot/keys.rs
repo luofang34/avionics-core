@@ -56,7 +56,6 @@ impl Autopilot {
             Key::Disconnect if is_deaf => return Err(Refusal::NoAutopilot),
             Key::Disconnect if self.engaged || self.yaw_damper => self.disconnect_by_hand(),
             Key::Disconnect | Key::Acknowledge => self.acknowledge(),
-            Key::Autopilot if !is_deaf && self.disconnect.is_some() => self.acknowledge(),
             Key::Silence => self.silence(),
             _ => {
                 // The key of a mode that lost its source has done something in ending the
