@@ -207,7 +207,9 @@ impl PlanLeg {
 
     /// It stands in the same part, and is flown alike to the same point at the same altitude.
     pub(crate) fn is_same_way(&self, other: &Self) -> bool {
-        let is_as_high = self.altitude() == other.altitude();
+        // The same feet by another pressure are another altitude.
+        let level = |leg: &Self| matches!(leg.altitude, CrewAltitude::Level(_));
+        let is_as_high = self.altitude() == other.altitude() && level(self) == level(other);
         self.part == other.part && self.leg == other.leg && is_as_high
     }
 
@@ -263,13 +265,13 @@ impl PlanLeg {
         self.is_locked
     }
 
-    /// The altitude that counts at its end: that of the crew, or the published one.
+    /// The altitude that counts at its end: that of the crew, or the published one. Of a flight
+    /// level it is that by the standard pressure, see [`Self::crew_altitude`].
     #[must_use]
     pub const fn altitude(&self) -> Option<AltitudeLimit> {
         match self.altitude {
             CrewAltitude::Published => self.leg.altitude,
-            CrewAltitude::Own(limit) => Some(limit),
-            CrewAltitude::Off => None,
+            crew => crew.limit(),
         }
     }
 
