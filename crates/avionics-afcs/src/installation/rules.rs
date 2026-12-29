@@ -88,8 +88,11 @@ pub struct GoAround {
     pub pitch_deg: f64,
     /// The autopilot stays engaged and flies it. Otherwise the button disconnects it.
     pub stays_engaged: bool,
-    /// It is one mode of both axes: what ends it for one ends it for the other. Otherwise the
-    /// other axis goes on with it.
+    /// It is one mode of both axes: what ends it for one ends it for the other, which goes on in
+    /// [`Lateral::Roll`](crate::modes::Lateral::Roll) or
+    /// [`Vertical::Pitch`](crate::modes::Vertical::Pitch). The wheel and the button to steer by
+    /// hand end it for both, and both go on in these. Otherwise the other axis goes on with it, and
+    /// the wheel is refused.
     pub is_one_mode: bool,
 }
 

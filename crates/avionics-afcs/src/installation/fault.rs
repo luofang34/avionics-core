@@ -56,8 +56,8 @@ pub enum MissingRule {
     /// A next descent of the plan that is armed by itself where one ends
     /// ([`arms_next`](super::DescentRules::arms_next)).
     NextDescentArmed,
-    /// A go-around that a key for one axis ends for both
-    /// ([`is_one_mode`](super::GoAround::is_one_mode)).
+    /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
+    /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
     /// An autopilot that disconnects when the display with the flight instruments goes dark
     /// ([`disconnects_with_flight_display`](super::Rules::disconnects_with_flight_display)).
