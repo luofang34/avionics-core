@@ -56,7 +56,7 @@ done 355:Disconnect 356:Acknowledge 357:Director 508:Director 659:Disconnect 660
 = descent_end 0:-
 = descent_near_end 0:-
 = descent_along_plan 0:-
-sum 0x40f2d6cefc5a50a6
+sum 0x4b0efdfd98acfe75
 > 0 off watches
 > 115 off watches pushes-bank
 > 357 Roll Pitch+SelectedCapture watches pushes-bank

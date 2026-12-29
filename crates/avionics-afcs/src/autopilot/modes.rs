@@ -130,7 +130,7 @@ impl Autopilot {
     }
 
     /// Makes `mode` active because the pilot asked for it. Its reference is what the
-    /// aircraft does now.
+    /// aircraft does now, as far as the mode can keep it.
     pub(super) fn select_vertical(&mut self, mode: Vertical, state: &State) {
         self.vertical = mode;
         self.flashing.vertical = None;
@@ -140,20 +140,22 @@ impl Autopilot {
         self.altitude_armed = seeks.then_some(Vertical::SelectedCapture);
         self.began_at_ft = state.air.map(|air| air.altitude_ft);
         let (ranges, reference) = (self.of.get().ranges, &mut self.reference);
-        let whole = |value: f64, step: f64| round(value / step) * step;
         if mode == Vertical::Pitch {
-            reference.pitch_deg = whole(state.pitch_deg, ranges.pitch_deg.step);
+            reference.pitch_deg = begun(ranges.pitch_deg, state.pitch_deg);
         }
         let Some(air) = &state.air else { return };
         match mode {
             Vertical::Altitude => {
-                reference.altitude_ft = whole(air.altitude_ft, KEPT_ALTITUDE_STEP_FT);
+                let steps = round(air.altitude_ft / KEPT_ALTITUDE_STEP_FT);
+                reference.altitude_ft = steps * KEPT_ALTITUDE_STEP_FT;
                 reference.altitude_begun_ft = reference.altitude_ft;
             }
             Vertical::VerticalSpeed => {
-                reference.vs_fpm = whole(air.vs_fpm, ranges.vertical_speed_fpm.step);
+                reference.vs_fpm = begun(ranges.vertical_speed_fpm, air.vs_fpm);
             }
-            Vertical::Airspeed => reference.ias_kt = air.whole_ias_kt,
+            Vertical::Airspeed => {
+                reference.ias_kt = within(ranges.airspeed_kt, air.whole_ias_kt);
+            }
             _ => {}
         }
     }
@@ -173,9 +175,20 @@ impl Autopilot {
     }
 }
 
+/// `value`, or the end of `range` that it lies beyond. The first click of the wheel is to move what
+/// a mode keeps by a step, and not back to there.
+pub(super) fn within(range: Range, value: f64) -> f64 {
+    value.clamp(range.least, range.greatest)
+}
+
+/// What a mode keeps that begins at `value`: a whole number of steps, as far as `range` goes.
+fn begun(range: Range, value: f64) -> f64 {
+    within(range, round(value / range.step) * range.step)
+}
+
 /// `value` moved by `clicks` steps, as far as `range` goes.
 pub(super) fn moved(range: Range, value: f64, clicks: f64) -> f64 {
-    (value + clicks * range.step).clamp(range.least, range.greatest)
+    within(range, value + clicks * range.step)
 }
 
 /// The bank roll hold keeps when it begins at `roll_deg`.

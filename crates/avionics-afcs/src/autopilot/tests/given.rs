@@ -44,8 +44,17 @@ fn heads(magnetic_deg: f64) -> Option<Message<Heading>> {
 
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
+    airs(inputs, [altitude_ft, vs_fpm], 100.0);
+}
+
+/// The same with the airspeed.
+pub(in crate::autopilot::tests) fn airs(
+    inputs: &mut Inputs,
+    [altitude_ft, vs_fpm]: [f64; 2],
+    airspeed_kt: f64,
+) {
     let air = AirData {
-        airspeed: reads(100.0),
+        airspeed: reads(airspeed_kt),
         vertical_speed: reads(vs_fpm),
         ..AirData::default()
     };
@@ -56,6 +65,16 @@ pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64,
     };
     inputs.air = says(UnitKind::AirData, air);
     inputs.worked_out = says(UnitKind::AirData, worked_out);
+}
+
+/// Sets how far the nose is up, with the wings level.
+pub(in crate::autopilot::tests) fn noses(inputs: &mut Inputs, pitch_deg: f64) {
+    let attitude = Attitude {
+        pitch: reads(pitch_deg),
+        bank: reads(0.0),
+        ..Attitude::default()
+    };
+    inputs.attitude = says(UnitKind::Attitude, attitude);
 }
 
 pub(in crate::autopilot::tests) fn servos(are_ready: bool) -> Servos {
