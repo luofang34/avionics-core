@@ -27,6 +27,9 @@ const COVERAGE: &str = "Airports";
 pub struct Airports {
     pack: AirportDatabase,
     dates: Option<Dates>,
+    /// The places of the records in the order of their identifiers. A deck asks for an airport by its
+    /// identifier for each of those that a search has found.
+    by_ident: Vec<usize>,
 }
 
 impl Airports {
@@ -63,22 +66,32 @@ impl Airports {
         let american = american.filter(|record| record.authority == AuthoritySource::FaaNasr);
         let oldest = american.map(|record| record.effective_ymd).min();
         let dates = oldest.and_then(Dates::beginning);
-        Ok(Self { pack, dates })
+        let mut by_ident: Vec<_> = (0..pack.records().len()).collect();
+        // Of several with one identifier the first in the pack stays the first.
+        by_ident.sort_by_key(|at| pack.records().get(*at).map(ident_of));
+        Ok(Self {
+            pack,
+            dates,
+            by_ident,
+        })
     }
 
     /// The one shown as `ident`. Its other codes are not looked at: another airport may have
     /// the same as its first.
     fn one(&self, ident: &str) -> Result<&AirportRecord, NavDbError> {
-        let mut all = self.pack.records().iter();
-        let found = all.find(|record| record.ids.primary.as_str() == ident);
+        let record = |at: &usize| self.pack.records().get(*at);
+        let before = |at: &usize| record(at).is_some_and(|record| ident_of(record) < ident);
+        let from = self.by_ident.partition_point(before);
+        let found = self.by_ident.get(from).and_then(record);
+        let found = found.filter(|record| ident_of(record) == ident);
         found.ok_or(NavDbError::NotCovered)
     }
 
     /// Whether `record` is one of those `wanted`.
     fn is_wanted(record: &AirportRecord, wanted: Wanted<'_>) -> bool {
         match wanted {
-            Wanted::Named(ident) => record.ids.primary.as_str() == ident,
-            Wanted::StartingWith(prefix) => record.ids.primary.as_str().starts_with(prefix),
+            Wanted::Named(ident) => ident_of(record) == ident,
+            Wanted::StartingWith(prefix) => ident_of(record).starts_with(prefix),
             Wanted::Called(text) => has_in_it(&record.name, text),
             Wanted::InCity(text) => has_in_it(&record.municipality, text),
             Wanted::Of(kind) => kind == PointKind::Airport,
@@ -108,6 +121,11 @@ impl Airports {
         let found = self.nearest_of(near, wanted)?;
         Ok(give(found, |(_, point)| point, most, each).found())
     }
+}
+
+/// The identifier under which `record` is shown.
+fn ident_of(record: &AirportRecord) -> &str {
+    record.ids.primary.as_str()
 }
 
 impl NavDb for Airports {
