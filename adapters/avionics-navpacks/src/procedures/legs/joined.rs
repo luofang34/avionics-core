@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! The branches of a procedure joined to one row of legs.
 
+#[cfg(test)]
+mod tests;
+
 use alloc::vec::Vec;
 
 use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::{Code, Fix, Leg, Path};
-use avionics_base::navdata::FixRole;
+use avionics_base::navdata::{AltitudeLimit, FixRole};
 
 use super::coding::PublishedLeg;
 
@@ -171,11 +174,49 @@ fn absorb(legs: &mut [PublishedLeg], published: &PublishedLeg) {
         return;
     };
     let leg = &published.leg;
-    last.altitude = leg.altitude.or(last.altitude);
+    last.altitude = if matches!(last.path(), Path::Hold { .. }) {
+        // The limit of a hold is for its rounds. The flight then passes the fix again, by the limit
+        // of the leg that begins there.
+        leg.altitude.or(last.altitude)
+    } else {
+        both(last.altitude, leg.altitude)
+    };
     last.speed = leg.speed.or(last.speed);
     last.overfly |= leg.overfly;
     if last.role == FixRole::Enroute || leg.role != FixRole::Enroute {
         last.role = leg.role;
+    }
+}
+
+/// The altitudes at a fix that keep both limits which two branches have for it. Where there are none,
+/// those of the `later`, on which the flight goes on.
+fn both(earlier: Option<AltitudeLimit>, later: Option<AltitudeLimit>) -> Option<AltitudeLimit> {
+    let (Some(one), Some(other)) = (earlier, later) else {
+        return later.or(earlier);
+    };
+    let ([low, high], [other_low, other_high]) = (range(one), range(other));
+    let (low, high) = (low.max(other_low), high.min(other_high));
+    if low > high {
+        return later;
+    }
+    Some(if high == f64::INFINITY {
+        AltitudeLimit::AtOrAbove(low)
+    } else if low == f64::NEG_INFINITY {
+        AltitudeLimit::AtOrBelow(high)
+    } else if low < high {
+        AltitudeLimit::Between(low, high)
+    } else {
+        AltitudeLimit::At(low)
+    })
+}
+
+/// The lowest and the highest altitude that a limit allows, feet.
+const fn range(limit: AltitudeLimit) -> [f64; 2] {
+    match limit {
+        AltitudeLimit::At(feet) => [feet, feet],
+        AltitudeLimit::AtOrAbove(feet) => [feet, f64::INFINITY],
+        AltitudeLimit::AtOrBelow(feet) => [f64::NEG_INFINITY, feet],
+        AltitudeLimit::Between(low, high) => [low, high],
     }
 }
 
