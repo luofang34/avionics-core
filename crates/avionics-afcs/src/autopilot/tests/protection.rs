@@ -134,3 +134,34 @@ fn a_push_grows_from_where_it_ends_to_where_it_is_greatest() {
         }
     }
 }
+
+/// The nose at `nose_deg` and the airspeed at `airspeed_kt`. How hard the nose is pushed then.
+fn pushes_nose(flight: &mut Flight, nose_deg: f64, airspeed_kt: f64) -> Option<f64> {
+    given::airs(&mut flight.inputs, [3_000.0, 0.0], [airspeed_kt, 0.0]);
+    given::noses(&mut flight.inputs, nose_deg);
+    flight.step();
+    let push = flight.autopilot.demand().push.pitch;
+    push.map(|push| push.strength)
+}
+
+/// Near its own limit, but not over it, the airspeed keeps no push that the pitch has begun, nor
+/// the pitch one of the airspeed.
+#[test]
+fn a_push_ends_with_the_limit_at_which_it_has_begun() {
+    for [over, near] in [
+        // The nose is high, and the airspeed low.
+        [(22.0, 53.0), (14.0, 53.0)],
+        [(17.0, 48.0), (17.0, 56.0)],
+        // The nose is low, and the airspeed high.
+        [(-17.0, 161.0), (-9.0, 161.0)],
+        [(-12.0, 166.0), (-12.0, 158.0)],
+    ] {
+        let mut flight = Flight::of(FIRST);
+        assert_eq!(pushes_nose(&mut flight, near.0, near.1), None, "{near:?}");
+        assert!(
+            pushes_nose(&mut flight, over.0, over.1).is_some(),
+            "{over:?}"
+        );
+        assert_eq!(pushes_nose(&mut flight, near.0, near.1), None, "{over:?}");
+    }
+}
