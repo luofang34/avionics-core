@@ -101,6 +101,66 @@ fn a_missed_approach_chosen_without_a_position_does_not_wait_for_its_point() {
     }
 }
 
+/// And so it is when the satellites were lost before the point and come back far beyond it, or far to its side:
+/// no step has seen it crossed.
+#[test]
+fn a_missed_approach_does_not_wait_for_a_point_that_was_passed_without_a_position() {
+    for (mut flight, _) in on_final().into_iter().step_by(2) {
+        flight.look();
+        flight.command(&PlanCommand::GoMissed);
+        let _outcome = flight.step();
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        for (north, east) in [(4.05, 0.0), (4.01, 0.05)] {
+            let mut flight = Flight {
+                plan: flight.plan.clone(),
+                at: LatLon::new(north, east),
+                ..flight
+            };
+            assert!(flight.step().active_changed);
+            assert_eq!(flight.plan.active().unwrap().leg().role(), FixRole::Missed);
+            assert!(!flight.plan.goes_missed());
+        }
+    }
+}
+
+/// The crew has the last word: a plan that it has stopped stays, and goes on when it is told to.
+#[test]
+fn a_plan_that_is_stopped_stays_at_a_point_that_was_passed_without_a_position() {
+    for (mut flight, _) in on_final().into_iter().step_by(2) {
+        flight.look();
+        flight.command(&PlanCommand::GoMissed);
+        flight.command(&PlanCommand::Stop);
+        let _outcome = flight.step();
+        flight.at = LatLon::new(4.05, 0.0);
+        assert!(!flight.step().active_changed);
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+        flight.command(&PlanCommand::GoOn);
+        let _outcome = flight.step();
+        assert_eq!(flight.plan.active().unwrap().leg().role(), FixRole::Missed);
+    }
+}
+
+/// The line of its first leg is the published one, whether the crew has asked for it before or after the plan
+/// knew where the aircraft is.
+#[test]
+fn a_missed_approach_begins_on_the_same_line_however_it_was_chosen() {
+    for ((mut early, role), (mut late, _)) in on_final().into_iter().zip(on_final()) {
+        if role != FixRole::Missed {
+            continue;
+        }
+        (early.at, late.at) = (LatLon::new(4.05, 0.02), LatLon::new(4.05, 0.02));
+        assert!(carry_out(&mut early.plan, &PlanCommand::GoMissed, &NOWHERE).is_ok());
+        let _outcome = early.step();
+        late.look();
+        late.command(&PlanCommand::GoMissed);
+        let _outcome = late.step();
+        assert!(early.across_nm() > 1.0, "{}", early.across_nm());
+        assert_eq!(early.plan.guidance(early.at), late.plan.guidance(late.at));
+        assert_eq!(early.plan.active(), late.plan.active());
+    }
+}
+
 #[test]
 fn a_changed_leg_to_a_missed_approach_point_ahead_is_flown_again() {
     let mut flight = beyond(RULES);

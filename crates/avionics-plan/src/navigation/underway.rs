@@ -82,9 +82,17 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let was = (self.active_place(), self.sequence, self.waits());
         // A leg can be shorter than the turn onto it, so that several are over in one step.
         for _ in 0..LEGS {
-            let Some(begin) = self.over(moving) else {
-                break;
-            };
+            let begin = self.over(moving);
+            // Farther from the point than an aircraft that flies over it: no crossing was seen, as when the
+            // satellites were lost before it. The crew has chosen what comes behind it, and is not held up
+            // unless it has stopped the plan since.
+            let goes_on = self.goes_missed && self.sequence == Sequence::Running;
+            if begin.is_none() && goes_on && self.is_beyond_missed_point(moving.at) {
+                let Some(next) = self.next_place() else { break };
+                self.fly(next, Some(moving.at));
+                continue;
+            }
+            let Some(begin) = begin else { break };
             if self.is_at_missed_point() && !self.goes_missed {
                 self.sequence = Sequence::AtMissedPoint;
             }
@@ -231,10 +239,6 @@ impl<const LEGS: usize> Navigation<LEGS> {
             let leads_there = guidance.is_some_and(|guidance| guidance.is_to);
             if self.sequence == Sequence::AtMissedPoint && leads_there {
                 self.sequence = Sequence::Running;
-            }
-            // The crew can have chosen it before the plan knew where the aircraft is.
-            if self.goes_missed && self.is_beyond_missed_point(moving.at) {
-                return Some(moving.here());
             }
         }
         let next = self.goes_on_to();
