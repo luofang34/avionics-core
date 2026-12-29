@@ -25,7 +25,7 @@ pub struct AlertTimes {
     /// How long the sign of a disconnection by hand flashes. One that comes by itself lasts until
     /// it is answered.
     pub flash: Duration,
-    /// How long its tone sounds. None: as long as the sign flashes.
+    /// How long the tone of one by hand sounds. None: as long as its sign flashes.
     pub tone: Option<Duration>,
     /// The test of the servos.
     pub test: TestTimes,
@@ -57,10 +57,9 @@ impl AlertTimes {
         ]
     }
 
-    pub(super) const fn missing(&self) -> [Asked; 3] {
+    pub(super) const fn missing(&self) -> [Asked; 2] {
         let test = self.test;
         [
-            (self.tone.is_some(), MissingRule::ToneApart),
             (
                 test.fails_after.is_some() || test.fails_by_button,
                 MissingRule::FailingTest,

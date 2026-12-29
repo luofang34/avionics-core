@@ -57,8 +57,6 @@ pub enum MissingRule {
     /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
     /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
-    /// A tone that ends before the flash ([`tone`](super::AlertTimes::tone)).
-    ToneApart,
     /// A test of the servos that can fail ([`TestTimes`](super::TestTimes)).
     FailingTest,
     /// A trim switch that is stuck ([`switch_stuck_after`](super::AlertTimes::switch_stuck_after)).

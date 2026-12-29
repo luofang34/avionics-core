@@ -78,7 +78,9 @@ impl Autopilot {
     #[must_use]
     pub fn shown(&self) -> Shown {
         let seen = &self.seen;
-        let disconnected = |alert: &Option<super::Disconnect>| alert.as_ref().map(|of| of.shown());
+        let tone = self.of.get().alerts.tone;
+        let disconnected =
+            |alert: &Option<super::Disconnect>| alert.as_ref().map(|of| of.shown(tone));
         Shown {
             director: self.director.then(|| self.director_shown()),
             has_attitude: seen.has_attitude,
