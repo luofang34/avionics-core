@@ -232,7 +232,7 @@ fn a_faster_aircraft_turns_onto_the_line_inbound_earlier() {
             left_at = Some(aircraft.at);
         }
         // The next leg begins with the turn of 45 degrees onto its line.
-        let radius_nm = aircraft.moving(TURNING).pace.radius_nm();
+        let radius_nm = aircraft.moving(TURNING).pace.planned_nm();
         let wanted_nm = radius_nm * (1.0 - libm::cos(45.0_f64.to_radians()));
         let off_nm = left_at.expect("a place").about(at, IN_DEG).across_nm.abs();
         assert!(

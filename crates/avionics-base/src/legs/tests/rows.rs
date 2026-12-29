@@ -3,7 +3,8 @@
 //! The lines of legs that end at a fix.
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
-use crate::legs::{Begin, Code, Given, Leg, Segment, Side};
+use crate::legs::pace::ROOM_KT;
+use crate::legs::{Begin, Code, Given, Leg, Path, Segment, Side};
 
 use super::{PLACES, Trial, WINDS, breaks, drawn, fix, fly, pace, rows};
 
@@ -284,7 +285,18 @@ fn a_fix_too_close_for_the_planned_bank_is_reached_by_a_steeper_turn() {
                 let Some(Segment::Arc { radius_nm, .. }) = row.segments.first() else {
                     panic!("no turn: {row:?}");
                 };
-                assert!((radius_nm - pace.tight_nm()).abs() < 1e-9);
+                let [_, roomy_nm] = pace.radii_nm(ROOM_KT);
+                // Straight to the place it has room where the place leaves some.
+                let is_wide = 2.0 * roomy_nm * libm::sin(off_deg.to_radians()) < 1.45;
+                let direct_nm = if is_wide { roomy_nm } else { pace.tight_nm() };
+                let is = |nm: f64| (radius_nm - nm).abs() < 1e-9;
+                match leg.path() {
+                    Path::Direct => assert!(is(direct_nm), "{off_deg}: {radius_nm}"),
+                    _ => assert!(
+                        is(roomy_nm) || is(pace.tight_nm()),
+                        "{off_deg}: {radius_nm}"
+                    ),
+                }
             }
         }
     }
@@ -317,14 +329,14 @@ fn a_fix_too_close_for_any_turn_is_reached_the_other_way_round() {
             let row = drawn(&leg, None, &begin, &pace).expect("a line");
             let (gap, kink) = breaks(&begin, &row.segments);
             assert!(gap < 1e-6 && kink < 0.1, "{gap} {kink}");
-            // Away from it by one turn at the planned bank, and straight over it.
+            // Away from it by one turn as wide as any, and straight over it.
             assert_eq!(row.segments.len(), 2, "{row:?}");
             let turned = row.segments[0].turned_deg() * -off_deg.signum();
             assert!((270.0..345.0).contains(&turned), "{off_deg}: {turned}");
             let Segment::Arc { radius_nm, .. } = row.segments[0] else {
                 panic!("no turn: {row:?}");
             };
-            assert!((radius_nm - pace.radius_nm()).abs() < 1e-9);
+            assert!((radius_nm - pace.planned_nm()).abs() < 1e-9);
             assert!(!row.open && row.next.at.distance_nm(to) < 1e-6);
         }
     }
@@ -384,7 +396,14 @@ fn a_corner_with_little_room_is_cut_more_steeply() {
         let Segment::Arc { radius_nm, .. } = turning else {
             panic!("not an arc: {turning:?}");
         };
-        assert!((radius_nm - pace.tight_nm()).abs() < 1e-9);
+        // Before the fix there is some room to spare. Behind it the turn at the end of the leg
+        // needs what there is.
+        let wanted_nm = if before_nm < behind_nm {
+            pace.radii_nm(ROOM_KT)[1]
+        } else {
+            pace.tight_nm()
+        };
+        assert!((radius_nm - wanted_nm).abs() < 1e-9);
     }
 }
 

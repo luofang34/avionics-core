@@ -14,6 +14,13 @@ const KT2_PER_NM: f64 = 68_624.4;
 const MOST_RATE_DEG_S: f64 = 3.0;
 /// Turns are planned for at least this bank, degrees: without any they would have no end.
 const LEAST_BANK_DEG: f64 = 3.0;
+/// The bank of a turn is counted for this much more speed than there is, and the turn is planned
+/// again once the speed has changed by as much, knots.
+///
+/// Whoever flies the line banks as far as it takes at the speed there is. Without the room a turn
+/// that is not planned again yet would ask for more bank than planned, and with less of it the
+/// line would move in every gust.
+pub(super) const ROOM_KT: f64 = 5.0;
 
 /// The bank of a turn with `radius_nm` at `kt` over the ground, degrees.
 #[must_use]
@@ -65,28 +72,61 @@ pub struct Pace {
 }
 
 impl Pace {
-    /// Radius of its turns, nautical miles.
+    /// Radius of its turns at the speed there is, nautical miles.
     ///
     /// Counted with the wind behind, where a turn is widest over the ground, so that no part
     /// of a turn asks for more bank than planned.
     #[must_use]
     pub fn radius_nm(&self) -> f64 {
-        let kt = self.airspeed_kt + self.wind.kt;
-        let by_rate = kt / 3_600.0 / MOST_RATE_DEG_S.to_radians();
-        self.banked_nm(self.turning.bank_deg).max(by_rate)
+        self.wide_nm(0.0)
+    }
+
+    /// Radius that the turns of a line are planned with where there is room for it, nautical
+    /// miles: that of [`Self::radius_nm`], or the wider one that keeps to the planned bank when
+    /// the aircraft gets a little faster before the line is drawn again.
+    #[must_use]
+    pub fn planned_nm(&self) -> f64 {
+        self.wide_nm(ROOM_KT)
     }
 
     /// Radius of a turn where one of [`Self::radius_nm`] has no room, nautical miles.
     #[must_use]
     pub fn tight_nm(&self) -> f64 {
-        self.banked_nm(self.turning.steep_deg).min(self.radius_nm())
+        self.steep_nm(0.0)
     }
 
-    /// Radius at `bank_deg`, or at what the limit leaves of it.
-    fn banked_nm(&self, bank_deg: f64) -> f64 {
+    /// The radii that a line is drawn with for an aircraft that is `more_kt` faster, nautical
+    /// miles: the usual one, and the one for a turn where that has no room.
+    pub(super) fn radii_nm(&self, more_kt: f64) -> [f64; 2] {
+        [self.wide_nm(more_kt), self.steep_nm(more_kt)]
+    }
+
+    /// How long before a fix the turn there begins at most, nautical miles.
+    pub(super) fn longest_lead_nm(&self) -> f64 {
+        let half_deg = (self.turning.most_deg / 2.0).clamp(0.0, 89.0);
+        (self.radius_nm() * tan(half_deg.to_radians())).min(self.turning.most_nm)
+    }
+
+    /// Radius at the planned bank while the aircraft is `more_kt` faster, but no smaller than the
+    /// fastest turn allows at the speed there is.
+    fn wide_nm(&self, more_kt: f64) -> f64 {
+        let kt = self.airspeed_kt + self.wind.kt;
+        let by_rate = kt / 3_600.0 / MOST_RATE_DEG_S.to_radians();
+        self.banked_nm(self.turning.bank_deg, more_kt).max(by_rate)
+    }
+
+    /// The same at the steeper bank.
+    fn steep_nm(&self, more_kt: f64) -> f64 {
+        let steep_nm = self.banked_nm(self.turning.steep_deg, more_kt);
+        steep_nm.min(self.wide_nm(more_kt))
+    }
+
+    /// Radius at `bank_deg`, or at what the limit leaves of it, while the aircraft is `more_kt`
+    /// faster.
+    fn banked_nm(&self, bank_deg: f64, more_kt: f64) -> f64 {
         let left_deg = (self.limit_deg - self.turning.margin_deg).max(LEAST_BANK_DEG);
         let bank_deg = bank_deg.min(left_deg);
-        let kt = self.airspeed_kt + self.wind.kt;
+        let kt = self.airspeed_kt + self.wind.kt + more_kt;
         kt * kt / (KT2_PER_NM * tan(bank_deg.to_radians()))
     }
 

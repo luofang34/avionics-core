@@ -19,6 +19,7 @@ mod pace;
 mod pen;
 mod plane;
 mod reversal;
+mod room;
 mod row;
 mod segment;
 mod sound;
