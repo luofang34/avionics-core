@@ -2,14 +2,20 @@
 // Copyright (C) 2026 Fang Luo
 //! Envelope protection: the servos push back when the pilot flies past its limits.
 
-use alloc::collections::VecDeque;
+use core::time::Duration;
 
+use avionics_base::time::STEP;
+use libm::round;
 use serde::{Deserialize, Serialize};
 
 use super::limits::AutopilotLimits;
 
 use super::laws::{AirState, State};
 use super::{Afcs, Situation};
+
+mod window;
+
+use window::Window;
 
 /// Protection arms above this height over the ground, feet.
 const ARM_ABOVE_FT: f64 = 500.0;
@@ -19,10 +25,11 @@ const DISARM_BELOW_FT: f64 = 200.0;
 const LEVEL_ABOVE_FT: f64 = 2_000.0;
 /// The autopilot no longer levels the aircraft below this height, feet.
 const LEVEL_BELOW_FT: f64 = 1_500.0;
-/// Seconds of pushing within the window that engage the autopilot.
-const LEVEL_AFTER_S: f64 = 10.0;
-/// The window, seconds.
-const WINDOW_S: f64 = 20.0;
+/// How long the servos push in all, within the window, before the autopilot is engaged.
+const LEVEL_AFTER: Duration = Duration::from_secs(10);
+/// The window.
+const WINDOW: Duration = Duration::from_secs(20);
+const _: () = assert!(WINDOW.as_micros() <= window::LONGEST.as_micros());
 /// The force changes over this much either side of a pitch limit, degrees.
 const PITCH_MARGIN_DEG: f64 = 5.0;
 /// The force changes over this much either side of a speed limit, knots.
@@ -84,8 +91,7 @@ pub struct EnvelopeProtection {
     push: EnvelopePush,
     may_level: bool,
     held_s: f64,
-    /// Lengths of the steps in the window and whether each was spent pushing.
-    window: VecDeque<(f32, bool)>,
+    window: Window,
 }
 
 impl Default for EnvelopeProtection {
@@ -96,7 +102,7 @@ impl Default for EnvelopeProtection {
             push: EnvelopePush::default(),
             may_level: false,
             held_s: 0.0,
-            window: VecDeque::new(),
+            window: Window::default(),
         }
     }
 }
@@ -134,21 +140,14 @@ impl EnvelopeProtection {
         }
     }
 
-    /// Seconds of the last twenty spent pushing, after a step of `dt_s`. A step in which no
-    /// time passes is not kept: nothing would ever push it out of the window again.
-    fn pushed_s(&mut self, dt_s: f64) -> f64 {
-        if dt_s > 0.0 {
-            self.window.push_back((dt_s as f32, self.push.active()));
+    /// How long the servos have pushed within the window, after `dt_s` seconds. They count in
+    /// steps of [`STEP`]: a look in which no time passes is none.
+    fn pushed(&mut self, dt_s: f64) -> Duration {
+        let steps = round(dt_s / STEP.as_secs_f64()) as u32;
+        for _ in 0..steps {
+            self.window.step(self.push.active());
         }
-        let mut total: f64 = self.window.iter().map(|(step, _)| f64::from(*step)).sum();
-        while total > WINDOW_S {
-            let Some((step, _)) = self.window.pop_front() else {
-                break;
-            };
-            total -= f64::from(step);
-        }
-        let pushing = self.window.iter().filter(|(_, pushing)| *pushing);
-        pushing.map(|(step, _)| f64::from(*step)).sum()
+        self.window.pushed(WINDOW)
     }
 }
 
@@ -220,7 +219,7 @@ impl Afcs {
             roll: push_roll(limits, state, was.roll),
             pitch: push_pitch(limits, state, air, low_speed, was.pitch),
         };
-        let levels = guard.pushed_s(dt_s) >= LEVEL_AFTER_S && guard.may_level;
+        let levels = guard.pushed(dt_s) >= LEVEL_AFTER && guard.may_level;
         if levels && self.level(situation, state).is_ok() {
             self.protection.push = EnvelopePush::default();
             self.protection.window.clear();
