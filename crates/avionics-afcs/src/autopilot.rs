@@ -20,6 +20,7 @@ mod reversion;
 mod seen;
 mod situation;
 mod speeds;
+mod turns;
 
 pub use decide::Change;
 pub use laws::{BANKED_IN_S, plan_bank_deg, plan_turn_deg};

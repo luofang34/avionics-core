@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 mod alerts;
 mod altitudes;
+mod banks;
 mod flight;
 mod flights;
 mod given;

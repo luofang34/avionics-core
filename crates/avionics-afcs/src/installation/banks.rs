@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 
 /// The steepest bank of a turn. It is never more than [`BankLimits::greatest_deg`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -90,11 +90,5 @@ impl BankLimits {
                 ["banks.by_navigator_deg", most],
             ),
         ]
-    }
-
-    pub(super) fn missing(&self) -> [Asked; 1] {
-        let turns = [self.to_heading, self.onto_course, self.along_course];
-        let own = turns.iter().any(|bank| *bank != TurnBank::StandardRate);
-        [(own, MissingRule::BankOfTurns)]
     }
 }

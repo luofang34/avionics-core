@@ -25,6 +25,7 @@ const EAST_DEG: f64 = 90.0;
 const VARIATION_DEG: f64 = -10.0;
 pub(in crate::autopilot::tests) const MAGNETIC_EAST_DEG: f64 = 100.0;
 const LEVEL_FT: f64 = 3_000.0;
+pub(in crate::autopilot::tests) const TRUE_AIRSPEED_KT: f64 = 105.0;
 
 /// What a unit says that has measured `value`.
 fn reads<Q: Quantity>(value: f64) -> Reading<Q> {
@@ -48,6 +49,37 @@ pub(in crate::autopilot::tests) fn heads_to(inputs: &mut Inputs, magnetic_deg: f
     inputs.heading = heads(wrap_360(magnetic_deg));
 }
 
+/// Sets how far the aircraft is banked, which way it flies in still air, and how fast.
+pub(in crate::autopilot::tests) fn turns(
+    inputs: &mut Inputs,
+    [bank_deg, true_deg]: [f64; 2],
+    speed_kt: f64,
+) {
+    let attitude = Attitude {
+        pitch: reads(2.0),
+        bank: reads(bank_deg),
+        ..Attitude::default()
+    };
+    let track = Track {
+        true_track: reads(true_deg),
+        ground_speed: reads(speed_kt),
+    };
+    let worked_out = WorkedOut {
+        altitude: reads(LEVEL_FT),
+        true_airspeed: reads(speed_kt),
+        acceleration: reads(0.0),
+    };
+    inputs.attitude = says(UnitKind::Attitude, attitude);
+    inputs.heading = heads(magnetic_deg(true_deg));
+    inputs.worked_out = says(UnitKind::AirData, worked_out);
+    inputs.ground = says(UnitKind::SatelliteReceiver, track);
+}
+
+/// The true direction `true_deg` as the compass has it.
+pub(in crate::autopilot::tests) fn magnetic_deg(true_deg: f64) -> f64 {
+    wrap_360(true_deg - VARIATION_DEG)
+}
+
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
     airs(inputs, [altitude_ft, vs_fpm], 100.0);
@@ -66,7 +98,7 @@ pub(in crate::autopilot::tests) fn airs(
     };
     let worked_out = WorkedOut {
         altitude: reads(altitude_ft),
-        true_airspeed: reads(105.0),
+        true_airspeed: reads(TRUE_AIRSPEED_KT),
         acceleration: reads(0.0),
     };
     inputs.air = says(UnitKind::AirData, air);

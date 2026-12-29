@@ -37,7 +37,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::VorApproach,
         MissingRule::SteeringByHand,
         MissingRule::PresentAirspeedOnGround,
-        MissingRule::BankOfTurns,
         MissingRule::CourseNearOnly,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,
@@ -78,6 +77,8 @@ fn other_numbers_in_a_written_rule_pass() {
         of.ranges.vertical_speed_fpm.greatest = 1_500.0;
         of.ranges.airspeed_kt.least = 70.0;
         of.banks.greatest_deg = 25.0;
+        of.banks.to_heading = TurnBank::Most(20.0);
+        of.banks.along_course = TurnBank::Most(10.0);
         of.steepest.bank_deg = 60.0;
         of.rules.go_around.pitch_deg = 8.0;
     });
@@ -155,13 +156,7 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 17] = [
-        (MissingRule::BankOfTurns, |of| {
-            of.banks.along_course = TurnBank::Most(10.0);
-        }),
-        (MissingRule::BankOfTurns, |of| {
-            of.banks.to_heading = TurnBank::Most(20.0);
-        }),
+    let asked: [(MissingRule, contradictions::Change); 15] = [
         (MissingRule::RadialEndsWithSignal, |of| {
             of.rules.radial_ends_with_signal = true;
         }),

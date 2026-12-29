@@ -12,6 +12,7 @@ use super::laws::{AirState, BANK_PER_DEG, ROLL_RATE_DPS, SLOWEST_KT, State};
 use super::reversion::course_of;
 use super::{Autopilot, Situation};
 use crate::inputs::Guide;
+use crate::installation::TurnBank;
 use crate::modes::{FRONT_COURSE_WITHIN_DEG, HOLDS_WITHIN_FT, Lateral, Vertical};
 
 /// Half of full scale: one dot.
@@ -27,8 +28,6 @@ const THERE_FT: f64 = 20.0;
 const LEFT_FT: f64 = 30.0;
 /// Seconds before reaching an altitude its capture starts.
 const CAPTURE_LEAD_S: f64 = 10.0;
-/// A turn at the standard rate goes round in two minutes, degrees a second.
-const STANDARD_RATE_DPS: f64 = 3.0;
 /// What an aircraft lags behind the bank it is commanded, seconds. Assumed: nothing tells it.
 const BANK_LAG_S: f64 = 0.7;
 
@@ -98,9 +97,10 @@ impl Autopilot {
             Lateral::BackCourse => shown.course_deg + 180.0,
             _ => shown.course_deg,
         };
+        let turn = situation.of.banks.onto_course;
         let turn_room = shown
             .beside_nm
-            .is_some_and(|beside| beside.abs() < turn_width_nm(state, course_deg));
+            .is_some_and(|beside| beside.abs() < turn_width_nm(state, course_deg, turn));
         if within_a_dot(situation) || turn_room {
             self.capture_as_lateral(mode);
         }
@@ -255,7 +255,7 @@ pub(super) fn within_a_dot(situation: &Situation<'_>) -> bool {
 /// Distance from a course at which the turn onto it has to begin, nautical miles, so that the
 /// aircraft comes out of it on the course: the way it is carried toward the course while the
 /// bank comes about, in the turn itself, and while the law takes the bank off again.
-fn turn_width_nm(state: &State, course_deg: f64) -> f64 {
+fn turn_width_nm(state: &State, course_deg: f64, turn_bank: TurnBank) -> f64 {
     let Some(track) = state.track_deg.or(state.heading_deg) else {
         return 0.0;
     };
@@ -280,15 +280,15 @@ fn turn_width_nm(state: &State, course_deg: f64) -> f64 {
     if from <= to {
         return 0.0;
     }
-    let rate = STANDARD_RATE_DPS.to_radians();
+    let rate = turn_bank.rate_dps(state.true_airspeed_kt()).to_radians();
     let turning_s = (from - to) / rate;
     let circle_kt_s = tas_kt / rate * (cos(to) - cos(from));
     // The bank comes about evenly, so half of that time is lost, and the aircraft lags behind.
-    let standard_deg = state.standard_rate_deg();
-    let missing_deg = (standard_deg.copysign(to_turn) - state.roll_deg).abs();
+    let bank_deg = turn_bank.bank_deg(state.true_airspeed_kt());
+    let missing_deg = (bank_deg.copysign(to_turn) - state.roll_deg).abs();
     let banking_s = missing_deg / ROLL_RATE_DPS / 2.0 + BANK_LAG_S;
     // The law takes the bank off over the last degrees, in proportion to them.
-    let last = (standard_deg / BANK_PER_DEG).to_radians().min(turn);
+    let last = (bank_deg / BANK_PER_DEG).to_radians().min(turn);
     let levelling_s = last * last / 2.0 / rate;
     let kt_s = circle_kt_s + drift_kt * turning_s + closing_kt * banking_s + speed_kt * levelling_s;
     kt_s / 3_600.0

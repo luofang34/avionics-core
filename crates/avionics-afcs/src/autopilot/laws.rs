@@ -4,9 +4,10 @@
 
 use avionics_base::earth::{FEET_PER_NM, wrap_180, wrap_360};
 use avionics_base::legs::{Side, turn_bank_deg};
-use libm::{asin, atan, exp, tan};
+use libm::{asin, exp, tan};
 use serde::{Deserialize, Serialize};
 
+use super::turns::Settled;
 use super::{Autopilot, Situation};
 use crate::demand::Commands;
 use crate::inputs::{Given, Steering};
@@ -104,15 +105,10 @@ impl State {
         self.pitch_deg.abs() <= steepest.pitch_deg && self.roll_deg.abs() <= steepest.bank_deg
     }
 
-    /// Bank of a standard-rate turn, degrees.
-    pub(super) fn standard_rate_deg(&self) -> f64 {
-        standard_rate_deg(self.air.map_or(self.speed_kt(), |air| air.tas_kt))
+    /// The true airspeed, or the speed over the ground while the air data do not give one.
+    pub(super) fn true_airspeed_kt(&self) -> f64 {
+        self.air.map_or(self.speed_kt(), |air| air.tas_kt)
     }
-}
-
-/// Bank of a standard-rate turn at the true airspeed `tas_kt`, degrees.
-fn standard_rate_deg(tas_kt: f64) -> f64 {
-    atan(0.002_746 * tas_kt.max(SLOWEST_KT)).to_degrees()
 }
 
 /// The steepest bank a plan is followed at, degrees, at `true_airspeed_kt`. The director goes no
@@ -121,7 +117,7 @@ fn standard_rate_deg(tas_kt: f64) -> f64 {
 #[must_use]
 pub fn plan_bank_deg(true_airspeed_kt: f64, steers_by_bank: bool, banks: &BankLimits) -> f64 {
     let by_navigator = banks.by_navigator_deg.filter(|_| steers_by_bank);
-    let most_deg = by_navigator.unwrap_or_else(|| standard_rate_deg(true_airspeed_kt));
+    let most_deg = by_navigator.unwrap_or_else(|| banks.onto_course.bank_deg(true_airspeed_kt));
     most_deg.min(banks.greatest_deg)
 }
 
@@ -145,6 +141,8 @@ pub(super) struct Laws {
     pitch_deg: Option<f64>,
     last: Option<Commands>,
     beam: Option<Beam>,
+    /// The course that is followed, once the aircraft has come onto it.
+    pub(super) settled: Option<Settled>,
 }
 
 /// The line of a localizer as it is flown: along the front course, or the other way.
@@ -175,6 +173,7 @@ impl Laws {
     pub(super) fn rest(&mut self, state: &State) {
         self.last = None;
         self.beam = None;
+        self.settled = None;
         self.incidence_deg = state
             .air
             .map(|air| state.pitch_deg - air.climb_deg(air.vs_fpm));
@@ -284,30 +283,34 @@ impl Autopilot {
         heading_turn_deg: f64,
         dt_s: f64,
     ) -> f64 {
-        let standard = state.standard_rate_deg();
         let front = situation.course.map(|course| Line {
             course_deg: course.course_deg,
             across_nm: course.beside_nm,
             antenna_nm: course.station_nm,
         });
-        // Forgotten unless a localizer is still followed.
+        // Forgotten unless a localizer, or a course, is still followed.
         let known = self.laws.beam.take();
+        let settled = self.laws.settled.take();
         match (self.lateral, front) {
             (Lateral::Roll, _) => self.reference.roll_deg,
             (Lateral::Heading | Lateral::Track, _) => {
-                (heading_turn_deg * BANK_PER_DEG).clamp(-standard, standard)
+                let most = situation.of.banks.to_heading;
+                let most = most.bank_deg(state.true_airspeed_kt());
+                (heading_turn_deg * BANK_PER_DEG).clamp(-most, most)
             }
             (Lateral::Gps, _) => {
-                // Height is lost with every second on the way round to the airport.
-                let gliding = self.vertical == Vertical::Glide;
-                follow_plan(situation, state, gliding).unwrap_or(0.0)
+                let most = self.plan_limit_deg((situation, state), settled);
+                follow_plan(situation, state, most).unwrap_or(0.0)
             }
             (Lateral::Vor | Lateral::VorApproach, Some(radial)) => {
-                let across_nm = radial.across_nm.unwrap_or(0.0);
-                course_bank(state, radial.course_deg, across_nm).clamp(-standard, standard)
+                let course = (radial.course_deg, radial.across_nm.unwrap_or(0.0));
+                let most = self.course_limit_deg((situation, state), course, settled);
+                course_bank(state, course.0, course.1).clamp(-most, most)
             }
             (Lateral::Localizer, Some(front)) => {
-                self.laws.along_beam(state, front, known, standard, dt_s)
+                let course = (front.course_deg, front.across_nm.unwrap_or(0.0));
+                let most = self.course_limit_deg((situation, state), course, settled);
+                self.laws.along_beam(state, front, known, most, dt_s)
             }
             (Lateral::BackCourse, Some(front)) => {
                 let back = Line {
@@ -315,7 +318,9 @@ impl Autopilot {
                     across_nm: front.across_nm.map(|across| -across),
                     ..front
                 };
-                self.laws.along_beam(state, back, known, standard, dt_s)
+                let course = (back.course_deg, back.across_nm.unwrap_or(0.0));
+                let most = self.course_limit_deg((situation, state), course, settled);
+                self.laws.along_beam(state, back, known, most, dt_s)
             }
             // The wings are level in the other modes, and where there is no course to follow.
             _ => 0.0,
@@ -369,9 +374,8 @@ impl Autopilot {
     }
 }
 
-/// Bank that follows the plan while it gives guidance, as steep as the aircraft may when
-/// `hurried`.
-fn follow_plan(situation: &Situation<'_>, state: &State, hurried: bool) -> Option<f64> {
+/// Bank of up to `limit_deg` that follows the plan while it gives guidance.
+fn follow_plan(situation: &Situation<'_>, state: &State, limit_deg: f64) -> Option<f64> {
     let plan = &situation.plan;
     let (course_deg, beside_nm, bend_nm) = match plan.steering? {
         Steering::Line {
@@ -382,22 +386,16 @@ fn follow_plan(situation: &Situation<'_>, state: &State, hurried: bool) -> Optio
         Steering::Heading { heading_deg, side } => {
             let to_deg = situation.magnetic_deg(heading_deg)?;
             let turn = state.heading_deg.map(|now| turn_deg(now, to_deg, side));
-            let standard = state.standard_rate_deg();
-            return Some((turn.unwrap_or(0.0) * BANK_PER_DEG).clamp(-standard, standard));
+            let most = situation.of.banks.onto_course;
+            let most = most.bank_deg(state.true_airspeed_kt());
+            return Some((turn.unwrap_or(0.0) * BANK_PER_DEG).clamp(-most, most));
         }
-    };
-    let banks = &situation.of.banks;
-    let limit = if hurried {
-        banks.greatest_deg
-    } else {
-        let true_airspeed_kt = state.air.map_or(state.speed_kt(), |air| air.tas_kt);
-        plan_bank_deg(true_airspeed_kt, plan.steers_by_bank, banks)
     };
     // The bank of its bend, and what brings the aircraft back to it.
     let round = bend_nm.map_or(0.0, |radius_nm| turn_bank_deg(state.speed_kt(), radius_nm));
     let line = situation.magnetic_deg(course_deg)?;
     let bank = round + course_bank(state, line, beside_nm);
-    Some(bank.clamp(-limit, limit))
+    Some(bank.clamp(-limit_deg, limit_deg))
 }
 
 /// How far to turn from the heading `now` to the heading `to_deg`, degrees, positive to the
@@ -417,13 +415,16 @@ fn turn_deg(now: f64, to_deg: f64, side: Option<Side>) -> f64 {
 pub fn plan_turn_deg(given: &Given<'_>, of: &CheckedInstallation) -> Option<f64> {
     let controller = given.inputs.units.autopilot;
     let situation = Situation::read(given.inputs, given.now, controller, of.get());
-    let bank_deg = follow_plan(&situation, &situation.state()?, false)?;
+    let state = situation.state()?;
+    let steers_by_bank = situation.plan.steers_by_bank;
+    let most_deg = plan_bank_deg(state.true_airspeed_kt(), steers_by_bank, &of.get().banks);
+    let bank_deg = follow_plan(&situation, &state, most_deg)?;
     Some(bank_deg / BANK_PER_DEG)
 }
 
 /// Bank that closes on and then follows a magnetic course the aircraft is `across_nm` to
 /// the right of.
-fn course_bank(state: &State, course_deg: f64, across_nm: f64) -> f64 {
+pub(super) fn course_bank(state: &State, course_deg: f64, across_nm: f64) -> f64 {
     let Some(track) = state.track_deg.or(state.heading_deg) else {
         return 0.0;
     };

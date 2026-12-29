@@ -37,8 +37,6 @@ pub enum MissingRule {
     /// The present airspeed for the airspeed key on the ground
     /// ([`AirspeedOnGround::Present`](super::AirspeedOnGround::Present)).
     PresentAirspeedOnGround,
-    /// A turn that is not one of the standard rate ([`TurnBank::Most`](super::TurnBank::Most)).
-    BankOfTurns,
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,
