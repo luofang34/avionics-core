@@ -172,8 +172,10 @@ impl Autopilot {
         let controller = self.controller(inputs);
         let situation = Situation::read(inputs, tick.now(), controller, of.get());
         let turn_deg = self.fly_on(tick, &situation);
-        let heading_turn_deg = turn_deg.filter(|_| self.is_sound());
-        if !self.is_sound() {
+        let is_sound = self.is_sound();
+        // Only a mode that follows the heading puts the turn into the commands.
+        let heading_turn_deg = turn_deg.filter(|turn_deg| is_sound && turn_deg.is_finite());
+        if !is_sound {
             self.fail();
         }
         self.look(&situation);
