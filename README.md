@@ -17,7 +17,7 @@ live in Sim3X and come over one by one.
 | `crates/avionics-plan` | The flight plan: its two ends, its procedures and its legs in the order they are flown, with courses and distances |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |
 | `crates/glass-instruments` | Parts of the flight instruments that decks share: ticks, rolling figures, tapes, the compass card and the turn, the cross over a lost value |
-| `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit, and what the crew selects to fly by |
+| `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit and how light it is, and what the crew selects to fly by |
 | `crates/cockpit-link` | The messages between a display unit and its screen in the cockpit of a simulator, as bytes; the names of the keys and knobs of a cockpit |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
