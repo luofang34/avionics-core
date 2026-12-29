@@ -13,6 +13,12 @@ avionics-base = { path = "../../crates/avionics-base" }
 flightbag-airports = { workspace = true }
 flightbag-core = { workspace = true }
 sha2 = { version = "0.11.1", default-features = false }
+thiserror = { version = "2", default-features = false }
+
+[dev-dependencies]
+avionics-base = { path = "../../crates/avionics-base", features = ["demo"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
 
 [lints]
 workspace = true

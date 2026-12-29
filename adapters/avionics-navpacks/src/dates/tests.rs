@@ -25,3 +25,24 @@ fn no_edition_begins_on_any_other_day() {
         assert_eq!(Dates::beginning(ymd), None);
     }
 }
+
+#[test]
+fn a_cycle_is_counted_from_the_first_of_its_year() {
+    let first_days = [
+        ([26, 1], "22-JAN-2026"),
+        ([26, 13], "24-DEC-2026"),
+        ([27, 1], "21-JAN-2027"),
+        // A year of fourteen, which begins with the first day of one.
+        ([43, 1], "01-JAN-2043"),
+        ([43, 14], "31-DEC-2043"),
+    ];
+    for (cycle, first) in first_days {
+        let dates = Dates::of_cycle(cycle).unwrap();
+        let edition = dates.edition("");
+        assert_eq!(edition.effective, first);
+        assert_eq!(edition.cycle, alloc::format!("{}{:02}", cycle[0], cycle[1]));
+    }
+    for none in [[26, 0], [26, 14], [26, 99], [99, u16::MAX]] {
+        assert_eq!(Dates::of_cycle(none), None, "{none:?}");
+    }
+}

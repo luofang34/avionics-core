@@ -18,9 +18,9 @@ use crate::earth::LatLon;
 
 use super::{
     Airport, AirportCriteria, AirportFrequency, AirportMark, Airspace, AirspaceId, AirwayLeg,
-    AirwayLevel, Count, Database, DirectoryEntry, Edition, Ended, Found, NavDbError, NavPoint,
-    NavaidMark, Obstacle, PathPoint, PointKind, ProcedureHead, ProcedureKind, ProcedureLeg,
-    StationFacts, Surface, SurfacePart, TerminalChart,
+    AirwayLevel, Count, Database, DirectoryEntry, Edition, Ended, FinalStation, Found, NavDbError,
+    NavPoint, NavaidMark, Obstacle, PathPoint, PointKind, ProcedureHead, ProcedureKind,
+    ProcedureLeg, StationFacts, Surface, SurfacePart, TerminalChart,
 };
 
 /// How far away the nearest airports may be, nautical miles.
@@ -277,6 +277,14 @@ pub trait NavDb {
     /// The path point of the approach `key` at `ident`. None: the database covers this and has
     /// none for that approach.
     fn path_point(&self, _ident: &str, _key: &str) -> Result<Option<PathPoint>, NavDbError> {
+        Err(NavDbError::Missing)
+    }
+
+    /// The radio station that the database names for the final course of the approach `key` at
+    /// `ident`. The legs do not name it, and [`ProcedureHead::aid`] can tell only one that they lead
+    /// over. None: the database covers this and names none, as for an approach that satellites
+    /// guide. [`NavDbError::Missing`]: it does not tell, so there can be one.
+    fn final_station(&self, _ident: &str, _key: &str) -> Result<Option<FinalStation>, NavDbError> {
         Err(NavDbError::Missing)
     }
 
