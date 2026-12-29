@@ -72,7 +72,8 @@ pub enum Key {
 /// What a deck tells of when it happens. None of it can be refused.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event {
-    /// The crew has chosen another source, or the plan of another navigator. What is read already
+    /// What is followed is another source: the crew has chosen it, or the deck goes on along the
+    /// plan of another navigator, as it may for a glide without the engine. What is read already
     /// has the new one.
     ///
     /// It is not told when the source changes itself to the localizer of an approach:
