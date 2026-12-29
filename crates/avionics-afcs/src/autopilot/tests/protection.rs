@@ -218,3 +218,27 @@ fn a_push_for_a_low_airspeed_begins_after_its_time() {
         }
     }
 }
+
+/// 190-02177-03_b, section 8.11: a low airspeed does not bring the levelling, and any other push
+/// does, also beside a low airspeed.
+#[test]
+fn a_push_for_a_low_airspeed_levels_only_where_the_installation_says_so() {
+    let not_when_slow = with(|rules| rules.level.counts_slow = false);
+    for (of, nose_deg, airspeed_kt, levels) in [
+        (FIRST, 2.0, 48.0, true),
+        (not_when_slow, 2.0, 48.0, false),
+        (not_when_slow, 22.0, 48.0, true),
+        (not_when_slow, 22.0, 90.0, true),
+        (not_when_slow, -17.0, 90.0, true),
+    ] {
+        let mut flight = Flight::of(of);
+        for _ in 0..600 {
+            if flight.shown().is_engaged {
+                break;
+            }
+            assert!(pushes_nose(&mut flight, nose_deg, airspeed_kt).is_some() || levels);
+        }
+        let case = (nose_deg, airspeed_kt);
+        assert_eq!(flight.shown().is_engaged, levels, "{case:?}");
+    }
+}

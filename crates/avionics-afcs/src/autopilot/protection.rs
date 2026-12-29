@@ -55,8 +55,12 @@ impl Guard {
         self.push
     }
 
-    const fn is_pushing(&self) -> bool {
-        self.push.roll.is_some() || self.push.pitch.is_some()
+    /// It pushes, and that can lead to the aircraft being levelled.
+    const fn counts(&self, rule: &LevelRule) -> bool {
+        let nose = &self.nose;
+        let is_only_slow = nose.high.is_none() && nose.low.is_none() && nose.fast.is_none();
+        let nose_counts = self.push.pitch.is_some() && (rule.counts_slow || !is_only_slow);
+        self.push.roll.is_some() || nose_counts
     }
 
     pub(super) fn release(&mut self) {
@@ -115,7 +119,7 @@ impl Guard {
     /// The servos have pushed for so long within the window, up to `tick`, that the aircraft is
     /// to be levelled.
     fn has_pushed_enough(&mut self, tick: &Tick, rule: &LevelRule) -> bool {
-        let pushes = self.is_pushing();
+        let pushes = self.counts(rule);
         self.window.step(tick, pushes);
         self.window.pushed(rule.within) >= rule.after && self.may_level
     }

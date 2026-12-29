@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 use crate::autopilot::LONGEST_WINDOW;
 
 /// A limit and the push at it. The push grows from nothing at `until` to its greatest at `full`,
@@ -240,9 +240,5 @@ impl Stability {
                 ],
             ),
         ]
-    }
-
-    pub(super) fn missing(&self) -> [Asked; 1] {
-        [(!self.level.counts_slow, MissingRule::LevelNotWhenSlow)]
     }
 }

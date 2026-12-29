@@ -27,9 +27,6 @@ pub enum MissingRule {
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,
-    /// Levelling the aircraft, but not for a push that a low airspeed brings
-    /// ([`counts_slow`](super::LevelRule::counts_slow)).
-    LevelNotWhenSlow,
     /// Telling what a servo has to hold ([`Effort`](super::Effort)).
     SustainedEffort,
     /// A trim that runs slower or faster by the airspeed
