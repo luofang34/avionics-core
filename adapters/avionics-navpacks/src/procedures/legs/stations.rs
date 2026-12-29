@@ -9,11 +9,14 @@ use avionics_base::memory::Ident;
 use avionics_base::navdata::{FinalStation, FinalStationKind};
 
 use super::Damaged;
-use super::columns::{between, text};
+use super::columns::{between, is_first_line, text};
 use super::places::Places;
 
 /// The station in the columns of `record`. None where they are blank.
 pub(super) fn named(record: &[u8], places: &Places) -> Result<Option<FinalStation>, Damaged> {
+    if !is_first_line(record) {
+        return Err(Damaged);
+    }
     let ident = text(record, 50, 54);
     if ident.is_empty() {
         return Ok(None);

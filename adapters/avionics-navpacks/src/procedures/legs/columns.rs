@@ -21,6 +21,11 @@ pub(super) fn filled<T>(
     read(columns).map(Some).ok_or(Damaged)
 }
 
+/// Whether the `record` of a leg says that it is the first of its lines, or the only one.
+pub(super) fn is_first_line(record: &[u8]) -> bool {
+    matches!(byte(record, 38), b'0' | b'1')
+}
+
 /// The columns of a line from `first` up to `end`, counted from zero.
 pub(super) fn between(line: &[u8], first: usize, end: usize) -> &[u8] {
     line.get(first..end).unwrap_or_default()

@@ -199,7 +199,8 @@ impl PublishedLegs {
         ident: &str,
     ) -> Result<Option<FinalStation>, Damaged> {
         let approach = ProcedureName::new(airport, ProcedureKind::Approach, ident);
-        let last = approach.and_then(|approach| self.missed_point(approach));
+        let last = approach.map_or(Ok(None), |approach| self.missed_point(approach));
+        let last = last.map_err(|_| Damaged)?;
         last.map_or(Ok(None), |last| stations::named(last, &self.places))
     }
 
@@ -250,7 +251,7 @@ impl PublishedLegs {
         if records().nth(MOST_PROCEDURE_LEGS).is_some() {
             return Err(name.too_long());
         }
-        let last = self.missed_point(name);
+        let last = self.missed_point(name)?;
         let before = iter::once(None).chain(records().map(Some));
         let legs = before.zip(records()).map(|(before, record)| {
             let variation_deg = holds::variation_deg(record, before, last, &self.places);
@@ -259,12 +260,29 @@ impl PublishedLegs {
         legs.collect()
     }
 
-    /// The record of the missed approach point, where the final course leads to.
-    fn missed_point(&self, name: ProcedureName) -> Option<&[u8]> {
-        let mut core = self.records_of(name).filter(|record| {
-            name.kind() == ProcedureKind::Approach && phase_of(name.part, record) == COMMON_PHASE
-        });
-        core.find(|record| byte(record, 42) == b'M')
+    /// The record of the missed approach point, where the final course leads to. None where `name` is
+    /// of no approach, or of one without a final segment.
+    ///
+    /// A final segment has one. Without it nobody would be told where the approach ends, so that one
+    /// whose mark is lost is an error.
+    fn missed_point(&self, name: ProcedureName) -> Result<Option<&[u8]>, ProcedureError> {
+        let is_approach = name.kind() == ProcedureKind::Approach;
+        let core = || {
+            self.records_of(name)
+                .filter(|record| is_approach && phase_of(name.part, record) == COMMON_PHASE)
+        };
+        let mut marked = core().filter(|record| byte(record, 42) == b'M');
+        let first = marked.next();
+        let more = marked.count();
+        match first {
+            Some(last) if more == 0 => Ok(Some(last)),
+            None if core().next().is_none() => Ok(None),
+            _ => Err(ProcedureError::MissedPoint {
+                airport: shown(&name.airport),
+                procedure: shown(&name.ident),
+                found: more.saturating_add(usize::from(first.is_some())),
+            }),
+        }
     }
 
     fn records_of(&self, name: ProcedureName) -> impl Iterator<Item = &[u8]> {
@@ -339,14 +357,15 @@ impl ProcedureName {
     }
 }
 
-/// The procedure a line has a leg of. A leg can have further lines, which say nothing of
-/// how it is flown.
+/// The procedure a line has a leg of. A leg can have a second line, which says nothing of how it is
+/// flown. One that does not say which line it is can be that of a leg: it is taken as one, which
+/// nobody can read.
 fn procedure_name(line: &[u8]) -> Option<ProcedureName> {
     let part = byte(line, 12);
     let is_leg = byte(line, 0) == b'S'
         && matches!(byte(line, 4), b'P' | b'H')
         && matches!(part, b'D'..=b'F')
-        && matches!(byte(line, 38), b'0' | b'1');
+        && byte(line, 38) != b'2';
     ProcedureName::in_line(line, part).filter(|_| is_leg)
 }
 

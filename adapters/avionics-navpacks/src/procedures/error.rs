@@ -64,6 +64,16 @@ pub enum ProcedureError {
         /// The most there can be.
         most: usize,
     },
+    /// The final segment of an approach does not say where it ends.
+    #[error("{procedure} at {airport} has {found} missed approach points, and not one")]
+    MissedPoint {
+        /// The airport.
+        airport: String,
+        /// The procedure.
+        procedure: String,
+        /// How many it has.
+        found: usize,
+    },
     /// A published leg cannot be made out.
     #[error("leg {sequence} of {procedure} at {airport} is not readable")]
     Leg {

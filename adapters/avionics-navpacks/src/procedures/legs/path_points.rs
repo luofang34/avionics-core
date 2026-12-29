@@ -73,11 +73,13 @@ impl PathPoints {
         })
     }
 
-    /// That of `approach`, where the file has both of its lines.
+    /// That of `approach`. It has two lines, and one that stands alone has lost the other.
     pub(super) fn of(&self, approach: ProcedureName) -> Result<Option<PathPoint>, Damaged> {
         let elevation_ft = self.elevations_ft.get(&approach);
-        let Some((path, elevation_ft)) = self.paths.get(&approach).zip(elevation_ft) else {
-            return Ok(None);
+        let (path, elevation_ft) = match (self.paths.get(&approach), elevation_ft) {
+            (Some(path), Some(elevation_ft)) => (path, elevation_ft),
+            (None, None) => return Ok(None),
+            _ => return Err(Damaged),
         };
         let (path, elevation_ft) = ((*path)?, (*elevation_ft)?);
         Ok(Some(PathPoint {

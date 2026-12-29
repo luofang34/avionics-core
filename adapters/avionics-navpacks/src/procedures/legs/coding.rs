@@ -93,6 +93,12 @@ pub(super) fn published(
     })?;
     let is_kind = |kind: &[u8]| kind.first()?.is_ascii_alphanumeric().then_some(());
     column(record, "kind of route", 19, 1, is_kind)?;
+    if !columns::is_first_line(record) {
+        return Err(LegProblem::Column {
+            what: "number of its line",
+            columns: shown(columns::between(record, 38, 39)),
+        });
+    }
     let [over, begins, role] = uses(record)?;
     let row = Row {
         record,

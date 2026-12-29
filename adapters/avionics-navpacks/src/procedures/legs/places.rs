@@ -82,9 +82,11 @@ impl Places {
         self.place(line, kind, section);
     }
 
-    /// Only the first line of a place, marked 0 or 1, has its position.
+    /// Only the first line of a place, marked 0 or 1, has its position. One that does not say which
+    /// line it is can be the first, and nobody can read it.
     fn place(&mut self, line: &[u8], kind: Kind, section: [u8; 2]) -> Option<()> {
-        if !matches!(byte(line, 21), b'0' | b'1') {
+        let is_first = matches!(byte(line, 21), b'0' | b'1');
+        if byte(line, 21) == b'2' {
             return None;
         }
         let airport = line.get(6..10)?.try_into().ok()?;
@@ -96,6 +98,7 @@ impl Places {
         };
         let facts = facts(line, kind);
         let at = match (&facts, kind) {
+            _ if !is_first => Err(Damaged),
             // A leg by a localizer needs only its place. Whoever asks for its frequency finds that
             // it has no facts.
             (Ok(_), _) | (Err(_), Kind::Localizer) => position_at(line, 32),
