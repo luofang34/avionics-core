@@ -42,8 +42,20 @@ struct Told {
 }
 
 impl Localizers {
+    /// Those that `lines` tell of.
+    pub(super) fn of<'a>(lines: impl Iterator<Item = &'a [u8]>) -> Self {
+        let mut localizers = Self::default();
+        for line in lines {
+            localizers.take(line);
+        }
+        for known in localizers.of_airports.values_mut() {
+            known.sort_by(|one, other| one.order().cmp(&other.order()));
+        }
+        localizers
+    }
+
     /// Takes in a line, if it is one of a localizer.
-    pub(super) fn take(&mut self, line: &[u8]) {
+    fn take(&mut self, line: &[u8]) {
         let is_localizer = byte(line, 0) == b'S'
             && byte(line, 4) == b'P'
             && byte(line, 5) == b' '
@@ -53,9 +65,7 @@ impl Localizers {
             return;
         };
         let airport = text(line, 6, 10).to_owned();
-        let known = self.of_airports.entry(airport).or_default();
-        let place = known.partition_point(|other| other.order() <= localizer.order());
-        known.insert(place, localizer);
+        self.of_airports.entry(airport).or_default().push(localizer);
     }
 
     /// Lends those of `airport` as frequencies.
@@ -65,7 +75,9 @@ impl Localizers {
         take: impl FnOnce(&[AirportFrequency<'_>]) -> T,
     ) -> T {
         let all = self.of_airports.get(airport).map_or(&[][..], Vec::as_slice);
-        let told: Vec<_> = all.iter().map(|one| one.told(all)).collect();
+        let of_ends = all.chunk_by(|one, other| one.end == other.end);
+        let told = of_ends.flat_map(|same| same.iter().map(|one| one.told(same.len())));
+        let told: Vec<_> = told.collect();
         let notes: Vec<Vec<&str>> = told
             .iter()
             .map(|told| told.notes.iter().map(String::as_str).collect())
@@ -115,11 +127,11 @@ impl Localizer {
     }
 
     /// An approach finds its localizer by the runway that the service ends with. Where two lead to
-    /// one runway, that would be the wrong one for some, so theirs end with their identifiers.
-    fn told(&self, all: &[Self]) -> Told {
+    /// one runway, that would be the wrong one for some, so theirs end with their identifiers:
+    /// `of_end` is how many do.
+    fn told(&self, of_end: usize) -> Told {
         let (what, category) = self.kind();
         let end = &self.end;
-        let of_end = all.iter().filter(|other| other.end == *end).count();
         let course = self
             .course_deg
             .map(|deg| format!("Course: {deg:03.0}\u{b0}"));

@@ -53,7 +53,8 @@ impl Head<'_> {
 
 /// The procedures of `airport`: departures, arrivals, then approaches, each by title and runway.
 /// Behind them how many there are that nobody can choose: approaches without a final segment, and
-/// departures and arrivals for each runway that the file does not have.
+/// departures and arrivals for each runway that the file does not have. One with too many branches is
+/// left out as a whole.
 pub(super) fn of_airport<'a>(
     published: &'a PublishedLegs,
     airport: &str,
@@ -61,7 +62,10 @@ pub(super) fn of_airport<'a>(
     let mut heads = Vec::new();
     let mut lost: usize = 0;
     for name in published.of_airport(airport) {
-        let branches = published.branches(name);
+        let Some(branches) = published.branches(name) else {
+            lost = lost.wrapping_add(1);
+            continue;
+        };
         let left_out = match name.kind() {
             ProcedureKind::Approach => {
                 let head = approach(published, name, &branches);
@@ -110,7 +114,7 @@ pub(super) fn chosen<'a>(
     };
     let mut named = published.of_airport(airport);
     let name = named.find(|name| name.ident() == ident)?;
-    let branches = published.branches(name);
+    let branches = published.branches(name)?;
     let runway = match name.kind() {
         ProcedureKind::Approach if end.is_some() || !has_final(&branches) => return None,
         ProcedureKind::Approach => None,

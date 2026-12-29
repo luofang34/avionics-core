@@ -74,13 +74,9 @@ impl Procedures {
             return Err(ProcedureError::Sum);
         }
         let cycle = header::cycle_of_whole(text)?;
-        let mut localizers = Localizers::default();
-        for line in header::lines(text) {
-            localizers.take(line);
-        }
         Ok(Self {
             published: PublishedLegs::read(text)?,
-            localizers,
+            localizers: Localizers::of(header::lines(text)),
             dates: Dates::of_cycle(cycle),
         })
     }
@@ -99,7 +95,7 @@ impl Procedures {
     ///
     /// # Errors
     ///
-    /// One of the legs cannot be made out.
+    /// One of the legs cannot be made out, or there are more than [`MOST_PROCEDURE_LEGS`].
     pub fn legs(
         &self,
         airport: &str,
@@ -119,6 +115,9 @@ impl Procedures {
         let legs = self
             .published
             .of(airport, name.kind(), name.ident(), route)?;
+        if legs.len() > MOST_PROCEDURE_LEGS {
+            return Err(name.too_long());
+        }
         let legs: Vec<_> = legs.into_iter().map(with_point).collect();
         Ok(Some(legs).filter(|legs| !legs.is_empty()))
     }
@@ -215,12 +214,13 @@ impl NavDb for Procedures {
     ) -> Result<bool, NavDbError> {
         self.covers(ident)?;
         let legs = self.legs(ident, key, transition);
-        let Some(legs) = legs.map_err(|_| NavDbError::Unreadable)? else {
+        let legs = legs.map_err(|error| match error {
+            ProcedureError::TooLong { .. } => NavDbError::TooLong,
+            _ => NavDbError::Unreadable,
+        });
+        let Some(legs) = legs? else {
             return Ok(false);
         };
-        if legs.len() > MOST_PROCEDURE_LEGS {
-            return Err(NavDbError::TooLong);
-        }
         legs.iter().for_each(each);
         Ok(true)
     }

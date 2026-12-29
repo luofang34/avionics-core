@@ -26,6 +26,12 @@ pub enum ProcedureError {
         /// Columns that its first line tells of.
         told: usize,
     },
+    /// There is something in one of its lines that such a file never has: the file is damaged.
+    #[error("line {line} of the text file has something that is no letter, figure or sign")]
+    Letters {
+        /// Which line, counted from one.
+        line: usize,
+    },
     /// Lines are missing, or there are too many.
     #[error("the text file has {found} records, and not {told}")]
     Records {
@@ -47,6 +53,16 @@ pub enum ProcedureError {
         line: usize,
         /// Its columns.
         columns: usize,
+    },
+    /// There are more legs on one way through a procedure than the avionics take.
+    #[error("{procedure} at {airport} has more than {most} legs on one way")]
+    TooLong {
+        /// The airport.
+        airport: String,
+        /// The procedure.
+        procedure: String,
+        /// The most there can be.
+        most: usize,
     },
     /// A published leg cannot be made out.
     #[error("leg {sequence} of {procedure} at {airport} is not readable")]

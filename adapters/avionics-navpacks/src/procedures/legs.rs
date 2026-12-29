@@ -12,13 +12,13 @@ mod places;
 mod tests;
 
 use alloc::borrow::ToOwned;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{ApproachGuidance, PathPoint, ProcedureKind};
+use avionics_base::navdata::{ApproachGuidance, MOST_PROCEDURE_LEGS, PathPoint, ProcedureKind};
 
 use super::error::ProcedureError;
 use super::levels::ServiceLevels;
@@ -32,6 +32,11 @@ use places::Places;
 
 /// Columns of a leg record that say something of the leg; what follows is about the file.
 const LEG_COLUMNS: usize = 119;
+
+/// The most branches of a procedure that can be chosen. Every runway is offered with every
+/// transition, so that without a limit a file could ask for any amount of memory. Basis: assumed,
+/// and many times what a procedure has.
+const MOST_BRANCHES: usize = 200;
 
 /// The legs of all procedures.
 ///
@@ -59,7 +64,7 @@ pub(super) struct ProcedureName {
 
 /// Legs of a procedure that are flown or not together: those for some runways, those of a
 /// transition, or those that are always flown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Branch<'a> {
     pub(super) phase: u8,
     /// The runways or the transition, as the file calls them.
@@ -126,20 +131,24 @@ impl PublishedLegs {
         all.into_iter().flatten().map(|(name, _)| *name)
     }
 
-    /// The branches of a procedure, in the order of the file.
-    pub(super) fn branches(&self, name: ProcedureName) -> Vec<Branch<'_>> {
+    /// The branches of a procedure, in the order of the file. None where there are too many.
+    pub(super) fn branches(&self, name: ProcedureName) -> Option<Vec<Branch<'_>>> {
         let mut branches = Vec::new();
+        let mut known = BTreeSet::new();
         for record in self.records_of(name) {
             let branch = Branch {
                 phase: phase_of(name.part, record),
                 ident: text(record, 20, 25),
                 route_type: byte(record, 19),
             };
-            if !branches.contains(&branch) {
+            if known.insert(branch) {
                 branches.push(branch);
             }
+            if branches.len() > MOST_BRANCHES {
+                return None;
+            }
         }
-        branches
+        Some(branches)
     }
 
     /// Whether the file tells of `airport`, also of one that has no procedure.
@@ -216,11 +225,16 @@ impl PublishedLegs {
         if ident.is_none() && phase != COMMON_PHASE {
             return Ok(Vec::new());
         }
-        self.records_of(name)
-            .filter(|record| phase_of(name.part, record) == phase)
-            .filter(|record| ident.is_none_or(|ident| text(record, 20, 25) == ident))
-            .map(|record| self.leg(name, record))
-            .collect()
+        let records = || {
+            self.records_of(name)
+                .filter(|record| phase_of(name.part, record) == phase)
+                .filter(|record| ident.is_none_or(|ident| text(record, 20, 25) == ident))
+        };
+        // A leg takes many times the room of its record.
+        if records().nth(MOST_PROCEDURE_LEGS).is_some() {
+            return Err(name.too_long());
+        }
+        records().map(|record| self.leg(name, record)).collect()
     }
 
     fn records_of(&self, name: ProcedureName) -> impl Iterator<Item = &[u8]> {
@@ -252,6 +266,15 @@ impl ProcedureName {
             b'D' => ProcedureKind::Departure,
             b'E' => ProcedureKind::Arrival,
             _ => ProcedureKind::Approach,
+        }
+    }
+
+    /// What is told of one that has more legs than the avionics take.
+    pub(super) fn too_long(&self) -> ProcedureError {
+        ProcedureError::TooLong {
+            airport: shown(&self.airport),
+            procedure: shown(&self.ident),
+            most: MOST_PROCEDURE_LEGS,
         }
     }
 

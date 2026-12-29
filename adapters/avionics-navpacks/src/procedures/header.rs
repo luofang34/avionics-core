@@ -39,6 +39,12 @@ pub(super) fn cycle_of_whole(text: &[u8]) -> Result<[u16; 2], ProcedureError> {
                 told: told.columns,
             });
         }
+        // Names are read as text and columns as figures, so nothing else may get that far.
+        if !line.iter().all(|byte| matches!(byte, b' '..=b'~')) {
+            return Err(ProcedureError::Letters {
+                line: index.wrapping_add(1),
+            });
+        }
         if !line.starts_with(ABOUT_THE_FILE) {
             found = found.wrapping_add(1);
         }

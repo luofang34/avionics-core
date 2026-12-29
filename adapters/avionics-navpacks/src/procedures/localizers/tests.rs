@@ -11,18 +11,18 @@ use crate::procedures::tests::made_up::record;
 
 /// Those of QQAA that `lines` tell of: identifier and category, frequency, runway.
 fn told(lines: &[[&str; 3]]) -> Vec<(String, u32, String)> {
-    let mut localizers = Localizers::default();
-    for [ident, frequency, runway] in lines {
-        let words = [
+    let lines = lines.iter().map(|[ident, frequency, runway]| {
+        record(&[
             (0, "SQQQP QQAAQQI"),
             (13, *ident),
             (21, "0"),
             (22, *frequency),
             (27, *runway),
             (51, "0837"),
-        ];
-        localizers.take(record(&words).as_bytes());
-    }
+        ])
+    });
+    let lines: Vec<String> = lines.collect();
+    let localizers = Localizers::of(lines.iter().map(String::as_bytes));
     assert!(localizers.lend("QQAB", |none| none.is_empty()));
     localizers.lend("QQAA", |all| {
         let each = all.iter().map(|one| {
