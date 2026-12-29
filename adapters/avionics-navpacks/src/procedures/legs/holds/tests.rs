@@ -125,6 +125,44 @@ fn a_hold_at_a_range_has_one_direction_on_all_approaches_by_radio() {
     assert_eq!(hold(&without, &by_localizer, "ALFAAQQPC", "0800"), 90.0);
 }
 
+/// Charts of approaches by radio show it too, with the same figure and the same turns.
+#[test]
+fn a_hold_that_ends_missed_approaches_has_one_direction_on_all_of_them() {
+    let another = |airport, by: &[(usize, &str)], hold: [&str; 2]| {
+        let of = |sequence| [airport, "F", "V27", "S", sequence];
+        let last = [by, &[(42, "M"), (70, "2600")]].concat();
+        let [side, course] = hold;
+        let hold = [(41, "M"), (43, side), (70, course), (74, "T010")];
+        [
+            leg(of("010"), "ALFAAQQPC", "IF", &[(42, "F")]),
+            leg(of("020"), "RW27 QQPG", "CF", &last),
+            leg(of("030"), "QQV  QQD", "HM", &hold),
+        ]
+    };
+    let hold = |more: &[String], code| {
+        let hold = [(41, "M"), (43, "R"), (70, "1200"), (74, "T010")];
+        let to_hold = ["DF", "QQV  QQD", ""];
+        let legs = missed_beside(more, &[], to_hold, leg(HOLD, "QQV  QQD", code, &hold));
+        match *legs[3].leg.path() {
+            Path::Hold { inbound_deg, .. } => inbound_deg,
+            ref other => panic!("{other:?}"),
+        }
+    };
+    for airport in ["QQAA", "QQAD"] {
+        let same = another(airport, &BY_RANGE, ["R", "1200"]);
+        assert_eq!(hold(&same, "HM"), 129.0, "{airport}");
+        // One that begins an approach is not of a missed approach.
+        assert_eq!(hold(&same, "HF"), 130.0, "{airport}");
+    }
+    for others in [
+        another("QQAA", &[], ["R", "1200"]),
+        another("QQAA", &BY_RANGE, ["L", "1200"]),
+        another("QQAA", &BY_RANGE, ["R", "1210"]),
+    ] {
+        assert_eq!(hold(&others, "HM"), 130.0, "{others:?}");
+    }
+}
+
 #[test]
 fn north_does_not_part_two_courses_of_one_line() {
     let hold = |to, course| {
