@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use std::num::NonZeroU8;
 
-use avionics_base::readings::{Engine, Reading, UnitKind};
+use avionics_base::readings::{Engine, Reading, State, UnitKind};
 use sim_core::EngineReadout;
 use sim_core::analog::auxiliary::EngineSources;
 
@@ -146,6 +146,56 @@ fn what_is_not_fitted_has_no_data_although_the_simulator_has_a_figure() {
     let readings = world.said();
     let readings = readings.readings();
     assert!(readings.engines.is_empty() && readings.tanks.is_empty());
+}
+
+/// Which of the five the deck still hears of the first engine, of which there is no data otherwise: speed,
+/// exhaust, flow, pressure and temperature of the oil. The second engine has them all.
+fn heard(sources: EngineSources) -> [bool; 5] {
+    let mut world = world();
+    world.airframe.gauges.engine_count = 2;
+    world.airframe.gauges.engines[0].sources = sources;
+    let said = said(&world, all(2));
+    let cylinders: Vec<_> = said.readings().cylinders.iter().map(body).collect();
+    let both = engines(&said).into_iter().zip(cylinders);
+    let told = both.map(|(engine, cylinder)| {
+        // The simulator does not say of these whether they stand in for something.
+        assert!(engine.manifold_pressure.valid().is_some());
+        assert!(engine.turbine_temperature.valid().is_some());
+        assert!(cylinder.head.valid().is_some());
+        [
+            engine.speed.state(),
+            cylinder.exhaust.state(),
+            engine.fuel_flow.state(),
+            engine.oil_pressure.state(),
+            engine.oil_temperature.state(),
+        ]
+    });
+    let [first, second] = told.collect::<Vec<_>>().try_into().unwrap();
+    assert_eq!(second, [State::Valid; 5]);
+    first.map(|state| {
+        assert!(matches!(state, State::Valid | State::NoData), "{state:?}");
+        state == State::Valid
+    })
+}
+
+/// An oil pressure of zero that the simulator puts where its aircraft has none would be a warning.
+#[test]
+fn a_figure_that_only_stands_in_for_a_gauge_is_no_data() {
+    assert_eq!(heard(RUNS.sources), [true; 5]);
+    let without = [
+        (|all: &mut EngineSources| all.rpm = false) as fn(&mut EngineSources),
+        |all| all.egt = false,
+        |all| all.flow = false,
+        |all| all.pressure = false,
+        |all| all.temperature = false,
+    ];
+    for (which, take_out) in without.into_iter().enumerate() {
+        let mut sources = RUNS.sources;
+        take_out(&mut sources);
+        let mut expected = [true; 5];
+        expected[which] = false;
+        assert_eq!(heard(sources), expected);
+    }
 }
 
 #[test]
