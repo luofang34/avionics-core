@@ -8,7 +8,7 @@ use super::capture::THERE_FT;
 use super::laws::AirState;
 use super::{Autopilot, Situation};
 use crate::installation::{SlowEnd, SlowRule, SlowSign};
-use crate::shown::{SpeedLimit, SpeedShown};
+use crate::shown::{SetBack, SpeedLimit, SpeedShown};
 
 /// How far past the speed it holds the aircraft is quicker or slower than that, knots. A speed
 /// that is held swings by up to 0.6 of them. Were this less, holding it would let go of it.
@@ -50,6 +50,13 @@ impl Autopilot {
         let fastest = situation.of.speeds.fast.from_kt;
         self.speed.beyond == Some(SpeedLimit::Fastest)
             || air.is_some_and(|air| air.ias_kt >= fastest)
+    }
+
+    /// Which of the active modes wait until the aircraft is fast enough again.
+    pub(super) fn set_back(&self) -> Option<SetBack> {
+        let is_slow = self.speed.beyond == Some(SpeedLimit::Slowest);
+        let slow = self.of.get().speeds.slow;
+        slow.filter(|_| self.speed.acts && is_slow)?.rule.sets_back
     }
 
     /// The `pitch` that keeps an airspeed, but the one to fly level by where that would lead away

@@ -24,8 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// Modes that a low airspeed sets back to armed ([`sets_back`](super::SlowRule::sets_back)).
-    ModesSetBack,
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,

@@ -58,7 +58,7 @@ use steering::Hand;
 #[cfg(doc)]
 use crate::{
     installation::{Installation, MissingRule},
-    shown::{Director, ServosShown},
+    shown::ServosShown,
 };
 #[cfg(doc)]
 use avionics_base::readings::Servo;
@@ -84,9 +84,8 @@ const LONGEST: Duration = Duration::from_secs(1);
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall) and the [effort of a
 ///   servo](Servo::effort).
-/// - Not shown is which modes are [set back](Director::set_back), and the effort
-///   [in roll](ServosShown::roll_effort) and [in pitch](ServosShown::pitch_effort). None of these
-///   is among the causes either.
+/// - Not shown is the effort [in roll](ServosShown::roll_effort) and
+///   [in pitch](ServosShown::pitch_effort). It is not among the causes either.
 ///
 /// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
 /// at an input as well.

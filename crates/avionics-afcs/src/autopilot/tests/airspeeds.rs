@@ -11,8 +11,8 @@ use super::given;
 use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::Key;
-use crate::modes::{Vertical, VerticalModes};
-use crate::shown::{SpeedLimit, SpeedShown};
+use crate::modes::{Lateral, Vertical, VerticalModes};
+use crate::shown::{SetBack, SpeedLimit, SpeedShown};
 
 /// The aircraft flies level in these tests, at this altitude and with the nose so high.
 const LEVEL_FT: f64 = 3_000.0;
@@ -183,4 +183,58 @@ fn the_crew_is_told_of_a_low_airspeed_before_the_nose_goes_down() {
             assert_eq!(causes, [expected.nears_slowest, is_slow], "{case:?}");
         }
     }
+}
+
+/// Section 7.6, "Underspeed Protection": the modes go back to armed while the nose is down, the
+/// wings level where both do, and all goes on when the aircraft is fast enough.
+#[test]
+fn a_low_airspeed_sets_the_modes_back_until_it_has_ended() {
+    let mut of: Installation = FIRST;
+    for sets_back in [None, Some(SetBack::Vertical), Some(SetBack::Both)] {
+        of.speeds.slow.as_mut().unwrap().rule.sets_back = sets_back;
+        let mut flight = Flight::of(of);
+        flight.press(Key::Autopilot).unwrap();
+        flight.press(Key::Heading).unwrap();
+        flight.press(Key::VerticalSpeed).unwrap();
+        given::heads_to(&mut flight.inputs, given::MAGNETIC_EAST_DEG - 30.0);
+        for (airspeed_kt, is_slow) in [(80.0, false), (60.0, true), (65.0, true), (66.0, false)] {
+            flies_at(&mut flight, airspeed_kt);
+            let up_deg = asked_up_deg(&mut flight);
+            let director = flight.shown().director.unwrap();
+            let case = (sets_back, airspeed_kt);
+            let modes = (director.lateral, director.vertical);
+            assert_eq!(modes, (Lateral::Heading, Vertical::VerticalSpeed));
+            assert_eq!(director.set_back, sets_back.filter(|_| is_slow), "{case:?}");
+            let roll_deg = director.commands.unwrap().roll_deg;
+            let is_level = is_slow && sets_back == Some(SetBack::Both);
+            assert_eq!(roll_deg == 0.0, is_level, "{case:?}: {roll_deg}");
+            assert_eq!(up_deg < -0.1, airspeed_kt == 60.0, "{case:?}: {up_deg}");
+        }
+    }
+}
+
+/// What was found out of a localizer until then is right afterwards too: the wings were level, so
+/// that the aircraft did not come nearer says nothing of the wind.
+#[test]
+fn a_low_airspeed_does_not_change_what_is_known_of_a_localizer() {
+    let mut of: Installation = FIRST;
+    of.speeds.slow.as_mut().unwrap().rule.sets_back = Some(SetBack::Both);
+    let asked_deg = [0, 3_000].map(|slow_steps| {
+        let mut flight = Flight::of(of);
+        flight.inputs = given::by_localizer(0.02, 0.0);
+        flight.press(Key::Autopilot).unwrap();
+        flight.press(Key::Approach).unwrap();
+        for (airspeed_kt, steps) in [(90.0, 200), (55.0, slow_steps), (90.0, 200)] {
+            flies_at(&mut flight, airspeed_kt);
+            for _ in 0..steps {
+                flight.step();
+            }
+        }
+        let director = flight.shown().director.unwrap();
+        assert_eq!(director.lateral, Lateral::Localizer);
+        director.commands.unwrap().roll_deg
+    });
+    let [straight_deg, after_deg] = asked_deg;
+    assert!(straight_deg.abs() > 0.1, "{straight_deg}");
+    assert!((straight_deg - after_deg).abs() < 0.01, "{asked_deg:?}");
 }

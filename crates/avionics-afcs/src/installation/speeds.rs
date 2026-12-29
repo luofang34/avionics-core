@@ -170,23 +170,10 @@ impl SpeedLimits {
         ])
     }
 
-    pub(super) fn missing(&self) -> [Asked; 2] {
-        let rules = self.rules();
-        let any = |asks: fn(SlowRule) -> bool| {
-            let mut rules = rules.into_iter().flatten();
-            rules.any(|(rule, _)| asks(rule))
-        };
-        let by_warning = any(|rule| rule.begins == SlowSign::StallWarning);
-        let [_, critical] = rules;
-        [
-            (
-                any(|rule| rule.sets_back.is_some()),
-                MissingRule::ModesSetBack,
-            ),
-            (
-                by_warning || critical.is_some(),
-                MissingRule::SlowInSomeModes,
-            ),
-        ]
+    pub(super) fn missing(&self) -> [Asked; 1] {
+        let [most, critical] = self.rules();
+        let by_warning = most.is_some_and(|(rule, _)| rule.begins == SlowSign::StallWarning);
+        let differs = by_warning || critical.is_some();
+        [(differs, MissingRule::SlowInSomeModes)]
     }
 }

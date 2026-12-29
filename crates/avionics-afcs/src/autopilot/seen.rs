@@ -141,7 +141,7 @@ impl Autopilot {
                 descent: self.descent_armed.is_some(),
                 path: self.path_armed,
             },
-            set_back: None,
+            set_back: self.set_back(),
             kept_bank_deg: (self.lateral == Lateral::Roll).then_some(kept.roll_deg),
             reference: match self.vertical {
                 Vertical::Pitch => Some(Reference::Pitch(kept.pitch_deg)),
