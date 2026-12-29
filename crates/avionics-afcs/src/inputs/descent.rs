@@ -30,8 +30,6 @@ pub struct DescentPath {
     pub target_ft: f64,
     /// It leads to an altitude that the crew has chosen to descend to at once, and not to the
     /// next one in the plan.
-    ///
-    /// Nothing follows from it yet.
     pub is_direct: bool,
     /// Behind its end the plan has another altitude to descend to.
     ///

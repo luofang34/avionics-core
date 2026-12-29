@@ -173,6 +173,7 @@ impl Autopilot {
         let may_go_on = situation
             .descent
             .is_some_and(|descent| descent.barred.is_none());
+        let may_go_on = may_go_on && !self.descent_ends_with_display(situation);
         let is_followed = above_ft.is_some() && may_go_on && barred(situation).is_none();
         is_followed && !ends_above && !has_jumped && !(hurried && strays)
     }

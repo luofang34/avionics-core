@@ -59,7 +59,8 @@ pub struct DescentRules {
     /// It is lost when a display goes dark and another one shows both, but not where it is
     /// [direct](crate::inputs::DescentPath::is_direct). It is met again like one that was
     /// interrupted. That is assumed: the aircraft is still on its path, and would take it up again
-    /// at once.
+    /// at once. Nothing is armed where the crew has turned the guidance
+    /// [off](crate::inputs::DescentBar::TurnedOff).
     pub ends_with_display: bool,
     /// Where one has led to its altitude and the plan
     /// [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is armed by itself
@@ -213,16 +214,12 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 6] {
+    pub(super) fn missing(&self) -> [Asked; 5] {
         let descent = self.descent;
         [
             (
                 self.radial_ends_with_signal,
                 MissingRule::RadialEndsWithSignal,
-            ),
-            (
-                descent.ends_with_display,
-                MissingRule::Descent(MissingDescentRule::LostWithDisplay),
             ),
             (
                 descent.arms_next,

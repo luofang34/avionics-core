@@ -65,9 +65,6 @@ pub enum MissingRule {
 /// What an installation can ask for of a descent of the plan and the autopilot does not do yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingDescentRule {
-    /// A descent that a display ends which goes dark
-    /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
-    LostWithDisplay,
     /// A next descent of the plan that is armed by itself where one ends
     /// ([`arms_next`](super::DescentRules::arms_next)).
     NextArmed,

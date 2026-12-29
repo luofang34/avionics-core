@@ -37,6 +37,8 @@ pub(super) struct Situation<'a> {
     pub(super) is_dark: bool,
     /// The display that they belong to shows nothing.
     pub(super) is_flight_dark: bool,
+    /// One display shows the pictures of both.
+    pub(super) are_shared: bool,
     /// The course that the needle shows.
     pub(super) course: Option<Course>,
     /// The plan that leads. One without any guidance where there is none.
@@ -138,6 +140,7 @@ impl<'a> Situation<'a> {
             on_ground: told(inputs.airframe, now).on_ground.known() == Some(true),
             servos: Servos::read(inputs, controller, now, of),
             is_dark: displays == Displays::Dark,
+            are_shared: matches!(displays, Displays::Shared { .. }),
             is_flight_dark: matches!(
                 displays,
                 Displays::Dark

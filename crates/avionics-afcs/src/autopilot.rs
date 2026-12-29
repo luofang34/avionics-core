@@ -13,6 +13,7 @@ mod checks;
 mod courses;
 mod decide;
 mod descent;
+mod displays;
 mod emergency;
 mod heading;
 mod keys;
@@ -45,6 +46,7 @@ use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
 use checks::{SwitchWatch, Test};
 use descent::WayDown;
+use displays::DisplaysSeen;
 use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
@@ -82,9 +84,8 @@ const LONGEST: Duration = Duration::from_secs(1);
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall), the
-///   [effort of a servo](Servo::effort), which [end](DescentPath::end) a descent leads to, whether
-///   it is [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on)
-///   behind it.
+///   [effort of a servo](Servo::effort), which [end](DescentPath::end) a descent leads to, and
+///   whether the plan [goes on](DescentPath::goes_on) behind it.
 /// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
 ///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
 ///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
@@ -151,10 +152,8 @@ pub struct Autopilot {
     began_at_ft: Option<f64>,
     /// Which way round the selected heading is.
     way_round: WayRound,
-    /// No display showed the flight instruments.
-    was_dark: bool,
-    /// The display that they belong to showed nothing.
-    was_flight_dark: bool,
+    /// Which displays showed something.
+    displays: DisplaysSeen,
     /// What was read last, as far as the deck is told of it.
     seen: Seen,
 }
@@ -192,8 +191,7 @@ impl Autopilot {
             arc_left: None,
             began_at_ft: None,
             way_round: WayRound::default(),
-            was_dark: false,
-            was_flight_dark: false,
+            displays: DisplaysSeen::default(),
             seen: Seen::default(),
         }
     }
@@ -312,22 +310,6 @@ impl Autopilot {
         self.commands = None;
         self.limit = None;
         self.protection.release();
-    }
-
-    /// Lets go when a display goes dark. The autopilot can be engaged again, though that stays so.
-    fn look_at_displays(&mut self, situation: &Situation<'_>) {
-        let is_lost = situation.is_dark && !self.was_dark;
-        let is_flight_lost = situation.is_flight_dark && !self.was_flight_dark;
-        self.was_dark = situation.is_dark;
-        self.was_flight_dark = situation.is_flight_dark;
-        let lets_go = situation.of.rules.disconnects_with_flight_display && is_flight_lost;
-        if self.engaged && (is_lost || lets_go) {
-            self.drop_out();
-        }
-        // Without any display there is nobody to be directed.
-        if is_lost {
-            self.turn_off();
-        }
     }
 
     /// Everything that it asks for is a number.

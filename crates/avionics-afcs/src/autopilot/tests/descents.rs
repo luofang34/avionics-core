@@ -8,7 +8,7 @@ use avionics_base::time::STEP;
 
 use super::flight::Flight;
 use super::given;
-use crate::inputs::DescentPath;
+use crate::inputs::{DescentBar, DescentPath, Displays};
 use crate::installation::tests::decks::FIRST;
 use crate::installation::{DescentMet, Installation};
 use crate::keys::Key;
@@ -125,4 +125,73 @@ fn a_descent_is_lost_when_its_path_jumps_away() {
         fly_above(&mut flight, 40.0);
         assert_eq!(vertical(&flight), flown, "{case:?}");
     }
+}
+
+/// The same section: a display that goes to reversion ends a descent, though not one that leads to
+/// an altitude which the crew has chosen to descend to at once. That it is met again like one that
+/// was interrupted is assumed.
+#[test]
+fn a_descent_ends_with_a_display_and_waits_like_one_that_was_interrupted() {
+    let mut of: Installation = FIRST;
+    of.rules.descent.met_again = AFTER_TIME;
+    for ends_with_display in [true, false] {
+        of.rules.descent.ends_with_display = ends_with_display;
+        for (flight_is_dark, is_direct) in [(true, false), (false, false), (true, true)] {
+            let mut flight = descending(of);
+            lead(&mut flight, |path| path.is_direct = is_direct);
+            flight.inputs.units.displays = Displays::Shared { flight_is_dark };
+            flight.step();
+            let case = (ends_with_display, flight_is_dark, is_direct);
+            if !ends_with_display || is_direct {
+                assert_eq!(vertical(&flight), (Vertical::Descent, false), "{case:?}");
+                continue;
+            }
+            assert_eq!(vertical(&flight), (Vertical::Pitch, true), "{case:?}");
+            // It is still on its path, and does not take it up again.
+            fly_for(&mut flight, Duration::from_secs(11));
+            assert_eq!(vertical(&flight), (Vertical::Pitch, true), "{case:?}");
+            fly_above(&mut flight, 251.0);
+            fly_above(&mut flight, 199.0);
+            assert_eq!(vertical(&flight), (Vertical::Descent, false), "{case:?}");
+            // The other one goes dark as well while the first one comes back.
+            flight.inputs.units.displays = Displays::Shared {
+                flight_is_dark: !flight_is_dark,
+            };
+            flight.step();
+            assert_eq!(vertical(&flight), (Vertical::Pitch, true), "{case:?}");
+            flight.inputs.units.displays = Displays::Own;
+            flight.press(Key::Descent).unwrap();
+            flight.press(Key::Descent).unwrap();
+            flight.step();
+            assert_eq!(vertical(&flight), (Vertical::Descent, false), "{case:?}");
+        }
+    }
+}
+
+/// The same section: nothing is armed again where the vertical guidance is turned off, whatever
+/// has ended the descent.
+#[test]
+fn nothing_is_armed_again_once_the_guidance_is_turned_off() {
+    let mut of: Installation = FIRST;
+    of.rules.descent.ends_with_display = true;
+    let is_off = |flight: &mut Flight| {
+        flight.inputs.descent.as_mut().unwrap().barred = Some(DescentBar::TurnedOff);
+        flight.step();
+        assert_eq!(vertical(flight), (Vertical::Pitch, false));
+    };
+    let goes_dark = |flight: &mut Flight| {
+        flight.inputs.units.displays = Displays::Shared {
+            flight_is_dark: false,
+        };
+    };
+    // By itself, together with a display, and after one.
+    is_off(&mut descending(of));
+    let mut flight = descending(of);
+    goes_dark(&mut flight);
+    is_off(&mut flight);
+    let mut flight = descending(of);
+    goes_dark(&mut flight);
+    flight.step();
+    assert_eq!(vertical(&flight), (Vertical::Pitch, true));
+    is_off(&mut flight);
 }

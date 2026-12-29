@@ -132,7 +132,11 @@ impl Autopilot {
         self.reference.pitch_deg = within(situation.of.ranges.pitch_deg, state.pitch_deg);
         self.altitude_armed = state.air.map(|_| Vertical::SelectedCapture);
         if lost == Vertical::Descent && state.air.is_some() && descent::is_ahead(situation) {
-            self.arm_lost_descent();
+            if self.descent_ends_with_display(situation) {
+                self.interrupt_descent();
+            } else {
+                self.arm_lost_descent();
+            }
         }
     }
 
