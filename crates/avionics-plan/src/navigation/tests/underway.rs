@@ -228,7 +228,7 @@ fn a_course_of_the_crew_is_joined_and_the_plan_goes_on_behind_it() {
         leg: id(&flight.plan, 1),
         direct: Direct {
             course_deg: Some(45.0),
-            altitude: None,
+            ..Direct::STRAIGHT
         },
     });
     flight.look();

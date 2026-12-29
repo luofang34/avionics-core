@@ -3,9 +3,11 @@
 //! An altitude that is set while the plan is flown.
 
 use avionics_base::navdata::AltitudeLimit::{self, At, AtOrAbove};
+use avionics_base::navdata::PointKind;
 
 use super::*;
-use crate::CrewAltitude::{self, Off, Own, Published};
+use crate::CrewAltitude::{self, Level, Off, Own, Published};
+use crate::plan::tests::point;
 use crate::{Direct, PlanOutcome};
 
 fn set(flown: &mut Small, place: usize, altitude: CrewAltitude) -> PlanOutcome {
@@ -53,7 +55,8 @@ fn it_takes_the_place_of_that_of_a_direct_course() {
         let mut flown = small();
         let direct = Direct {
             course_deg: Some(40.0),
-            altitude: Some(At(3_000.0)),
+            altitude: Own(At(3_000.0)),
+            before_nm: 5.0,
         };
         let leg = id(&flown, 2);
         let to_it = PlanCommand::DirectTo { leg, direct };
@@ -65,9 +68,11 @@ fn it_takes_the_place_of_that_of_a_direct_course() {
         let _done = set(&mut flown, 2, altitude);
         let counts = flown.plan().legs()[2].altitude();
         assert_eq!(both(&flown), [counts; 2]);
-        // The course stays, and nothing brings the old altitude back.
+        // The course stays, and nothing brings the old altitude back. The new one is not told for a
+        // place before the point.
         let left = flown.active().unwrap().direct().unwrap();
-        assert_eq!((left.course_deg, left.altitude), (Some(40.0), None));
+        assert_eq!(left.before_nm, 0.0);
+        assert_eq!((left.course_deg, left.altitude), (Some(40.0), Published));
         let remove = PlanCommand::Remove(id(&flown, 1));
         let _done = carry_out(&mut flown, &remove, &at(0.5)).unwrap();
         assert_eq!(both(&flown), [counts; 2]);
@@ -86,4 +91,37 @@ fn what_is_refused_changes_nothing() {
     let refused = carry_out(&mut flown, &origin, &NOWHERE);
     assert_eq!(refused, Err(PlanRefusal::BeginsThere));
     assert!(flown == before);
+}
+
+#[test]
+fn a_point_outside_the_plan_that_is_flown_to_can_have_one() {
+    let mut flown = small();
+    let direct = Direct {
+        course_deg: Some(40.0),
+        altitude: Own(At(3_000.0)),
+        before_nm: 5.0,
+    };
+    let point = point("ASIDE", PointKind::Fix, 1.5, 1.0);
+    let command = PlanCommand::DirectToPoint { point, direct };
+    let _done = carry_out(&mut flown, &command, &at(0.5)).unwrap();
+    let plan = flown.plan().clone();
+    let leg = flown.active().unwrap().leg().id();
+    for (altitude, counts) in [(Level(120), Some(At(12_000.0))), (Off, None)] {
+        let command = PlanCommand::SetAltitude { leg, altitude };
+        let outcome = carry_out(&mut flown, &command, &at(0.5)).unwrap();
+        assert!(outcome.active_changed && !outcome.plan_changed);
+        let active = flown.active().unwrap();
+        assert_eq!(active.leg().altitude(), counts);
+        let direct = active.direct().unwrap();
+        assert_eq!((direct.course_deg, direct.before_nm), (Some(40.0), 0.0));
+        assert_eq!(*flown.plan(), plan);
+    }
+    let altitude = Level(1_000);
+    let command = PlanCommand::SetAltitude { leg, altitude };
+    assert_eq!(can(&flown, &command, &at(0.5)), Err(PlanRefusal::NotSound));
+    // Once another one is flown to it is gone.
+    activate(&mut flown, 1, NOWHERE);
+    let altitude = Off;
+    let command = PlanCommand::SetAltitude { leg, altitude };
+    assert_eq!(can(&flown, &command, &at(0.5)), Err(PlanRefusal::NoSuchLeg));
 }

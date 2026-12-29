@@ -39,8 +39,8 @@ impl PlanLeg {
             return self.as_flown();
         };
         let mut leg = self.directly(direct.course_deg);
-        if let Some(limit) = direct.altitude {
-            leg.set_altitude(CrewAltitude::Own(limit));
+        if direct.altitude != CrewAltitude::Published {
+            leg.set_altitude(direct.altitude);
         }
         leg
     }

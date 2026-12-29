@@ -11,10 +11,7 @@ use crate::navigation::tests::underway::with_approach;
 use crate::plan::tests::{approach_legs, leg, point, procedure};
 use crate::{Direct, MissedApproach, PlanRules};
 
-const DIRECT: Direct = Direct {
-    course_deg: None,
-    altitude: None,
-};
+const DIRECT: Direct = Direct::STRAIGHT;
 
 fn direct_to(flown: &mut Small, place: usize, lat_deg: f64) {
     let leg = id(flown, place);

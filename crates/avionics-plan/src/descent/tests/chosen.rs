@@ -228,8 +228,8 @@ fn what_is_chosen_before_the_flight_stays() {
 #[test]
 fn an_altitude_given_with_a_direct_course_is_come_down_to() {
     let direct = Direct {
-        course_deg: None,
-        altitude: Some(At(4_000.0)),
+        altitude: CrewAltitude::Own(At(4_000.0)),
+        ..Direct::STRAIGHT
     };
     let flown = north(&[(1, 9_000.0), (2, 3_000.0)]);
     let elsewhere = point("ELSE", PointKind::Fix, 2.0, 0.0);

@@ -5,7 +5,7 @@
 use avionics_base::navdata::AltitudeLimit;
 
 use super::*;
-use crate::LegSource;
+use crate::{CrewAltitude, LegSource};
 
 /// On the leg from AAAA to ONE, half a degree or thirty miles before that.
 fn on_the_way() -> Flight {
@@ -60,12 +60,13 @@ fn it_lies_ahead_of_the_aircraft_or_on_a_leg_that_is_not_flown() {
 
 #[test]
 fn on_a_direct_course_it_lies_on_the_line_that_is_flown() {
-    for course_deg in [None, Some(300.0)] {
+    let own = CrewAltitude::Own(AltitudeLimit::At(5_000.0));
+    for (course_deg, altitude) in [(None, own), (Some(300.0), CrewAltitude::Level(50))] {
         let mut plan = small();
-        let limit = AltitudeLimit::At(5000.0);
         let direct = Direct {
             course_deg,
-            altitude: Some(limit),
+            altitude,
+            before_nm: 2.0,
         };
         let leg = id(&plan, 1);
         let here = LatLon::new(0.8, 0.3);
@@ -82,11 +83,29 @@ fn on_a_direct_course_it_lies_on_the_line_that_is_flown() {
         close(at.distance_nm(one), 4.0);
         let back_deg = course_deg.map_or_else(|| one.course_deg(here), |deg| deg - 180.0);
         close(one.course_deg(at), back_deg);
-        assert_eq!(active.direct().unwrap().course_deg, course_deg);
+        let direct = active.direct().unwrap();
+        assert_eq!((direct.course_deg, direct.before_nm), (course_deg, 0.0));
         assert_eq!(active.leg().altitude(), None);
         let behind = &flight.plan.plan().legs()[2];
-        assert_eq!(behind.altitude(), Some(limit));
+        assert_eq!(behind.crew_altitude(), altitude);
     }
+}
+
+/// The one that the crew has given the point in the plan stays there.
+#[test]
+fn a_point_before_one_that_is_flown_direct_to_leaves_its_altitude() {
+    let mut plan = small();
+    let (leg, direct) = (id(&plan, 1), Direct::STRAIGHT);
+    let altitude = CrewAltitude::Level(50);
+    let here = at(0.5);
+    for command in [
+        PlanCommand::SetAltitude { leg, altitude },
+        PlanCommand::DirectTo { leg, direct },
+        PlanCommand::InsertAlong { of: leg, nm: -4.0 },
+    ] {
+        let _done = carry_out(&mut plan, &command, &here).unwrap();
+    }
+    assert_eq!(plan.plan().legs()[2].crew_altitude(), altitude);
 }
 
 #[test]

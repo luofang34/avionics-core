@@ -5,13 +5,10 @@
 use avionics_base::navdata::{AltitudeLimit, NavPoint, PointKind};
 
 use super::*;
-use crate::Direct;
 use crate::plan::tests::point;
+use crate::{CrewAltitude, Direct};
 
-const STRAIGHT: Direct = Direct {
-    course_deg: None,
-    altitude: None,
-};
+const STRAIGHT: Direct = Direct::STRAIGHT;
 
 fn off(lat_deg: f64, lon_deg: f64) -> Here {
     Here {
@@ -116,7 +113,8 @@ fn the_crew_can_choose_a_course_and_an_altitude() {
     let mut flown = small();
     let chosen = Direct {
         course_deg: Some(40.0),
-        altitude: Some(AltitudeLimit::At(3_000.0)),
+        altitude: CrewAltitude::Own(AltitudeLimit::At(3_000.0)),
+        ..Direct::STRAIGHT
     };
     to_leg(&mut flown, 2, chosen, off(0.0, 1.0));
     let look = |flown: &Small| {
@@ -276,13 +274,22 @@ fn a_course_or_an_altitude_that_is_no_number_is_refused() {
     let mut flown = small();
     let no_course = Direct {
         course_deg: Some(f64::NAN),
-        altitude: None,
+        ..Direct::STRAIGHT
     };
-    let no_height = Direct {
-        course_deg: None,
-        altitude: Some(AltitudeLimit::Between(1_000.0, f64::INFINITY)),
-    };
-    for direct in [no_course, no_height] {
+    let altitudes = [
+        CrewAltitude::Own(AltitudeLimit::Between(1_000.0, f64::INFINITY)),
+        CrewAltitude::Level(1_000),
+    ];
+    let no_height = altitudes.map(|altitude| Direct {
+        altitude,
+        ..Direct::STRAIGHT
+    });
+    let no_place = [f64::NAN, f64::INFINITY, -1.0].map(|before_nm| Direct {
+        before_nm,
+        ..Direct::STRAIGHT
+    });
+    let all = no_height.into_iter().chain(no_place).chain([no_course]);
+    for direct in all {
         let leg = id(&flown, 2);
         let command = PlanCommand::DirectTo { leg, direct };
         refused(&mut flown, &command, at(0.0), PlanRefusal::NotSound);
