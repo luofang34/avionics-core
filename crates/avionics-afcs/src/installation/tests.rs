@@ -31,11 +31,7 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 
 #[test]
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
-    let missing = [
-        MissingRule::SlowInSomeModes,
-        MissingRule::SustainedEffort,
-        MissingRule::TrimRateByAirspeed,
-    ];
+    let missing = [MissingRule::SlowInSomeModes, MissingRule::SustainedEffort];
     assert_eq!(faults(&SECOND), missing.map(Fault::NoRule));
     let refused = SECOND.checked().map(|_| ());
     assert_eq!(refused, Err(Fault::NoRule(missing[0])));

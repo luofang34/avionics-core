@@ -17,4 +17,5 @@ mod protection;
 mod references;
 mod states;
 mod steering;
+mod trim;
 mod turn;

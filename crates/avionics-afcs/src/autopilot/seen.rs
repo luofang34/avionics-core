@@ -44,6 +44,8 @@ impl Autopilot {
         let trims = has_attitude && servos.trims;
         let is_stuck = self.trim_switch.is_stuck;
         let flies = self.engaged && !servos.is_steered;
+        let airspeed_kt = situation.air_state().map(|air| air.ias_kt);
+        let rate = situation.of.trim_rate.at(airspeed_kt);
         let [roll, pitch, yaw, trim] = servos.failed;
         self.seen = Seen {
             has_attitude,
@@ -58,7 +60,7 @@ impl Autopilot {
             ],
             is_steered: servos.is_steered,
             trim: match servos.trim_asked.filter(|_| trims && !is_stuck) {
-                Some(way) => TrimDemand::ByHand { way, rate: 1.0 },
+                Some(way) => TrimDemand::ByHand { way, rate },
                 None if trims && flies && !situation.on_ground => TrimDemand::Automatic,
                 None => TrimDemand::Off,
             },

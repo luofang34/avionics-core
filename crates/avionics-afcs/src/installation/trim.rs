@@ -27,6 +27,26 @@ pub enum TrimRate {
 }
 
 impl TrimRate {
+    /// The share of the fastest at `airspeed_kt`. Where the airspeed is not known it is the least
+    /// that the installation has: assumed, for too fast a trim is worse than too slow a one.
+    pub(crate) fn at(&self, airspeed_kt: Option<f64>) -> f64 {
+        let Self::ByAirspeed([first, middle, last]) = self else {
+            return 1.0;
+        };
+        let Some(airspeed_kt) = airspeed_kt else {
+            return first.rate.min(middle.rate).min(last.rate);
+        };
+        let between = |from: &TrimPoint, to: &TrimPoint| {
+            let share = (airspeed_kt - from.airspeed_kt) / (to.airspeed_kt - from.airspeed_kt);
+            from.rate + (to.rate - from.rate) * share.clamp(0.0, 1.0)
+        };
+        if airspeed_kt < middle.airspeed_kt {
+            between(first, middle)
+        } else {
+            between(middle, last)
+        }
+    }
+
     pub(super) fn values(&self) -> impl Iterator<Item = Named> + use<> {
         let points = match self {
             Self::Full => None,

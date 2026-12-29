@@ -29,9 +29,6 @@ pub enum MissingRule {
     SlowInSomeModes,
     /// Telling what a servo has to hold ([`Effort`](super::Effort)).
     SustainedEffort,
-    /// A trim that runs slower or faster by the airspeed
-    /// ([`TrimRate::ByAirspeed`](super::TrimRate::ByAirspeed)).
-    TrimRateByAirspeed,
 }
 
 impl core::fmt::Display for Fault {
