@@ -82,6 +82,24 @@ impl Dates {
         })
     }
 
+    /// Those of the cycle `[year, number]`, both of two figures. None if the year has no cycle of
+    /// that number.
+    pub(crate) fn of_cycle([year, number]: [u16; 2]) -> Option<Self> {
+        let new_year = days([year.checked_add(2000)?, 1, 1]);
+        let active = AiracCycle::active_at_unix_seconds((new_year + 1) * DAY_S - 1);
+        let (from, to) = active.effective_unix_seconds();
+        let from = from.div_euclid(DAY_S);
+        let first = if from == new_year {
+            from
+        } else {
+            to.div_euclid(DAY_S)
+        };
+        let before = i64::from(number.checked_sub(1)?);
+        let [y, m, d] = civil(first + 28 * before).map(u16::try_from);
+        let dates = Self::beginning([y.ok()?, m.ok()?, d.ok()?])?;
+        (dates.cycle == format!("{year:02}{number:02}")).then_some(dates)
+    }
+
     pub(crate) fn edition<'a>(&'a self, coverage: &'a str) -> Edition<'a> {
         Edition {
             holds: Holds::Navigation,

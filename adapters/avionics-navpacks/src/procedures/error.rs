@@ -9,6 +9,28 @@ use super::legs::LegProblem;
 /// Procedures that cannot be used.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProcedureError {
+    /// Its first line is not that of such a file.
+    #[error("the text file does not begin as one of procedures")]
+    Header,
+    /// One of its lines has another length than all are to have: the file is damaged, or cut off
+    /// within that line.
+    #[error("line {line} of the text file has {columns} columns, and not {told}")]
+    Columns {
+        /// Which line, counted from one.
+        line: usize,
+        /// Its columns.
+        columns: usize,
+        /// Columns that its first line tells of.
+        told: usize,
+    },
+    /// Lines are missing, or there are too many.
+    #[error("the text file has {found} records, and not {told}")]
+    Records {
+        /// Records it has.
+        found: usize,
+        /// Records that its first line tells of.
+        told: usize,
+    },
     /// The text file holds no procedure.
     #[error("none of the {lines} lines of the text file is of a procedure")]
     NoProcedures {

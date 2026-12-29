@@ -12,13 +12,15 @@ mod tests;
 
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{PathPoint, ProcedureKind};
+use avionics_base::navdata::{ApproachGuidance, PathPoint, ProcedureKind};
 
 use super::error::ProcedureError;
+use super::levels::ServiceLevels;
 use super::{COMMON_PHASE, ENROUTE_PHASE, RUNWAY_PHASE, SatelliteChannel};
 
 pub use coding::LegProblem;
@@ -37,6 +39,7 @@ const LEG_COLUMNS: usize = 119;
 pub(super) struct PublishedLegs {
     places: Places,
     path_points: PathPoints,
+    levels: ServiceLevels,
     /// The leg records, [`LEG_COLUMNS`] bytes each.
     records: Vec<u8>,
     /// The records of each procedure, in the order they are flown.
@@ -45,11 +48,23 @@ pub(super) struct PublishedLegs {
 
 /// A procedure of an airport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct ProcedureName {
+pub(super) struct ProcedureName {
     airport: [u8; 4],
     /// `D`, `E` or `F`.
     part: u8,
     ident: [u8; 6],
+}
+
+/// Legs of a procedure that are flown or not together: those for some runways, those of a
+/// transition, or those that are always flown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Branch<'a> {
+    pub(super) phase: u8,
+    /// The runways or the transition, as the file calls them.
+    pub(super) ident: &'a str,
+    /// The kind of route it is part of, which for the final segment of an approach is what guides
+    /// along it.
+    pub(super) route_type: u8,
 }
 
 /// Which way through a procedure is flown.
@@ -66,12 +81,14 @@ impl PublishedLegs {
         let mut read = Self {
             places: Places::default(),
             path_points: PathPoints::default(),
+            levels: ServiceLevels::default(),
             records: Vec::new(),
             procedures: BTreeMap::new(),
         };
         for (index, line) in lines().enumerate() {
             read.places.take(line);
             read.path_points.take(line);
+            read.levels.take(line);
             let Some(name) = procedure_name(line) else {
                 continue;
             };
@@ -89,6 +106,59 @@ impl PublishedLegs {
             });
         }
         Ok(read)
+    }
+
+    /// The procedures of `airport`: its departures, arrivals and approaches.
+    pub(super) fn of_airport(&self, airport: &str) -> impl Iterator<Item = ProcedureName> {
+        let airport = padded(airport);
+        let all = airport.map(|airport| {
+            let named = |part, letter| ProcedureName {
+                airport,
+                part,
+                ident: [letter; 6],
+            };
+            self.procedures.range(named(0, 0)..=named(u8::MAX, u8::MAX))
+        });
+        all.into_iter().flatten().map(|(name, _)| *name)
+    }
+
+    /// The branches of a procedure, in the order of the file.
+    pub(super) fn branches(&self, name: ProcedureName) -> Vec<Branch<'_>> {
+        let mut branches = Vec::new();
+        for record in self.records_of(name) {
+            let branch = Branch {
+                phase: phase_of(name.part, record),
+                ident: text(record, 20, 25),
+                route_type: byte(record, 19),
+            };
+            if !branches.contains(&branch) {
+                branches.push(branch);
+            }
+        }
+        branches
+    }
+
+    /// Whether the file tells of `airport`, also of one that has no procedure.
+    pub(super) fn has_airport(&self, airport: &str) -> bool {
+        let known = |airport: [u8; 4]| {
+            let at = |section| self.places.fix(section, &airport, *b"  ", airport);
+            at(*b"PA").or_else(|| at(*b"HA")).is_some()
+        };
+        padded(airport).is_some_and(known)
+    }
+
+    /// Whether the airport of a procedure has the runway `end`.
+    pub(super) fn has_runway(&self, name: ProcedureName, end: &str) -> bool {
+        let ident = format!("RW{end}");
+        let runway = self
+            .places
+            .fix(*b"PG", ident.as_bytes(), *b"  ", name.airport);
+        runway.is_some()
+    }
+
+    /// The best service level of an approach that satellites guide.
+    pub(super) fn level(&self, approach: ProcedureName) -> Option<ApproachGuidance> {
+        self.levels.of(approach)
     }
 
     /// The antennas of the localizers `ident`.
@@ -166,6 +236,19 @@ impl PublishedLegs {
 }
 
 impl ProcedureName {
+    /// The identifier, as the file has it.
+    pub(super) fn ident(&self) -> &str {
+        text(&self.ident, 0, self.ident.len())
+    }
+
+    pub(super) const fn kind(&self) -> ProcedureKind {
+        match self.part {
+            b'D' => ProcedureKind::Departure,
+            b'E' => ProcedureKind::Arrival,
+            _ => ProcedureKind::Approach,
+        }
+    }
+
     fn new(airport: &str, kind: ProcedureKind, ident: &str) -> Option<Self> {
         Some(Self {
             airport: padded(airport)?,
@@ -179,7 +262,7 @@ impl ProcedureName {
     }
 
     /// The one named in the columns of a `line` that is about a `part` of procedures.
-    fn in_line(line: &[u8], part: u8) -> Option<Self> {
+    pub(super) fn in_line(line: &[u8], part: u8) -> Option<Self> {
         Some(Self {
             airport: line.get(6..10)?.try_into().ok()?,
             part,
@@ -226,19 +309,19 @@ fn shown(name: &[u8]) -> String {
 }
 
 /// The byte in a column counted from zero; a blank where the line is shorter.
-fn byte(line: &[u8], column: usize) -> u8 {
+pub(super) fn byte(line: &[u8], column: usize) -> u8 {
     line.get(column).copied().unwrap_or(b' ')
 }
 
 /// The text between two columns counted from zero, without the blanks around it. Nothing where the
 /// line is shorter.
-fn text(line: &[u8], first: usize, end: usize) -> &str {
+pub(super) fn text(line: &[u8], first: usize, end: usize) -> &str {
     let columns = line.get(first..end).unwrap_or_default();
     core::str::from_utf8(columns).unwrap_or_default().trim()
 }
 
 /// The whole number between two columns.
-fn number(line: &[u8], first: usize, end: usize) -> Option<f64> {
+pub(super) fn number(line: &[u8], first: usize, end: usize) -> Option<f64> {
     let digits = text(line, first, end);
     let number = digits.parse::<i32>().ok()?;
     Some(f64::from(number))
