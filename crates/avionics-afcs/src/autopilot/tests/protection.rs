@@ -2,12 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! When the envelope protection levels the aircraft.
 
+use core::time::Duration;
+
 use avionics_base::time::STEP;
 
 use super::flight::Flight;
 use super::given;
 use crate::installation::tests::decks::FIRST;
-use crate::installation::{InFlight, Installation, PushLimit, Stability};
+use crate::installation::{InFlight, Installation, PushLimit, SlowPush, Stability};
 use crate::modes::Lateral;
 
 /// The first deck with other rules for the protection.
@@ -163,5 +165,56 @@ fn a_push_ends_with_the_limit_at_which_it_has_begun() {
             "{over:?}"
         );
         assert_eq!(pushes_nose(&mut flight, near.0, near.1), None, "{over:?}");
+    }
+}
+
+/// 190-02177-03_b, section 8.11: the nose is pushed down once the airspeed has been too low, or the
+/// stall warning has lasted, for a time. The push ends with either.
+#[test]
+fn a_push_for_a_low_airspeed_begins_after_its_time() {
+    let by_airspeed = with(|rules| {
+        rules.slow = SlowPush::Airspeed {
+            limit_kt: PushLimit {
+                from: 55.0,
+                full: 45.0,
+                until: 55.0,
+            },
+            after: Duration::from_secs(1),
+        };
+    });
+    let by_warning = with(|rules| {
+        rules.slow = SlowPush::StallWarning {
+            strength: 0.8,
+            after: Duration::from_millis(500),
+        };
+    });
+    for (of, after, strength) in [
+        (by_airspeed, Duration::from_secs(1), 0.5),
+        (by_warning, Duration::from_millis(500), 0.8),
+    ] {
+        let mut flight = Flight::of(of);
+        let mut fly = |is_slow: bool, knows_height: bool| {
+            flight.inputs.stall = given::stall(is_slow);
+            flight.inputs.is_place_trusted = knows_height;
+            pushes_nose(&mut flight, 2.0, if is_slow { 50.0 } else { 55.0 })
+        };
+        let steps = after.as_micros().div_euclid(STEP.as_micros());
+        for _ in 0..2 {
+            for _ in 0..steps {
+                assert_eq!(fly(true, true), None, "{after:?}");
+            }
+            // A moment without it, and the time begins anew.
+            assert_eq!(fly(false, true), None, "{after:?}");
+        }
+        for _ in 0..steps {
+            assert_eq!(fly(true, true), None, "{after:?}");
+        }
+        assert_eq!(fly(true, true), Some(strength), "{after:?}");
+        assert_eq!(fly(true, true), Some(strength), "{after:?}");
+        assert_eq!(fly(false, true), None, "{after:?}");
+        // It may be a landing.
+        for _ in 0..=steps {
+            assert_eq!(fly(true, false), None, "{after:?}");
+        }
     }
 }

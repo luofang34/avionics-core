@@ -24,6 +24,8 @@ pub(super) struct Guard {
     is_high_enough: bool,
     push: EnvelopePush,
     nose: NosePushes,
+    /// For how long the aircraft has been too slow.
+    slow_for: Held,
     may_level: bool,
     held: Held,
     window: Window,
@@ -38,6 +40,7 @@ impl Default for Guard {
             is_high_enough: false,
             push: EnvelopePush::default(),
             nose: NosePushes::default(),
+            slow_for: Held::new(),
             may_level: false,
             held: Held::new(),
             window: Window::default(),
@@ -66,7 +69,30 @@ impl Guard {
     fn let_go(&mut self) {
         self.push = EnvelopePush::default();
         self.nose = NosePushes::default();
+        self.slow_for = Held::new();
         self.window.clear();
+    }
+
+    /// How hard the nose is pushed down for a low airspeed at `tick`, if it is.
+    fn slow(&mut self, tick: &Tick, situation: &Situation<'_>, air: &AirState) -> Option<f64> {
+        let rule = situation.of.stability?.slow;
+        let (is_slow, after) = match rule {
+            SlowPush::Airspeed { limit_kt, after } => (air.ias_kt < limit_kt.from, after),
+            SlowPush::StallWarning { after, .. } => (situation.is_stalling, after),
+        };
+        // A low speed is left alone while the height over the ground is not known: it may be a
+        // landing.
+        let is_landing = situation.above_ground_ft.is_none() || !situation.is_place_trusted;
+        let slow_for = self.slow_for.step(tick, is_slow && !is_landing);
+        let begins = slow_for.is_some_and(|slow_for| slow_for >= after);
+        let was = self.nose.slow;
+        if is_landing || !(begins || was.is_some()) {
+            return None;
+        }
+        match rule {
+            SlowPush::Airspeed { limit_kt, .. } => strength_below(air.ias_kt, limit_kt, was),
+            SlowPush::StallWarning { strength, .. } => is_slow.then_some(strength),
+        }
     }
 
     /// It waits for a height only while there is one to wait for. Without, it watches at
@@ -162,10 +188,8 @@ impl Autopilot {
             guard.let_go();
             return;
         }
-        // A low speed is left alone while the height over the ground is not known: it may be a
-        // landing.
-        let is_landing = situation.above_ground_ft.is_none() || !situation.is_place_trusted;
-        guard.nose = NosePushes::new(rules, state, air, is_landing, &guard.nose);
+        let slow = guard.slow(tick, situation, air);
+        guard.nose = guard.nose.go_on(rules, state, air, slow);
         guard.push = EnvelopePush {
             roll: push_roll(rules, state, guard.push.roll),
             pitch: guard.nose.push(rules, state),
@@ -211,18 +235,13 @@ struct NosePushes {
 }
 
 impl NosePushes {
-    fn new(rules: &Stability, state: &State, air: &AirState, is_landing: bool, was: &Self) -> Self {
-        let slow = match rules.slow {
-            SlowPush::Airspeed { limit_kt, .. } if !is_landing => {
-                strength_below(air.ias_kt, limit_kt, was.slow)
-            }
-            SlowPush::Airspeed { .. } | SlowPush::StallWarning { .. } => None,
-        };
+    /// The next ones, with that for a low airspeed.
+    fn go_on(&self, rules: &Stability, state: &State, air: &AirState, slow: Option<f64>) -> Self {
         let pushes = Self {
-            high: strength_at(state.pitch_deg, rules.nose_up_deg, was.high),
+            high: strength_at(state.pitch_deg, rules.nose_up_deg, self.high),
             slow,
-            low: strength_below(state.pitch_deg, rules.nose_down_deg, was.low),
-            fast: strength_at(air.ias_kt, rules.fast_kt, was.fast),
+            low: strength_below(state.pitch_deg, rules.nose_down_deg, self.low),
+            fast: strength_at(air.ias_kt, rules.fast_kt, self.fast),
         };
         // Nothing is pushed when it is both, which no pitch would mend.
         let is_both = pushes.down().is_some() && pushes.up().is_some();

@@ -27,9 +27,6 @@ pub enum MissingRule {
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,
-    /// A push at a low airspeed that begins after a time, or by the stall warning
-    /// ([`SlowPush`](super::SlowPush)).
-    SlowPushLater,
     /// Levelling the aircraft, but not for a push that a low airspeed brings
     /// ([`counts_slow`](super::LevelRule::counts_slow)).
     LevelNotWhenSlow,

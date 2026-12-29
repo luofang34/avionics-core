@@ -14,7 +14,7 @@ use avionics_base::time::Time;
 
 use crate::inputs::{
     AboveGround, Course, Descent, DescentPath, GlideSlope, Glidepath, Guide, Inputs, Plan,
-    ReceiverBar, Selected, Servos, Steering,
+    ReceiverBar, Selected, Servos, Stall, Steering,
 };
 
 pub(in crate::autopilot::tests) use aircraft::{
@@ -75,6 +75,14 @@ pub(in crate::autopilot::tests) fn wheels(on_ground: bool) -> Option<Message<Air
 
 /// The buttons of the yoke: the one that disconnects, and the half of the trim switch that gives
 /// it power.
+/// A warning of a stall, or that there is none.
+pub(in crate::autopilot::tests) fn stall(warns: bool) -> Option<Message<Stall>> {
+    let body = Stall {
+        warns: Reading::told(warns),
+    };
+    says(UnitKind::Airframe, body)
+}
+
 pub(in crate::autopilot::tests) fn yoke(disconnect: bool, arm: bool) -> Option<Message<Yoke>> {
     let switch = TrimSwitch {
         arm,

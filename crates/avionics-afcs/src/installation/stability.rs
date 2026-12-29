@@ -242,14 +242,7 @@ impl Stability {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 2] {
-        let later = match self.slow {
-            SlowPush::Airspeed { after, .. } => !after.is_zero(),
-            SlowPush::StallWarning { .. } => true,
-        };
-        [
-            (later, MissingRule::SlowPushLater),
-            (!self.level.counts_slow, MissingRule::LevelNotWhenSlow),
-        ]
+    pub(super) fn missing(&self) -> [Asked; 1] {
+        [(!self.level.counts_slow, MissingRule::LevelNotWhenSlow)]
     }
 }

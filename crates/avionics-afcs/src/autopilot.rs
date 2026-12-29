@@ -82,8 +82,7 @@ const LONGEST: Duration = Duration::from_secs(1);
 /// [checked](Installation::checked), so it does not fly by other rules than it asked for. What a
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
-/// - Nothing follows from the [stall warning](Inputs::stall) and the [effort of a
-///   servo](Servo::effort).
+/// - Nothing follows from the [effort of a servo](Servo::effort).
 /// - Not shown is the effort [in roll](ServosShown::roll_effort) and
 ///   [in pitch](ServosShown::pitch_effort). It is not among the causes either.
 ///
