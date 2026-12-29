@@ -17,7 +17,7 @@ live in Sim3X and come over one by one.
 | `crates/avionics-plan` | The flight plan: its two ends, its procedures and its legs in the order they are flown, with courses and distances |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |
 | `crates/glass-instruments` | Parts of the flight instruments that decks share: ticks, rolling figures, tapes, the compass card and the turn, the cross over a lost value |
-| `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, and what the crew selects to fly by |
+| `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit, and what the crew selects to fly by |
 | `crates/cockpit-link` | The messages between a display unit and its screen in the cockpit of a simulator, as bytes; the names of the keys and knobs of a cockpit |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
@@ -26,7 +26,7 @@ live in Sim3X and come over one by one.
 | `adapters/glass-pairing` | The code that a deck shows, and the devices that have given it and may work the deck |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `adapters/avionics-screens` | The displays of a deck on the screens of the cockpit that the simulator draws, on the graphics card from beginning to end |
-| `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys and knobs in the cockpit, and the hands on them |
+| `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys, knobs and lamps in the cockpit, and the hands on them |
 | `adapters/avionics-variation` | How far magnetic north lies from true north at any place, by the published model of the field; one date for everything in a cockpit |
 | `adapters/avionics-navpacks` | Airports, runways, radio frequencies, navaids and fixes from the packs of a flight bag, as the avionics ask for them |
 | `adapters/avionics-memory` | What a unit remembers without power, in a file: never half written, a damaged one put aside, each entry that cannot be read lost alone and named |

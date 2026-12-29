@@ -23,7 +23,7 @@
 //!
 //! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
 //! was done with them since the step before, in the words of the link to a cockpit. [`OnYoke`] does the
-//! same for the buttons and the trim switch of the yoke.
+//! same for the buttons and the trim switch of the yoke. A [`FittedLamp`] is a lamp of the deck there.
 //!
 //! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
 //! they say.
@@ -54,6 +54,7 @@ mod electrics;
 mod equipment;
 mod flight;
 mod hands;
+mod lamps;
 mod powerplant;
 mod radios;
 mod ranges;
@@ -70,6 +71,7 @@ mod yoke;
 
 pub use electrics::{ElectricSignals, Electrics};
 pub use hands::{Fitted, Hands};
+pub use lamps::FittedLamp;
 pub use powerplant::{EngineSensors, Powerplant};
 pub use radios::{NotSet, Receivers};
 pub use ranges::Ranges;

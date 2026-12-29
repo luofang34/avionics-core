@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! What the avionics work out beside the flight plan and the autopilot: timers, the time in
-//! flight, the keys below a display, what the crew selects to fly by, and from where a height is
-//! called.
+//! flight, the keys below a display, the lamps on a unit, what the crew selects to fly by, and from
+//! where a height is called.
 //!
 //! It reads no sensor, file or clock, knows no display, and needs neither an operating system
 //! nor a memory allocator.
@@ -13,6 +13,7 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod lamps;
 pub mod landing;
 pub mod selected;
 pub mod softkeys;
