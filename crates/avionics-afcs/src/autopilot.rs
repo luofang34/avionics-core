@@ -253,7 +253,6 @@ impl Autopilot {
     fn go_on_testing(&mut self, tick: &Tick, servos: &Servos) {
         let runs = self.of.get().alerts.test.runs;
         match &mut self.test {
-            Test::Passed => {}
             test if servos.controller == Controller::Unpowered => *test = Test::NotBegun,
             Test::NotBegun => self.test = Test::Runs(Timer::new()),
             Test::Runs(since) => {
@@ -261,6 +260,7 @@ impl Autopilot {
                     self.test = Test::Passed;
                 }
             }
+            Test::Passed => {}
         }
     }
 

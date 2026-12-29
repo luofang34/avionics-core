@@ -11,11 +11,11 @@ use avionics_base::time::{STEP, Time};
 
 use super::super::Autopilot;
 use super::given::{self, NOW, cruise, servos};
-use crate::inputs::{Given, Inputs};
+use crate::inputs::{Controller, Given, Inputs};
 use crate::installation::Installation;
 use crate::installation::tests::decks::FIRST;
 use crate::keys::{Key, Refusal};
-use crate::shown::{Disconnected, Shown};
+use crate::shown::{Disconnected, ServoTest, Shown};
 
 /// An autopilot in level flight, and its time.
 struct Flight {
@@ -104,4 +104,28 @@ fn a_refused_key_leaves_the_alert_of_the_yaw_damper() {
     assert_eq!(flight.shown().yaw_undamped, alert(0));
     flight.press(Key::Acknowledge).unwrap();
     assert_eq!(flight.shown().yaw_undamped, None);
+}
+
+/// The supplement, section 7, "Preflight Test": the servos test themselves whenever they get power,
+/// and that includes the breaker that is pushed in again in flight.
+#[test]
+fn servos_that_have_lost_their_power_test_themselves_again() {
+    let mut flight = Flight::of(FIRST);
+    flight.press(Key::Autopilot).unwrap();
+    flight.inputs.units.autopilot = Controller::Unpowered;
+    flight.step();
+    let test = |flight: &Flight| flight.shown().servos.test;
+    assert!(!flight.shown().is_engaged);
+    assert_eq!(test(&flight), ServoTest::NotBegun);
+    flight.inputs.units.autopilot = Controller::Works;
+    flight.step();
+    let runs = FIRST.alerts.test.runs;
+    for _ in 0..runs.as_millis() / STEP.as_millis() {
+        assert_eq!(test(&flight), ServoTest::Runs);
+        assert_eq!(flight.press(Key::Autopilot), Err(Refusal::TestRuns));
+        flight.step();
+    }
+    assert_eq!(test(&flight), ServoTest::Passed);
+    flight.press(Key::Autopilot).unwrap();
+    assert!(flight.shown().is_engaged);
 }

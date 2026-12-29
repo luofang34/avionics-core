@@ -56,7 +56,7 @@ done 55:Autopilot 56:Heading 57:Altitude 358:Autopilot 359:Heading 560:Disconnec
 = descent_end 0:-
 = descent_near_end 0:-
 = descent_along_plan 0:-
-sum 0x0c6b1fb82f3b9679
+sum 0x702869b83b07734f
 > 0 off watches
 > 55 AP Roll Pitch+SelectedCapture trims
 > 56 AP Heading Pitch+SelectedCapture trims
@@ -243,31 +243,29 @@ sum 0x0c6b1fb82f3b9679
 > 11976 Heading Altitude no-servos let-go
 > 12076 Heading Altitude no-servos let-go refused:NoAutopilot
 > 12077 Roll Altitude no-servos let-go
-> 12128 Roll Altitude watches let-go
-> 12278 Roll Altitude watches
-> 12280 off watches
-> 12331 AP Roll Pitch+SelectedCapture trims
-> 12332 AP Track Pitch+SelectedCapture trims
-> 12333 AP Track VerticalSpeed+SelectedCapture trims
-> 12534 Track VerticalSpeed+SelectedCapture no-servos let-go
-> 12634 Track VerticalSpeed+SelectedCapture no-servos let-go refused:NoAutopilot
-> 12635 Heading VerticalSpeed+SelectedCapture no-servos let-go
-> 12686 Heading VerticalSpeed+SelectedCapture watches let-go
-> 12836 Heading VerticalSpeed+SelectedCapture watches
-> 12838 off watches
-> 12889 AP Roll Pitch+SelectedCapture trims
-> 12890 AP Gps Pitch+SelectedCapture trims
-> 12891 AP Gps Airspeed+SelectedCapture trims
-> 13092 Gps Airspeed+SelectedCapture no-servos let-go
-> 13192 Gps Airspeed+SelectedCapture no-servos let-go refused:NoAutopilot
-> 13193 Heading Airspeed+SelectedCapture no-servos let-go
-> 13244 Heading Airspeed+SelectedCapture watches let-go
-> 13394 Heading Airspeed+SelectedCapture watches
-> 13396 off watches
-> 13447 AP Roll Pitch+SelectedCapture trims
-> 13448 AP Heading Pitch+SelectedCapture trims
-> 13449 AP Heading Altitude trims
-> 13650 off watches let-go
+> 12128 Roll Altitude tests let-go
+> 12278 Roll Altitude tests
+> 12280 off tests
+> 12331 off tests refused:TestRuns
+> 12332 Track Pitch+SelectedCapture tests
+> 12333 Track VerticalSpeed+SelectedCapture tests
+> 12534 Track VerticalSpeed+SelectedCapture no-servos
+> 12634 Track VerticalSpeed+SelectedCapture no-servos refused:NoAutopilot
+> 12635 Heading VerticalSpeed+SelectedCapture no-servos
+> 12686 Heading VerticalSpeed+SelectedCapture tests
+> 12838 off tests
+> 12889 off tests refused:TestRuns
+> 12890 Gps Pitch+SelectedCapture tests
+> 12891 Gps Airspeed+SelectedCapture tests
+> 13092 Gps Airspeed+SelectedCapture no-servos
+> 13192 Gps Airspeed+SelectedCapture no-servos refused:NoAutopilot
+> 13193 Heading Airspeed+SelectedCapture no-servos
+> 13244 Heading Airspeed+SelectedCapture tests
+> 13396 off tests
+> 13447 off tests refused:TestRuns
+> 13448 Heading Pitch+SelectedCapture tests
+> 13449 Heading Altitude tests
+> 13650 off watches
 > 13750 AP Roll Pitch+SelectedCapture trims
 > 13951 Roll Pitch+SelectedCapture watches disconnected
 > 13952 Roll Pitch+SelectedCapture watches
