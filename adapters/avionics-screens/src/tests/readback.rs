@@ -7,12 +7,19 @@
 
 use sim_core::SensorIntrinsics;
 use sim_render::{
-    APERTURE_COLOUR_FORMAT, CompositorPass, CompositorTarget, HeadlessGpu, OffscreenAperture,
-    OverlayQuad, PinholeProjection, ViewportRect,
+    APERTURE_COLOUR_FORMAT, CompositorPass, CompositorTarget, OffscreenAperture, OverlayQuad,
+    PinholeProjection, ViewportRect,
 };
 
+/// The device of a test and its queue.
+type Gpu<'a> = (&'a wgpu::Device, &'a wgpu::Queue);
+
 /// The tightly packed RGBA rows of `screen`, which is `size` pixels large, top first.
-pub(super) fn rgba(gpu: &HeadlessGpu, screen: &wgpu::TextureView, size: [u32; 2]) -> Vec<u8> {
+pub(super) fn rgba(
+    (device, queue): Gpu<'_>,
+    screen: &wgpu::TextureView,
+    size: [u32; 2],
+) -> Vec<u8> {
     let [width, height] = size;
     let intrinsics = SensorIntrinsics {
         width,
@@ -22,7 +29,6 @@ pub(super) fn rgba(gpu: &HeadlessGpu, screen: &wgpu::TextureView, size: [u32; 2]
         cx: f64::from(width) / 2.0,
         cy: f64::from(height) / 2.0,
     };
-    let (device, queue) = (&gpu.device, &gpu.queue);
     let projection = PinholeProjection::new(intrinsics, 1.0).expect("a camera");
     let camera = OffscreenAperture::new(device, projection).expect("a target");
     let pass = pollster::block_on(CompositorPass::new(device, APERTURE_COLOUR_FORMAT));
@@ -56,8 +62,8 @@ pub(super) fn rgba(gpu: &HeadlessGpu, screen: &wgpu::TextureView, size: [u32; 2]
 }
 
 /// A map's picture of one `colour`.
-pub(super) fn plain(gpu: &HeadlessGpu, [r, g, b]: [f64; 3]) -> wgpu::TextureView {
-    let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+pub(super) fn plain((device, queue): Gpu<'_>, [r, g, b]: [f64; 3]) -> wgpu::TextureView {
+    let texture = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("a map"),
         size: wgpu::Extent3d {
             width: 8,
@@ -72,7 +78,7 @@ pub(super) fn plain(gpu: &HeadlessGpu, [r, g, b]: [f64; 3]) -> wgpu::TextureView
         view_formats: &[],
     });
     let view = texture.create_view(&Default::default());
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = device.create_command_encoder(&Default::default());
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
             view: &view,
@@ -85,6 +91,6 @@ pub(super) fn plain(gpu: &HeadlessGpu, [r, g, b]: [f64; 3]) -> wgpu::TextureView
         })],
         ..Default::default()
     });
-    gpu.queue.submit([encoder.finish()]);
+    queue.submit([encoder.finish()]);
     view
 }
