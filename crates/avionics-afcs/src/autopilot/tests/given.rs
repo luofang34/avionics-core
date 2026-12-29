@@ -125,14 +125,14 @@ pub(in crate::autopilot::tests) fn rolls(inputs: &mut Inputs, airspeed_kt: f64) 
 
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
-    airs(inputs, [altitude_ft, vs_fpm], 100.0);
+    airs(inputs, [altitude_ft, vs_fpm], [100.0, 0.0]);
 }
 
-/// The same with the airspeed.
+/// The same with the airspeed, and by how much that changes in a second.
 pub(in crate::autopilot::tests) fn airs(
     inputs: &mut Inputs,
     [altitude_ft, vs_fpm]: [f64; 2],
-    airspeed_kt: f64,
+    [airspeed_kt, change_kt_s]: [f64; 2],
 ) {
     let air = AirData {
         airspeed: reads(airspeed_kt),
@@ -142,7 +142,7 @@ pub(in crate::autopilot::tests) fn airs(
     let worked_out = WorkedOut {
         altitude: reads(altitude_ft),
         true_airspeed: reads(TRUE_AIRSPEED_KT),
-        acceleration: reads(0.0),
+        acceleration: reads(change_kt_s),
     };
     inputs.air = says(UnitKind::AirData, air);
     inputs.worked_out = says(UnitKind::AirData, worked_out);

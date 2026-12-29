@@ -2,6 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! What the airspeed does to the way up and down: 190-02177-03_b, sections 7.4 and 7.6.
 
+use core::time::Duration;
+
+use avionics_base::cause::{AutopilotCause, What};
+
 use super::flight::Flight;
 use super::given;
 use crate::installation::Installation;
@@ -15,7 +19,7 @@ const LEVEL_FT: f64 = 3_000.0;
 const NOSE_DEG: f64 = 2.0;
 
 fn flies_at(flight: &mut Flight, airspeed_kt: f64) {
-    given::airs(&mut flight.inputs, [LEVEL_FT, 0.0], airspeed_kt);
+    given::airs(&mut flight.inputs, [LEVEL_FT, 0.0], [airspeed_kt, 0.0]);
 }
 
 /// How much higher than now the nose is to be in the end.
@@ -119,6 +123,64 @@ fn the_nose_goes_up_for_the_fastest_airspeed_in_the_modes_of_the_installation() 
                     assert!(up_deg.abs() < 0.5, "{case:?}");
                 }
             }
+        }
+    }
+}
+
+/// Section 7.6, "Underspeed Protection": the crew is told when the trend of the airspeed comes to
+/// the slowest one, and once more when the airspeed does. A small swing takes neither back.
+#[test]
+fn the_crew_is_told_of_a_low_airspeed_before_the_nose_goes_down() {
+    let mut of: Installation = FIRST;
+    let slow = of.speeds.slow.as_mut().unwrap();
+    slow.rule.told_at_kt = 62.0;
+    slow.rule.told_ahead = Some(Duration::from_secs(6));
+    let nears = SpeedShown {
+        nears_slowest: true,
+        ..SpeedShown::default()
+    };
+    let is_slow = SpeedShown {
+        beyond: Some(SpeedLimit::Slowest),
+        ..SpeedShown::default()
+    };
+    let nothing = SpeedShown::default();
+    let slows = acts(SpeedLimit::Slowest);
+    for engages in [true, false] {
+        let mut flight = Flight::of(of);
+        let key = if engages {
+            Key::Autopilot
+        } else {
+            Key::Director
+        };
+        flight.press(key).unwrap();
+        for (airspeed_kt, change_kt_s, expected) in [
+            (70.0, -1.2, nothing),
+            (70.0, -1.4, nears),
+            (70.0, -1.2, nears),
+            (70.0, -1.1, nothing),
+            (62.5, 0.0, nothing),
+            (62.0, 0.0, is_slow),
+            (62.5, 0.0, is_slow),
+            (63.0, 0.0, nothing),
+            (63.0, -0.5, nears),
+            (60.0, -0.5, slows),
+            (65.5, 1.0, slows),
+            (66.0, 1.0, nothing),
+        ] {
+            let level = [LEVEL_FT, 0.0];
+            given::airs(&mut flight.inputs, level, [airspeed_kt, change_kt_s]);
+            flight.step();
+            let expected = if engages { expected } else { nothing };
+            let case = (airspeed_kt, change_kt_s);
+            assert_eq!(flight.shown().speed, expected, "{case:?}");
+            let told = |cause| {
+                let causes = flight.causes();
+                let mut causes = causes.iter();
+                causes.any(|held| held.what() == What::Autopilot(cause))
+            };
+            let causes = [AutopilotCause::NearsSlowest, AutopilotCause::TooSlow].map(told);
+            let is_slow = expected.beyond.is_some();
+            assert_eq!(causes, [expected.nears_slowest, is_slow], "{case:?}");
         }
     }
 }

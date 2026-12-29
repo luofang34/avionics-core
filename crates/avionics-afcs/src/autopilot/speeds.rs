@@ -2,22 +2,44 @@
 // Copyright (C) 2026 Fang Luo
 //! What the autopilot does when it is about to fly too slow or too fast.
 
+use core::time::Duration;
+
 use super::capture::THERE_FT;
 use super::laws::AirState;
 use super::{Autopilot, Situation};
-use crate::installation::{SlowEnd, SlowSign, SpeedLimits};
-use crate::shown::SpeedLimit;
+use crate::installation::{SlowEnd, SlowRule, SlowSign};
+use crate::shown::{SpeedLimit, SpeedShown};
 
 /// How far past the speed it holds the aircraft is quicker or slower than that, knots. A speed
 /// that is held swings by up to 0.6 of them. Were this less, holding it would let go of it.
 const PAST_KT: f64 = 1.0;
 
 /// The airspeed at which it is too slow, and the one to come to before the mode goes on.
-fn slowest_kt(speeds: &SpeedLimits) -> Option<[f64; 2]> {
-    let rule = speeds.slow?.rule;
+fn slowest_kt(rule: &SlowRule) -> Option<[f64; 2]> {
     match (rule.begins, rule.ends) {
         (SlowSign::Airspeed(from), SlowEnd::Airspeed(until)) => Some([from, until]),
         _ => None,
+    }
+}
+
+/// What the crew is told of a low airspeed, before the nose goes down for it: that it is reached,
+/// or else that it soon will be. `was` is what it was told at the last step.
+fn told(rule: &SlowRule, was: SpeedShown, air: &AirState) -> SpeedShown {
+    let is_down_to = |airspeed_kt: f64, was_so: bool| {
+        let from_kt = rule.told_at_kt;
+        airspeed_kt <= from_kt || (was_so && airspeed_kt < from_kt + PAST_KT)
+    };
+    if is_down_to(air.ias_kt, was.beyond == Some(SpeedLimit::Slowest)) {
+        return SpeedShown {
+            beyond: Some(SpeedLimit::Slowest),
+            ..SpeedShown::default()
+        };
+    }
+    let soon_kt = |ahead: Duration| air.ias_kt + air.accel_kt_s * ahead.as_secs_f64();
+    let is_near = |ahead| is_down_to(soon_kt(ahead), was.nears_slowest);
+    SpeedShown {
+        nears_slowest: rule.told_ahead.is_some_and(is_near),
+        ..SpeedShown::default()
     }
 }
 
@@ -26,7 +48,8 @@ impl Autopilot {
     /// at, or not yet brought well inside again by it.
     pub(super) fn is_too_fast(&self, situation: &Situation<'_>, air: Option<&AirState>) -> bool {
         let fastest = situation.of.speeds.fast.from_kt;
-        self.limit == Some(SpeedLimit::Fastest) || air.is_some_and(|air| air.ias_kt >= fastest)
+        self.speed.beyond == Some(SpeedLimit::Fastest)
+            || air.is_some_and(|air| air.ias_kt >= fastest)
     }
 
     /// The `pitch` that keeps an airspeed, but the one to fly level by where that would lead away
@@ -60,28 +83,38 @@ impl Autopilot {
         situation: &Situation<'_>,
         air: Option<&AirState>,
     ) -> f64 {
-        let held = self.limit.take();
+        let was = core::mem::take(&mut self.speed);
         let directs = !situation.on_ground && !situation.servos.is_steered;
         let Some(air) = air.filter(|_| directs) else {
             return pitch;
         };
         let speeds = &situation.of.speeds;
-        let slow = slowest_kt(speeds).filter(|_| self.engaged);
+        let slowest = speeds.slow.map(|slow| slow.rule).filter(|_| self.engaged);
+        let slow = slowest.as_ref().and_then(slowest_kt);
         let fast = speeds.fast;
         let has_fastest = fast.modes.has(self.vertical) && (self.engaged || fast.by_hand);
-        self.limit = if slow.is_some_and(|[slowest, _]| air.ias_kt <= slowest) {
+        let limit = if slow.is_some_and(|[slowest, _]| air.ias_kt <= slowest) {
             Some(SpeedLimit::Slowest)
         } else if has_fastest && air.ias_kt >= fast.from_kt {
             Some(SpeedLimit::Fastest)
         } else {
-            held.filter(|limit| match limit {
+            was.beyond.filter(|limit| match limit {
+                _ if !was.acts => false,
                 SpeedLimit::Slowest => {
                     slow.is_some_and(|[_, quick_again]| air.ias_kt < quick_again + PAST_KT)
                 }
                 SpeedLimit::Fastest => has_fastest && air.ias_kt > fast.until_kt - PAST_KT,
             })
         };
-        match (self.limit, slow) {
+        self.speed = match limit {
+            Some(_) => SpeedShown {
+                nears_slowest: false,
+                beyond: limit,
+                acts: true,
+            },
+            None => slowest.map_or_else(SpeedShown::default, |rule| told(&rule, was, air)),
+        };
+        match (limit, slow) {
             (Some(SpeedLimit::Slowest), Some([_, quick_again])) => {
                 self.laws.pitch_for_speed(air, quick_again).min(pitch)
             }
