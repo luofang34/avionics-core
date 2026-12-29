@@ -38,6 +38,12 @@ pub enum MissingRule {
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,
+    /// An arc that is flown to its end before a course is captured
+    /// ([`is_flown_out`](super::ArcRules::is_flown_out)).
+    ArcFlownOut,
+    /// An arc that is not taken up again once the crew has left it
+    /// ([`ends_when_left`](super::ArcRules::ends_when_left)).
+    ArcOnceLeft,
     /// A time before an interrupted descent is met again
     /// ([`DescentMet::after`](super::DescentMet::after)).
     DescentAfterTime,
@@ -49,6 +55,9 @@ pub enum MissingRule {
     /// A go-around that a key for one axis ends for both
     /// ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
+    /// An autopilot that disconnects when the display with the flight instruments goes dark
+    /// ([`disconnects_with_flight_display`](super::Rules::disconnects_with_flight_display)).
+    DisconnectedWithDisplay,
     /// A tone that ends before the flash ([`tone`](super::AlertTimes::tone)).
     ToneApart,
     /// A test of the servos that can fail ([`TestTimes`](super::TestTimes)).

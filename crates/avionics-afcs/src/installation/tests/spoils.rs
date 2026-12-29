@@ -8,7 +8,7 @@ use super::super::*;
 type Spoil = fn(&mut Installation, f64);
 
 /// Every number that an installation can hold, by its name.
-pub(super) const VALUES: [(&str, Spoil); 58] = [
+pub(super) const VALUES: [(&str, Spoil); 59] = [
     ("ranges.pitch_deg.least", |of, x| {
         of.ranges.pitch_deg.least = x
     }),
@@ -79,6 +79,9 @@ pub(super) const VALUES: [(&str, Spoil); 58] = [
     }),
     ("rules.descent.jump_ft", |of, x| {
         of.rules.descent.jump_ft = of.rules.descent.jump_ft.map(|_| x)
+    }),
+    ("rules.descent.lost_when_fast_ft", |of, x| {
+        of.rules.descent.lost_when_fast_ft = of.rules.descent.lost_when_fast_ft.map(|_| x)
     }),
     ("speeds.slow.rule.told_at_kt", |of, x| {
         slow(of).rule.told_at_kt = x

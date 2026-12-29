@@ -129,12 +129,18 @@ pub enum Displays {
     /// Each its own.
     #[default]
     Own,
-    /// One shows nothing, and another one the pictures of both.
+    /// One shows nothing, and another one the pictures of both. What a descent does then stands in
+    /// its [rules](crate::installation::DescentRules::ends_with_display).
     Shared {
-        /// It is the one with the flight instruments that shows nothing.
+        /// It is the one with the flight instruments that shows nothing. The autopilot disconnects
+        /// by itself where the
+        /// [rules](crate::installation::Rules::disconnects_with_flight_display) say so, and goes on
+        /// elsewhere. The director keeps its modes, and the yaw damper goes on. If another display
+        /// is the dark one, the autopilot goes on everywhere.
         flight_is_dark: bool,
     },
-    /// None shows the flight instruments.
+    /// None shows the flight instruments. The autopilot disconnects by itself and the director goes
+    /// off, in every aircraft. The yaw damper goes on, and the autopilot can be engaged again.
     Dark,
 }
 

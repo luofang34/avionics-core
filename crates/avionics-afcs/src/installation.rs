@@ -18,7 +18,9 @@ pub use alerts::{AlertTimes, Effort, TestTimes};
 pub use banks::{BankLimits, RollHold, TurnBank};
 pub use fault::{Fault, MissingRule};
 pub use ranges::{AirspeedOnGround, Range, Ranges, WheelAltitude};
-pub use rules::{CourseCapture, DescentMet, DescentRules, GoAround, Rules, SteepestAttitude};
+pub use rules::{
+    ArcRules, CourseCapture, DescentMet, DescentRules, GoAround, Rules, SteepestAttitude,
+};
 pub use speeds::{CriticalModes, FastLimit, SlowEnd, SlowLimit, SlowRule, SlowSign, SpeedLimits};
 pub use stability::{InFlight, LevelHeights, LevelRule, PushLimit, SlowPush, Stability};
 pub use trim::{TrimPoint, TrimRate};

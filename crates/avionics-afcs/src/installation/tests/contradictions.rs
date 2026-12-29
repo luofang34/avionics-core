@@ -15,7 +15,7 @@ pub(super) type Change = fn(&mut Installation);
 /// The deck, what is changed in it, and the two names that then do not fit.
 pub(super) type Contradiction = (Installation, Change, [&'static str; 2]);
 
-pub(super) static CONTRADICTIONS: [Contradiction; 46] = [
+pub(super) static CONTRADICTIONS: [Contradiction; 47] = [
     (
         FIRST,
         |of| of.ranges.pitch_deg.least = 20.0,
@@ -140,6 +140,14 @@ pub(super) static CONTRADICTIONS: [Contradiction; 46] = [
         SECOND,
         |of| of.rules.descent.jump_ft = Some(0.0),
         ["rules.descent.jump_ft", "a jump"],
+    ),
+    (
+        SECOND,
+        |of| of.rules.descent.lost_when_fast_ft = Some(199.0),
+        [
+            "rules.descent.lost_when_fast_ft",
+            "rules.descent.met_again.within_ft",
+        ],
     ),
     (
         FIRST,

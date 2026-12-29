@@ -39,10 +39,13 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::PresentAirspeedOnGround,
         MissingRule::BankOfTurns,
         MissingRule::CourseNearOnly,
+        MissingRule::ArcFlownOut,
+        MissingRule::ArcOnceLeft,
         MissingRule::DescentAfterTime,
         MissingRule::DescentLostByJump,
         MissingRule::DescentLostWithDisplay,
         MissingRule::GoAroundAsOne,
+        MissingRule::DisconnectedWithDisplay,
         MissingRule::ToneApart,
         MissingRule::FailingTest,
         MissingRule::StuckTrimSwitch,
@@ -82,6 +85,7 @@ fn what_an_aircraft_goes_without_needs_no_rule() {
         of.fitted = Fitted::default();
         of.ranges.altitude_by_wheel = None;
         of.speeds.slow = None;
+        of.rules.descent.lost_when_fast_ft = None;
         spoils::stability(of).level.heights = None;
         spoils::stability(of).off_after = None;
     });
@@ -144,12 +148,21 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 8] = [
+    let asked: [(MissingRule, contradictions::Change); 11] = [
         (MissingRule::BankOfTurns, |of| {
             of.banks.along_course = TurnBank::Most(10.0);
         }),
         (MissingRule::BankOfTurns, |of| {
             of.banks.to_heading = TurnBank::Most(20.0);
+        }),
+        (MissingRule::ArcFlownOut, |of| {
+            of.rules.arc.is_flown_out = true;
+        }),
+        (MissingRule::ArcOnceLeft, |of| {
+            of.rules.arc.ends_when_left = true;
+        }),
+        (MissingRule::DisconnectedWithDisplay, |of| {
+            of.rules.disconnects_with_flight_display = true;
         }),
         (MissingRule::FailingTest, |of| {
             of.alerts.test.fails_by_button = true;

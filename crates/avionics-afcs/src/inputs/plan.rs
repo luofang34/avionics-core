@@ -12,6 +12,10 @@ pub struct Plan {
     pub steering: Option<Steering>,
     /// Its navigator steers by bank itself, and not by turns of the standard rate.
     pub steers_by_bank: bool,
+    /// The active leg is an arc. The number is another one each time that an arc becomes the active
+    /// leg, the same arc too, and the same one for as long as it is. So an arc that was activated
+    /// anew can be told from one that the crew has left. None on every other leg.
+    pub arc: Option<u32>,
     /// What the approach in it gives. None without one, and from where its missed approach begins.
     pub approach: Option<ApproachGuidance>,
     /// The glidepath of that approach. None while the plan gives none where the aircraft is, and

@@ -60,6 +60,10 @@ pub(super) const FIRST: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Ahead,
+        arc: ArcRules {
+            is_flown_out: false,
+            ends_when_left: false,
+        },
         descent: DescentRules {
             met_again: DescentMet {
                 after: None,
@@ -67,6 +71,7 @@ pub(super) const FIRST: Installation = Installation {
                 within_ft: 50.0,
             },
             jump_ft: None,
+            lost_when_fast_ft: Some(200.0),
             ends_with_display: false,
         },
         go_around: GoAround {
@@ -74,6 +79,7 @@ pub(super) const FIRST: Installation = Installation {
             stays_engaged: true,
             is_one_mode: false,
         },
+        disconnects_with_flight_display: false,
     },
     alerts: AlertTimes {
         flash: Duration::from_secs(5),
@@ -209,6 +215,10 @@ pub(super) const SECOND: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Near,
+        arc: ArcRules {
+            is_flown_out: true,
+            ends_when_left: true,
+        },
         descent: DescentRules {
             met_again: DescentMet {
                 after: Some(Duration::from_secs(10)),
@@ -216,6 +226,7 @@ pub(super) const SECOND: Installation = Installation {
                 within_ft: 200.0,
             },
             jump_ft: Some(200.0),
+            lost_when_fast_ft: Some(200.0),
             ends_with_display: true,
         },
         go_around: GoAround {
@@ -223,6 +234,7 @@ pub(super) const SECOND: Installation = Installation {
             stays_engaged: true,
             is_one_mode: true,
         },
+        disconnects_with_flight_display: true,
     },
     alerts: AlertTimes {
         flash: Duration::from_secs(5),
