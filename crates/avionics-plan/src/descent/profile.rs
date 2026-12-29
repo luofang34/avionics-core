@@ -121,7 +121,7 @@ impl Before {
 
     /// The leg that comes now is the active one. Flown direct to, it begins at the aircraft.
     fn left_behind(self, active: &ActiveLeg) -> Self {
-        if active.from_leg().is_none() {
+        if active.direct().is_some() {
             return Self::NONE;
         }
         Self {

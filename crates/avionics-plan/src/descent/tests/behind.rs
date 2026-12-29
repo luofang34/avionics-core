@@ -73,6 +73,28 @@ fn an_altitude_that_was_unfit_counts_once_the_one_before_it_is_behind() {
     }
 }
 
+/// So does the path to a leg that leads straight to its fix from wherever the one before it ends.
+#[test]
+fn the_line_from_the_crossing_before_stays_when_that_is_passed() {
+    for code in [Code::Tf, Code::Cf, Code::Df] {
+        let legs = [leg("FIRST", 0.1), coded(code, "SECOND")];
+        let mut plan = departure(&legs).plan;
+        set(&mut plan, 1, 4_000.0);
+        set(&mut plan, 2, 2_000.0);
+        let line = angle_deg(2_000.0, 0.1 * degree_nm());
+        assert!(line > 3.0);
+        let mut path = path();
+        for (place, lat_deg) in [(1, 0.05), (2, 0.12)] {
+            activate(&mut plan, place, NOWHERE);
+            let descent = path.step(&plan, &aircraft(lat_deg, 4_000.0), wanted);
+            let descent = descent.unwrap();
+            let second = descent.next.unwrap_or(descent.crossing);
+            assert_eq!(second.leg, id(&plan, 2));
+            near(second.angle_deg * 100.0, line * 100.0);
+        }
+    }
+}
+
 /// A point without an altitude is passed no higher than the crossing before it, and that crossing says nothing
 /// when it is lower than what comes.
 #[test]
