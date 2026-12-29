@@ -66,10 +66,12 @@ pub struct Inputs {
     ///
     /// The autopilot makes no key of them: at the message with which the disconnect button or the
     /// one for a go-around is held first, the deck gives the
-    /// [key](crate::keys::Key::Disconnect). From here the autopilot takes what lasts: no servo has
-    /// power while the first one is held, steering by hand goes on for as long as its button is,
-    /// and the trim runs as its switch says. A button or a switch of which nothing is known counts
-    /// as let go.
+    /// [key](crate::keys::Key::Disconnect). The key comes first and then the step: a step that finds
+    /// the button held disconnects too, and a key after it ends the alert at once.
+    ///
+    /// From here the autopilot takes what lasts: no servo has power while the first one is held,
+    /// steering by hand goes on for as long as its button is, and the trim runs as its switch says.
+    /// A button or a switch of which nothing is known counts as let go.
     pub yoke: Option<Message<Yoke>>,
     /// The height above the ground. Without it the envelope protection watches at every height, but
     /// leaves a low airspeed alone. It levels the aircraft then only where

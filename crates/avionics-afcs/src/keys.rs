@@ -72,8 +72,13 @@ pub enum Key {
 /// What a deck tells of when it happens. None of it can be refused.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event {
-    /// The selected source is another one, whoever has changed it. What is read already has the
-    /// new one.
+    /// The crew has chosen another source, or the plan of another navigator. What is read already
+    /// has the new one.
+    ///
+    /// It is not told when the source changes itself to the localizer of an approach:
+    /// [`has_changed_to_localizer`](crate::inputs::Plan::has_changed_to_localizer) says that, and
+    /// [`Lateral::Gps`](crate::modes::Lateral::Gps) goes on until the localizer is captured. This
+    /// event would end it.
     SourceChosen {
         /// The one before was the flight plan.
         from_plan: bool,

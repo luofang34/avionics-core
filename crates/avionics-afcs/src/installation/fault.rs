@@ -29,7 +29,10 @@ pub enum MissingRule {
     /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
     VorApproach,
     /// Steering by hand with the autopilot engaged
-    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)).
+    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)). To it belong that the button keeps
+    /// the envelope protection back while it is held, with the autopilot off too, and that a
+    /// selected altitude which is reached meanwhile is held: letting go gives no new reference
+    /// then.
     SteeringByHand,
     /// The present airspeed for the airspeed key on the ground
     /// ([`AirspeedOnGround::Present`](super::AirspeedOnGround::Present)).
