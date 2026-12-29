@@ -144,10 +144,14 @@ impl Afcs {
 
     /// The altitude the vertical mode is heading for, and the mode that captures it: with a
     /// descent flown or armed the first on the way down, its own or the selected one. Where
-    /// both are the same it is the selected one.
-    fn altitude_ahead(&self, situation: &Situation<'_>, altitude_ft: f64) -> (Vertical, f64) {
-        let selected_ft = situation.selected_ft;
-        let selected = (Vertical::SelectedCapture, selected_ft);
+    /// both are the same it is the selected one. None while no altitude is selected.
+    fn altitude_ahead(
+        &self,
+        situation: &Situation<'_>,
+        altitude_ft: f64,
+    ) -> Option<(Vertical, f64)> {
+        let selected_ft = situation.selected_ft?;
+        let selected = Some((Vertical::SelectedCapture, selected_ft));
         let Some(target_ft) = situation.descent_path().map(|path| path.target_ft) else {
             return selected;
         };
@@ -159,7 +163,7 @@ impl Afcs {
                 _ => self.descent_armed.is_some() && target_ft <= altitude_ft,
             };
         if ends_descent {
-            (Vertical::ProfileCapture, target_ft)
+            Some((Vertical::ProfileCapture, target_ft))
         } else {
             selected
         }
@@ -170,9 +174,8 @@ impl Afcs {
         if let Some(air) = state.air.as_ref().filter(|_| self.director)
             && self.vertical.seeks_altitude()
         {
-            let (mode, target) = self.altitude_ahead(situation, air.altitude_ft);
-            // Nothing is armed while no altitude is selected.
-            self.altitude_armed = target.is_finite().then_some(mode);
+            let ahead = self.altitude_ahead(situation, air.altitude_ft);
+            self.altitude_armed = ahead.map(|(mode, _)| mode);
         }
     }
 
@@ -187,7 +190,10 @@ impl Afcs {
             return;
         }
         self.arm_altitude(situation, state);
-        let (mode, target) = self.altitude_ahead(situation, air.altitude_ft);
+        let Some((mode, target)) = self.altitude_ahead(situation, air.altitude_ft) else {
+            self.began_at_ft = None;
+            return;
+        };
         let away = target - air.altitude_ft;
         // A mode the pilot begins at the altitude is to leave it, so it is not held to it.
         self.began_at_ft = self.began_at_ft.filter(|began| {
@@ -211,10 +217,9 @@ impl Afcs {
 
     /// Goes from the capture of an altitude to holding it.
     fn level_off(&mut self, situation: &Situation<'_>, air: &AirState, state: &State) {
-        let selected_ft = situation.selected_ft;
         let target = self.reference.altitude_ft;
         // Another altitude selected meanwhile is a new one to look for.
-        if self.vertical == Vertical::SelectedCapture && selected_ft != target {
+        if self.vertical == Vertical::SelectedCapture && situation.selected_ft != Some(target) {
             self.select_vertical(Vertical::Pitch, state);
             self.began_at_ft = None;
             self.arm_altitude(situation, state);

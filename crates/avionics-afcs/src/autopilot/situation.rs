@@ -45,9 +45,9 @@ pub struct Situation<'a> {
     pub plan: Plan,
     /// None while no descent is planned.
     pub descent: Option<Descent>,
-    /// The selected altitude, feet. Infinite while nothing is selected: then there is none to
-    /// level off at.
-    pub selected_ft: f64,
+    /// The selected altitude, feet. None while nothing is selected: then there is none to level
+    /// off at.
+    pub selected_ft: Option<f64>,
     /// What the autopilot may do in this aircraft.
     pub limits: &'a AutopilotLimits,
     /// A speed to hold is a whole number of this.

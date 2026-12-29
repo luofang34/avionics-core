@@ -92,7 +92,10 @@ impl Afcs {
         let above_ft = situation.descent_path().and_then(|path| path.above_ft);
         let strays = above_ft.is_some_and(|above| above.abs() > LOST_FT);
         let hurried = self.is_too_fast(situation, Some(air));
-        let ends_above = situation.selected_ft >= air.altitude_ft;
+        // With no altitude selected nothing would level it off.
+        let ends_above = situation
+            .selected_ft
+            .is_none_or(|selected| selected >= air.altitude_ft);
         above_ft.is_some() && barred(situation).is_none() && !ends_above && !(hurried && strays)
     }
 
@@ -133,5 +136,7 @@ impl Afcs {
 
 /// The selected altitude is far enough below for a descent to be captured.
 fn has_room(situation: &Situation<'_>, air: &AirState) -> bool {
-    air.altitude_ft - situation.selected_ft >= ROOM_FT
+    situation
+        .selected_ft
+        .is_some_and(|selected| air.altitude_ft - selected >= ROOM_FT)
 }
