@@ -10,6 +10,7 @@ mod alert;
 mod arc;
 mod capture;
 mod checks;
+mod courses;
 mod decide;
 mod descent;
 mod emergency;
