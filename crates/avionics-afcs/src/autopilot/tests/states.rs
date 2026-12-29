@@ -22,7 +22,9 @@ use crate::installation::{CheckedInstallation, Installation};
 use crate::keys::{Key, Refusal};
 use crate::modes::{Lateral, Vertical};
 use expected::{Modes, pressed, sourceless, stepped};
-use facts::Fitted::{self, FliesGoAround, LevelKey, RadialApproach, TakeoffMode, TrackMode};
+use facts::Fitted::{
+    self, BackCourseKey, FliesGoAround, LevelKey, RadialApproach, TakeoffMode, TrackMode,
+};
 use rules::{broken_rule, broken_rule_of_step};
 use worlds::World;
 
@@ -32,13 +34,14 @@ mod losses;
 mod rules;
 mod worlds;
 
-const KEYS: [Key; 20] = [
+const KEYS: [Key; 21] = [
     Key::Autopilot,
     Key::Director,
     Key::Level,
     Key::Heading,
     Key::Track,
     Key::Navigation,
+    Key::BackCourse,
     Key::Approach,
     Key::Altitude,
     Key::VerticalSpeed,
@@ -174,6 +177,7 @@ fn answers_a_loss(key: Key, autopilot: &Autopilot) -> bool {
         Key::VerticalSpeed => vertical == Some(Vertical::VerticalSpeed),
         Key::Airspeed => vertical == Some(Vertical::Airspeed),
         Key::Descent => vertical == Some(Vertical::Descent),
+        Key::BackCourse => lateral == Some(Lateral::BackCourse),
         Key::Approach => {
             lateral == Some(Lateral::VorApproach)
                 || vertical.is_some_and(Vertical::is_approach_path)
@@ -276,12 +280,14 @@ const BARE: (Installation, &[Fitted]) = {
 const BY_RADIO: (Installation, &[Fitted]) = {
     let mut of = FIRST;
     of.fitted.vor_approach = true;
+    of.fitted.back_course_key = true;
     let fitted = &[
         LevelKey,
         TrackMode,
         TakeoffMode,
         FliesGoAround,
         RadialApproach,
+        BackCourseKey,
     ];
     (of, fitted)
 };
@@ -372,6 +378,11 @@ fn the_modes_of_an_approach_by_radio_do_what_the_table_says() {
     let mode = Lateral::VorApproach;
     assert!(search.reached(&|autopilot| autopilot.lateral == mode));
     assert!(search.reached(&|autopilot| autopilot.lateral_armed == Some(mode)));
+    let courses = [Lateral::Localizer, Lateral::BackCourse];
+    for (flown, armed) in [(0, 1), (1, 0)].map(|(a, b)| (courses[a], courses[b])) {
+        let both = |of: &Autopilot| of.lateral == flown && of.lateral_armed == Some(armed);
+        assert!(search.reached(&both), "{armed:?} armed on {flown:?}");
+    }
 }
 
 /// From every state the button takes the autopilot off, the level key levels where there is

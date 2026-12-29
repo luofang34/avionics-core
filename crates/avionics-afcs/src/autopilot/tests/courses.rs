@@ -10,7 +10,7 @@ use crate::inputs::Inputs;
 use crate::installation::tests::decks::FIRST;
 use crate::installation::{CourseCapture, Installation};
 use crate::keys::Key;
-use crate::modes::Lateral;
+use crate::modes::{Lateral, Vertical};
 
 /// What is shown at `inputs`, flown across to the north, `right_nm` to the right of its course to
 /// the east. One dot is 0.2 nautical miles.
@@ -62,6 +62,45 @@ fn a_course_is_captured_where_the_installation_says() {
             flight.step();
             assert_eq!(lateral(&flight), (mode, None), "{capture:?}");
         }
+    }
+}
+
+/// 190-02177-03_b, section 7.4: a key for the back course arms and flies that, and the localizer is
+/// not captured with the heading more than 105 degrees off its course. The guide is silent on one
+/// of the keys pressed in the mode of another; there the one that is flown goes on until the other
+/// is captured.
+#[test]
+fn a_key_for_the_back_course_leaves_the_front_course_to_the_others() {
+    let mut of: Installation = FIRST;
+    of.fitted.back_course_key = true;
+    for front in [Key::Navigation, Key::Approach] {
+        let mut flight = Flight::of(of);
+        flight.inputs = given::back_along_localizer(4.0);
+        flight.press(Key::BackCourse).unwrap();
+        flight.step();
+        let waits = (Lateral::Roll, Some(Lateral::BackCourse));
+        assert_eq!(lateral(&flight), waits);
+        flight.inputs = given::back_along_localizer(0.0);
+        flight.step();
+        assert_eq!(lateral(&flight), (Lateral::BackCourse, None));
+        flight.press(front).unwrap();
+        flight.step();
+        let both = (Lateral::BackCourse, Some(Lateral::Localizer));
+        assert_eq!(lateral(&flight), both, "{front:?}");
+        flight.inputs = given::by_localizer(0.0, 0.6);
+        flight.step();
+        assert_eq!(lateral(&flight), (Lateral::Localizer, None), "{front:?}");
+        // A glide slope that is armed or flown ends with its course.
+        flight.inputs = given::by_localizer(0.0, 0.05);
+        flight.step();
+        let vertical = |flight: &Flight| flight.shown().director.unwrap().vertical;
+        let is_approach = front == Key::Approach;
+        assert_eq!(vertical(&flight) == Vertical::Glideslope, is_approach);
+        flight.press(Key::BackCourse).unwrap();
+        assert_eq!(lateral(&flight), (Lateral::BackCourse, None), "{front:?}");
+        assert_eq!(vertical(&flight), Vertical::Pitch);
+        flight.press(Key::BackCourse).unwrap();
+        assert_eq!(lateral(&flight), (Lateral::Roll, None), "{front:?}");
     }
 }
 

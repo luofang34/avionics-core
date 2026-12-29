@@ -24,8 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// The back course by a key of its own ([`back_course_key`](super::Fitted::back_course_key)).
-    BackCourseKey,
     /// A radial that is not armed again when its signal is lost
     /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
     RadialEndsWithSignal,

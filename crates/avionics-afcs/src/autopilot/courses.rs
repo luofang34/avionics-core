@@ -27,6 +27,11 @@ impl Autopilot {
             self.follow_radial(Lateral::Vor, state);
             return Ok(());
         }
+        // With a key for the back course this one means the front course.
+        let has_back = situation.of.fitted.back_course_key && self.is_on(Lateral::BackCourse);
+        if has_back && !self.is_on(Lateral::Localizer) {
+            return self.arm_course(Key::Navigation, situation, state);
+        }
         // The next one takes off the course: first the one armed, then the one flown.
         if self.lateral_armed.take().is_none() {
             if self.lateral.navigates() {
@@ -37,6 +42,39 @@ impl Autopilot {
         }
         self.leave_paths(situation, state);
         Ok(())
+    }
+
+    /// The key for the back course alone. A front course that is armed meanwhile is given up first,
+    /// and so is the glide slope, which belongs to that.
+    pub(super) fn fly_back_course(
+        &mut self,
+        situation: &Situation<'_>,
+        state: &State,
+    ) -> Result<(), Refusal> {
+        let is_flown = self.lateral == Lateral::BackCourse;
+        let is_armed = self.lateral_armed == Some(Lateral::BackCourse);
+        if is_armed || (is_flown && self.lateral_armed.is_some()) {
+            self.lateral_armed = None;
+        } else if is_flown {
+            self.select_lateral(Lateral::Roll, state);
+        } else {
+            self.arm_course(Key::BackCourse, situation, state)?;
+            self.leave_approach_path(state);
+        }
+        self.leave_paths(situation, state);
+        Ok(())
+    }
+
+    /// The mode in which `key` follows the selected source. None where that does not guide to it.
+    fn course_for(key: Key, situation: &Situation<'_>, state: &State) -> Option<Lateral> {
+        let fitted = &situation.of.fitted;
+        let mode = Self::lateral_for_source(situation, state)?;
+        match (key, mode) {
+            (Key::BackCourse, _) => mode.follows_localizer().then_some(Lateral::BackCourse),
+            (Key::Approach, Lateral::Vor) if fitted.vor_approach => Some(Lateral::VorApproach),
+            (_, Lateral::BackCourse) if fitted.back_course_key => Some(Lateral::Localizer),
+            _ => Some(mode),
+        }
     }
 
     /// The mode `course` is flown or armed.
@@ -65,12 +103,7 @@ impl Autopilot {
         if situation.guide() != Some(Guide::Gps) {
             situation.may_receive()?;
         }
-        let mode = Self::lateral_for_source(situation, state).ok_or(Refusal::NoGuidance)?;
-        let is_closer = key == Key::Approach && situation.of.fitted.vor_approach;
-        let mode = match mode {
-            Lateral::Vor if is_closer => Lateral::VorApproach,
-            _ => mode,
-        };
+        let mode = Self::course_for(key, situation, state).ok_or(Refusal::NoGuidance)?;
         self.turn_on(state);
         self.flashing.lost_lateral = None;
         self.lateral_armed = Some(mode);
@@ -126,6 +159,8 @@ impl Autopilot {
         if self.lateral != lateral {
             self.lateral_armed = Some(lateral);
             self.capture_at_key(situation, state);
+        } else if self.lateral_armed == Some(Lateral::BackCourse) {
+            self.lateral_armed = None;
         }
         // The localizer may have been captured at once, and no descent goes along it.
         self.leave_paths(situation, state);

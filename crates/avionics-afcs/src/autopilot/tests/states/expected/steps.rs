@@ -7,6 +7,7 @@ use super::super::super::super::modes::ArmedDescent;
 use super::super::facts::Down::{Ahead, HasRoom, InScale, Met, Shown};
 use super::super::facts::Fact::{self, *};
 use super::super::facts::Facts;
+use super::super::facts::Fitted::BackCourseKey;
 use super::{Alert, LOC, Modes, barred, course_given, course_of};
 use crate::modes::Lateral::{
     self, BackCourse, GoAround, Gps, Heading as Hdg, Level, Roll, Takeoff, Track as Trk, Vor,
@@ -169,17 +170,23 @@ fn captures(mut modes: Modes, facts: Facts) -> Modes {
         // Which way a localizer is flown shows in the heading, but with a glide slope it is the
         // front course that is meant (9.4, Selecting BC Mode).
         let slope = modes.path_armed == Some(Glideslope);
-        let course = if localizer && slope {
+        let by_key = localizer && facts.is_fitted(BackCourseKey);
+        let course = if by_key {
+            armed
+        } else if localizer && slope {
             LOC
         } else if armed == VorApproach {
             armed
         } else {
             course_given(facts)
         };
-        if localizer && facts.has(Heading) {
+        if localizer && !by_key && facts.has(Heading) {
             modes.lateral_armed = (modes.lateral != course).then_some(course);
         }
         let there = match armed {
+            // Localizer Approach Mode: it is not captured with the heading far off its course.
+            Lateral::Localizer if by_key => facts.has(Heading) && !facts.has(Back),
+            BackCourse if by_key => true,
             Lateral::Localizer | BackCourse => {
                 localizer && facts.has(Heading) && !(slope && facts.has(Back))
             }

@@ -33,7 +33,6 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 #[test]
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
-        MissingRule::BackCourseKey,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,
         MissingRule::Descent(MissingDescentRule::AfterTime),
@@ -56,7 +55,7 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     ];
     assert_eq!(faults(&SECOND), missing.map(Fault::NoRule));
     let refused = SECOND.checked().map(|_| ());
-    assert_eq!(refused, Err(Fault::NoRule(MissingRule::BackCourseKey)));
+    assert_eq!(refused, Err(Fault::NoRule(missing[0])));
 }
 
 /// Another number in a rule that is written is no reason to refuse it.
