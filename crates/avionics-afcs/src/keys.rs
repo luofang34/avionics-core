@@ -86,8 +86,10 @@ pub enum Event {
     },
     /// The receiver whose course is followed is tuned to another station.
     StationTuned,
-    /// The crew has chosen to be led to the final course by the controller. What follows from it
-    /// says [`approach_ends_with_vectors`](crate::installation::Rules::approach_ends_with_vectors).
+    /// The crew has chosen to be led to the final course by the controller. Where
+    /// [the installation](crate::installation::Rules::approach_ends_with_vectors) has it so, a
+    /// course that the approach key has chosen and that is flown ends then, with its path: the
+    /// wings go level, and the key begins the approach anew.
     VectorsToFinal,
     /// A glide without the engine goes on another way.
     Glide(Glide),

@@ -186,6 +186,26 @@ impl Autopilot {
         self.keep_to_courses(situation, &state);
     }
 
+    /// The controller leads to the final course from now on. An approach that is flown ends where
+    /// the installation has it so: the aircraft does not turn to where the plan leads now. One that
+    /// is only armed goes on waiting.
+    pub(super) fn vectors_begin(&mut self, situation: &Situation<'_>) {
+        let ends = self.director && situation.of.rules.approach_ends_with_vectors;
+        let Some(state) = situation.state().filter(|_| ends) else {
+            return;
+        };
+        let flown = Some(self.vertical).filter(|path| path.is_approach_path());
+        let path = self.path_armed.or(flown);
+        let by_path = path.and_then(|path| course_of(path, situation));
+        if [by_path, self.approach_course].contains(&Some(self.lateral)) {
+            let armed = self.lateral_armed;
+            self.lose_lateral(situation);
+            self.lateral_armed = armed;
+            self.keep_to_courses(situation, &state);
+            self.forget_approach_left();
+        }
+    }
+
     /// The receiver being followed is tuned to another station.
     pub(super) fn station_tuned(&mut self, situation: &Situation<'_>) {
         let Some(state) = situation.state() else {

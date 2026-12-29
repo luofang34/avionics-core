@@ -9,7 +9,7 @@ use super::given::{self, TRUE_AIRSPEED_KT};
 use crate::inputs::Inputs;
 use crate::installation::tests::decks::FIRST;
 use crate::installation::{CourseCapture, Installation};
-use crate::keys::Key;
+use crate::keys::{Event, Key};
 use crate::modes::{Lateral, Vertical};
 
 /// What is shown at `inputs`, flown across to the north, `right_nm` to the right of its course to
@@ -225,4 +225,64 @@ fn an_arc_that_the_crew_has_not_left_is_flown() {
     flight.press(Key::Navigation).unwrap();
     flight.step();
     assert_eq!(lateral(&flight), (Lateral::Gps, None));
+}
+
+/// 190-02177-03_b, section 7.4: when vectors to the final course are activated with an approach mode
+/// active, the wings go level. What the other keys have chosen goes on, and so does what waits. In
+/// a deck without that all of it goes on.
+#[test]
+fn vectors_to_the_final_course_end_an_approach_that_is_flown() {
+    let mut of: Installation = FIRST;
+    of.fitted.vor_approach = true;
+    of.rules.approach_ends_with_vectors = true;
+    let mut unmoved = of;
+    unmoved.rules.approach_ends_with_vectors = false;
+    let places: [(fn() -> Inputs, Lateral); 5] = [
+        (|| given::along_plan(0.0), Lateral::Gps),
+        (|| given::by_glidepath(0.5), Lateral::Gps),
+        (|| given::by_glidepath(0.05), Lateral::Gps),
+        (|| given::by_localizer(0.0, 0.05), Lateral::Localizer),
+        (given::on_radial, Lateral::VorApproach),
+    ];
+    for (place, mode) in places {
+        for (of, key) in [
+            (of, Key::Approach),
+            (of, Key::Navigation),
+            (unmoved, Key::Approach),
+        ] {
+            let mut flight = Flight::of(of);
+            flight.inputs = place();
+            flight.press(key).unwrap();
+            flight.step();
+            let before = lateral(&flight);
+            if key == Key::Approach {
+                assert_eq!(before, (mode, None));
+            }
+            flight.tell(Event::VectorsToFinal);
+            flight.step();
+            if key == Key::Navigation || of == unmoved {
+                assert_eq!(lateral(&flight), before, "{mode:?}");
+                continue;
+            }
+            let director = flight.shown().director.unwrap();
+            assert_eq!(lateral(&flight), (Lateral::Roll, None), "{mode:?}");
+            assert_eq!(director.vertical, Vertical::Pitch, "{mode:?}");
+            assert_eq!(director.commands.unwrap().roll_deg, 0.0, "{mode:?}");
+            let lost = director.flashing.lost_lateral.unwrap();
+            assert_eq!(lost.mode, mode);
+            flight.press(Key::Approach).unwrap();
+            flight.step();
+            assert_eq!(lateral(&flight), before, "{mode:?}");
+        }
+    }
+    // The plan is flown by its own key here, and the localizer waits.
+    let mut flight = Flight::of(of);
+    flight.inputs = given::to_approach(ApproachGuidance::Ils, true);
+    flight.press(Key::Navigation).unwrap();
+    flight.press(Key::Approach).unwrap();
+    let before = (Lateral::Gps, Some(Lateral::Localizer));
+    assert_eq!(lateral(&flight), before);
+    flight.tell(Event::VectorsToFinal);
+    flight.step();
+    assert_eq!(lateral(&flight), before);
 }
