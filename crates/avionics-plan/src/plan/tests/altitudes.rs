@@ -5,7 +5,7 @@
 use avionics_base::navdata::AltitudeLimit::{self, At, AtOrAbove, AtOrBelow, Between};
 
 use super::*;
-use crate::CrewAltitude::{self, Off, Own, Published};
+use crate::CrewAltitude::{self, Level, Off, Own, Published};
 use crate::{Inverting, StoredAltitude, StoredPlan};
 
 fn altitudes(plan: &Small) -> Vec<Option<AltitudeLimit>> {
@@ -35,6 +35,7 @@ fn an_altitude_of_the_crew_counts_before_the_published_one() {
     let before = plan.clone();
     for (altitude, counts) in [
         (Own(At(4_000.0)), Some(At(4_000.0))),
+        (Level(45), Some(At(4_500.0))),
         (Off, None),
         (Published, Some(AtOrAbove(5_000.0))),
     ] {
@@ -114,6 +115,8 @@ fn what_cannot_have_one_is_refused() {
         (two, Own(At(f64::NAN)), PlanRefusal::NotSound),
         (two, Own(AtOrAbove(f64::INFINITY)), PlanRefusal::NotSound),
         (two, Own(Between(1.0, f64::NAN)), PlanRefusal::NotSound),
+        (two, Level(1_000), PlanRefusal::NotSound),
+        (two, Level(u16::MAX), PlanRefusal::NotSound),
     ] {
         assert_eq!(plan.set_altitude(id, altitude), Err(why));
         assert_eq!(plan, before);
@@ -164,6 +167,30 @@ fn a_plan_is_kept_with_them_but_for_those_of_procedures() {
 }
 
 #[test]
+fn a_flight_level_is_kept_as_one() {
+    let numbers = &mut numbers();
+    let mut plan = small(numbers);
+    for (place, altitude) in [(1, Level(180)), (2, Own(At(18_000.0))), (3, Level(999))] {
+        set(&mut plan, place, altitude);
+    }
+    let mut stored = StoredPlan::new();
+    plan.store(&mut stored);
+    let mut again = Small::new(RULES);
+    again.restore(&stored, numbers).unwrap();
+    let crew = |plan: &Small| -> Vec<_> {
+        let legs = plan.legs().iter();
+        legs.map(PlanLeg::crew_altitude).collect()
+    };
+    assert_eq!(crew(&again), crew(&plan));
+    let kept = [Published, Level(180), Own(At(18_000.0)), Level(999)];
+    assert_eq!(crew(&again), kept);
+    assert_eq!(altitudes(&again)[1], altitudes(&again)[2]);
+    for level in 0..=999 {
+        assert_eq!(StoredAltitude::from(Level(level)).crew(), Level(level));
+    }
+}
+
+#[test]
 fn a_plan_with_another_altitude_is_not_the_same_way() {
     let numbers = &mut numbers();
     let mut plan = small(numbers);
@@ -173,6 +200,12 @@ fn a_plan_with_another_altitude_is_not_the_same_way() {
     assert!(plan.is_same_way(&other), "it is the published one");
     set(&mut other, 4, Off);
     assert!(!plan.is_same_way(&other));
+    // The same feet are higher or lower by another pressure.
+    set(&mut plan, 4, Own(At(18_000.0)));
+    set(&mut other, 4, Level(180));
+    assert!(!plan.is_same_way(&other));
+    set(&mut plan, 4, Level(180));
+    assert!(plan.is_same_way(&other));
 }
 
 #[test]

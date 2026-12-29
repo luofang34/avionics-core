@@ -4,6 +4,9 @@
 
 use avionics_base::navdata::AltitudeLimit;
 
+/// A flight level is told in three figures.
+const HIGHEST_LEVEL: u16 = 999;
+
 /// What the crew says of the altitude at a leg. The published one stays with the leg, so that it
 /// can come back.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -13,6 +16,9 @@ pub enum CrewAltitude {
     Published,
     /// This one counts, whatever is published.
     Own(AltitudeLimit),
+    /// This flight level counts, whatever is published: hundreds of feet by the standard pressure,
+    /// in three figures. How high that is by the setting of an altimeter only the deck knows.
+    Level(u16),
     /// None counts, whatever is published.
     Off,
 }
@@ -22,7 +28,17 @@ impl CrewAltitude {
     pub(crate) fn is_sound(self) -> bool {
         match self {
             Self::Own(limit) => is_sound(limit),
+            Self::Level(level) => level <= HIGHEST_LEVEL,
             Self::Published | Self::Off => true,
+        }
+    }
+
+    /// The altitude of the crew, feet: of a flight level that by the standard pressure.
+    pub(crate) const fn limit(self) -> Option<AltitudeLimit> {
+        match self {
+            Self::Own(limit) => Some(limit),
+            Self::Level(level) => Some(AltitudeLimit::At(level as f64 * 100.0)),
+            Self::Published | Self::Off => None,
         }
     }
 }
@@ -52,6 +68,8 @@ pub struct StoredAltitude {
     low: f32,
     /// Not higher than this, feet. Infinity: as high as wanted.
     high: f32,
+    /// Both are by the standard pressure.
+    is_level: bool,
 }
 
 impl StoredAltitude {
@@ -59,6 +77,7 @@ impl StoredAltitude {
     pub const NONE: Self = Self {
         low: f32::NEG_INFINITY,
         high: f32::INFINITY,
+        is_level: false,
     };
 
     /// What is kept of `limit`.
@@ -71,6 +90,7 @@ impl StoredAltitude {
             AltitudeLimit::At(ft) => Self {
                 low: ft as f32,
                 high: ft as f32,
+                ..Self::NONE
             },
             AltitudeLimit::AtOrAbove(ft) => Self {
                 low: ft as f32,
@@ -83,11 +103,22 @@ impl StoredAltitude {
             AltitudeLimit::Between(low, high) => Self {
                 low: low as f32,
                 high: high as f32,
+                ..Self::NONE
             },
         }
     }
 
-    /// The altitude again.
+    /// What the crew says of the altitude there, once the plan is taken out again.
+    #[must_use]
+    pub fn crew(self) -> CrewAltitude {
+        if self.is_level {
+            CrewAltitude::Level((self.low / 100.0) as u16)
+        } else {
+            self.limit().into()
+        }
+    }
+
+    /// The altitude again: of a flight level that by the standard pressure.
     #[must_use]
     pub fn limit(self) -> Option<AltitudeLimit> {
         let (low, high) = (f64::from(self.low), f64::from(self.high));
@@ -98,6 +129,15 @@ impl StoredAltitude {
             _ if low.total_cmp(&high).is_eq() => Some(AltitudeLimit::At(low)),
             (false, true) => Some(AltitudeLimit::AtOrAbove(low)),
             (false, false) => Some(AltitudeLimit::Between(low, high)),
+        }
+    }
+}
+
+impl From<CrewAltitude> for StoredAltitude {
+    fn from(crew: CrewAltitude) -> Self {
+        Self {
+            is_level: matches!(crew, CrewAltitude::Level(_)),
+            ..Self::of(crew.limit())
         }
     }
 }

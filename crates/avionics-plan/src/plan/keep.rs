@@ -5,7 +5,7 @@
 use avionics_base::navdata::ProcedureKind;
 
 use super::{Placed, Plan};
-use crate::altitude::{self, CrewAltitude, StoredAltitude};
+use crate::altitude::{self, CrewAltitude};
 use crate::ends::PlanEnd;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::{LegId, Numbers};
@@ -114,6 +114,10 @@ impl<const LEGS: usize> Plan<LEGS> {
                 goes_on: last.replace(on) == Some(on),
             },
         };
+        let altitude = match leg.crew_altitude() {
+            CrewAltitude::Published => leg.altitude().into(),
+            crew => crew,
+        };
         Some(StoredLeg {
             point: StoredPoint {
                 is_locked: leg.is_locked(),
@@ -121,7 +125,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             },
             place,
             source,
-            altitude: StoredAltitude::of(leg.altitude()),
+            altitude: altitude.into(),
         })
     }
 }
@@ -148,7 +152,7 @@ impl StoredLeg {
         };
         let mut leg = PlanLeg::to(id, part, self.point.point()).from(source);
         leg.set_locked(self.point.is_locked);
-        leg.set_altitude(self.altitude.limit().into());
+        leg.set_altitude(self.altitude.crew());
         leg
     }
 }
@@ -161,10 +165,7 @@ impl Placed {
                 ..StoredPoint::of(&self.end.airport)
             },
             runway: self.end.runway,
-            altitude: StoredAltitude::of(match self.altitude {
-                CrewAltitude::Own(limit) => Some(limit),
-                CrewAltitude::Published | CrewAltitude::Off => None,
-            }),
+            altitude: self.altitude.into(),
         }
     }
 }
@@ -191,7 +192,7 @@ fn placed(
     Ok(Some(Placed {
         end,
         id,
-        altitude: stored.altitude.limit().into(),
+        altitude: stored.altitude.crew(),
         is_locked,
     }))
 }
