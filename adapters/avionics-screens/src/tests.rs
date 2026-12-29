@@ -5,6 +5,8 @@
 mod fitting;
 mod readback;
 
+use std::sync::LazyLock;
+
 use sim_avionics_panel::{ScreenPicture, ScreenPlace};
 use sim_glass::{
     CanvasBuffers, ConformalView, Faces, Keep, MapContent, MapView, Rect, SceneSlot, Theme,
@@ -78,15 +80,22 @@ fn places(size_px: [u32; 2]) -> Vec<ScreenPlace> {
         .to_vec()
 }
 
+/// The one connection to the graphics card, for all tests and until the process ends: the Vulkan
+/// loader of Linux crashes when several threads open and close theirs at the same time.
+static GPU: LazyLock<HeadlessGpu> =
+    LazyLock::new(|| pollster::block_on(HeadlessGpu::new()).expect("a GPU"));
+
 struct Bench {
-    gpu: HeadlessGpu,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
     display: CockpitDisplay,
 }
 
 impl Bench {
     fn new() -> Self {
         Self {
-            gpu: pollster::block_on(HeadlessGpu::new()).expect("a GPU"),
+            device: GPU.device.clone(),
+            queue: GPU.queue.clone(),
             display: CockpitDisplay::new(NAME),
         }
     }
@@ -96,7 +105,7 @@ impl Bench {
     }
 
     fn show_at(&mut self, places: &[ScreenPlace], offer: Option<Offer>) {
-        let gpu = (&self.gpu.device, &self.gpu.queue);
+        let gpu = (&self.device, &self.queue);
         self.display.show(gpu, places, offer, &[]);
     }
 
@@ -116,7 +125,7 @@ impl Bench {
         };
         let size_px = [texture.width(), texture.height()];
         let view = texture.create_view(&Default::default());
-        let rows = readback::rgba(&self.gpu, &view, size_px);
+        let rows = readback::rgba((&self.device, &self.queue), &view, size_px);
         [1, 3].map(|quarter| {
             let [width, height] = size_px.map(|px| px as usize);
             let at = (height / 2 * width + width * quarter / 4) * 4;
@@ -172,12 +181,12 @@ fn a_frame_with_a_map_is_drawn_each_time() {
         content: MapContent::Conformal(AHEAD),
     });
     for drawing in 1..=2 {
-        let green = readback::plain(&bench.gpu, [0.0, 1.0, 0.0]);
+        let green = readback::plain((&bench.device, &bench.queue), [0.0, 1.0, 0.0]);
         let maps = [MapPicture {
             id: "map",
             view: &green,
         }];
-        let gpu = (&bench.gpu.device, &bench.gpu.queue);
+        let gpu = (&bench.device, &bench.queue);
         let offer = offer(frame.clone(), 1);
         bench.display.show(gpu, &places(PLACE_PX), offer, &maps);
         assert!(bench.display.failure().is_none());
@@ -224,11 +233,11 @@ fn it_goes_on_with_another_device() {
     let mut bench = Bench::new();
     bench.show(offer(half(true), 1));
     let another = wgpu::DeviceDescriptor {
-        required_limits: bench.gpu.device.limits(),
+        required_limits: bench.device.limits(),
         ..Default::default()
     };
-    let another = bench.gpu.adapter.request_device(&another);
-    (bench.gpu.device, bench.gpu.queue) = pollster::block_on(another).expect("another device");
+    let another = GPU.adapter.request_device(&another);
+    (bench.device, bench.queue) = pollster::block_on(another).expect("another device");
     bench.show(offer(half(true), 2));
     assert_eq!(bench.drawing(), Some(2));
     assert!(bench.colours()[0][0] > 150);
