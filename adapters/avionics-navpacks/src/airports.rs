@@ -3,7 +3,7 @@
 //! The airports of a pack, and the questions they answer.
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod told;
 
 use alloc::vec::Vec;
@@ -18,7 +18,7 @@ use flightbag_core::airport::AirportRecord;
 use flightbag_core::{AirportDatabase, AuthoritySource};
 
 use crate::dates::{self, Dates};
-use crate::search::{between, give, has_in_it, nearest_first};
+use crate::search::{Wanted, between, give, has_in_it, nearest_first};
 
 const COVERAGE: &str = "Airports";
 
@@ -74,17 +74,39 @@ impl Airports {
         found.ok_or(NavDbError::NotCovered)
     }
 
-    /// Gives those that are `wanted`, the nearest to `near` first.
-    fn nearest_of(
+    /// Whether `record` is one of those `wanted`.
+    fn is_wanted(record: &AirportRecord, wanted: Wanted<'_>) -> bool {
+        match wanted {
+            Wanted::Named(ident) => record.ids.primary.as_str() == ident,
+            Wanted::StartingWith(prefix) => record.ids.primary.as_str().starts_with(prefix),
+            Wanted::Called(text) => has_in_it(&record.name, text),
+            Wanted::InCity(text) => has_in_it(&record.municipality, text),
+            Wanted::Of(kind) => kind == PointKind::Airport,
+        }
+    }
+
+    /// Those `wanted`, the nearest to `near` first, and how far away each is. None for one that
+    /// cannot be told.
+    pub(crate) fn nearest_of(
         &self,
         near: LatLon,
+        wanted: Wanted<'_>,
+    ) -> Result<impl Iterator<Item = (f64, Option<NavPoint>)>, NavDbError> {
+        let all = self.pack.records().iter();
+        let all = all.filter(move |record| Self::is_wanted(record, wanted));
+        let found = nearest_first(all, near, |record| told::place(record))?;
+        Ok(found.map(|(nm, record)| (nm, told::point(record))))
+    }
+
+    fn give_nearest(
+        &self,
+        near: LatLon,
+        wanted: Wanted<'_>,
         most: usize,
-        wanted: impl Fn(&AirportRecord) -> bool,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        let all = self.pack.records().iter().filter(|record| wanted(record));
-        let found = nearest_first(all, near, |record| told::place(record))?;
-        Ok(give(found, told::point, most, each).found())
+        let found = self.nearest_of(near, wanted)?;
+        Ok(give(found, |(_, point)| point, most, each).found())
     }
 }
 
@@ -127,8 +149,7 @@ impl NavDb for Airports {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        let wanted = |record: &AirportRecord| record.ids.primary.as_str() == ident;
-        self.nearest_of(near, most, wanted, each)
+        self.give_nearest(near, Wanted::Named(ident), most, each)
     }
 
     fn starting_with(
@@ -138,8 +159,7 @@ impl NavDb for Airports {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        let wanted = |record: &AirportRecord| record.ids.primary.as_str().starts_with(prefix);
-        self.nearest_of(near, most, wanted, each)
+        self.give_nearest(near, Wanted::StartingWith(prefix), most, each)
     }
 
     fn searching(
@@ -150,15 +170,12 @@ impl NavDb for Airports {
         most: usize,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        let wanted = |record: &AirportRecord| {
-            let named = if city {
-                &record.municipality
-            } else {
-                &record.name
-            };
-            has_in_it(named, text)
+        let wanted = if city {
+            Wanted::InCity(text)
+        } else {
+            Wanted::Called(text)
         };
-        self.nearest_of(near, most, wanted, each)
+        self.give_nearest(near, wanted, most, each)
     }
 
     fn nearest(
@@ -171,7 +188,7 @@ impl NavDb for Airports {
         if kind != PointKind::Airport {
             return Err(NavDbError::Missing);
         }
-        self.nearest_of(near, most, |_| true, each)
+        self.give_nearest(near, Wanted::Of(kind), most, each)
     }
 
     fn within(
