@@ -3,6 +3,7 @@
 //! Procedures as published, leg by leg.
 
 mod flown;
+mod minimums;
 mod whole_file;
 
 use alloc::borrow::ToOwned;

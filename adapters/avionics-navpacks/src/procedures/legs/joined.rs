@@ -170,13 +170,19 @@ fn push(legs: &mut Vec<PublishedLeg>, published: PublishedLeg) {
 
 /// Gives the last leg what `published`, which ends at the same fix, says of that fix.
 fn absorb(legs: &mut [PublishedLeg], published: &PublishedLeg) {
-    let Some(PublishedLeg { leg: last, .. }) = legs.last_mut() else {
+    let Some((PublishedLeg { leg: last, .. }, before)) = legs.split_last_mut() else {
         return;
     };
     let leg = &published.leg;
-    last.altitude = if matches!(last.path(), Path::Hold { .. }) {
-        // The limit of a hold is for its rounds. The flight then passes the fix again, by the limit
-        // of the leg that begins there.
+    let is_hold = matches!(last.path(), Path::Hold { .. });
+    let came_from = before.last().and_then(|to| to.leg.ends_at());
+    let was_there = came_from
+        .zip(last.fix())
+        .is_some_and(|(at, fix)| is_at(at, fix));
+    last.altitude = if is_hold && was_there {
+        // The leg to the fix keeps the limit of the hold, which then ends where the flight passes
+        // the fix again, by the limit of the leg that begins there. Without such a leg only the
+        // hold itself can tell how low it may be flown.
         leg.altitude.or(last.altitude)
     } else {
         both(last.altitude, leg.altitude)

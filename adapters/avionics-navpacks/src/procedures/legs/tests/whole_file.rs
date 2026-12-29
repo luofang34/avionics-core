@@ -29,7 +29,7 @@ const KINK_DEG: f64 = 2.0;
 /// go, onto the line, and off it at the next fix.
 const TURN_DEG: f64 = 315.0 + 45.0 + 60.0;
 
-fn whole_file() -> Option<Vec<u8>> {
+pub(super) fn whole_file() -> Option<Vec<u8>> {
     let folder = std::env::var_os("SIMULATE_NAVDATA_DIR")?;
     let path = FilePath::new(&folder).join("FAACIFP18");
     let is_there = path.is_file();
@@ -47,7 +47,7 @@ const fn kind(name: ProcedureName) -> ProcedureKind {
 impl PublishedLegs {
     /// Every way through a procedure: each runway end with each transition, and those that
     /// do without.
-    fn ways(&self, name: ProcedureName) -> Vec<(Option<String>, Option<String>)> {
+    pub(super) fn ways(&self, name: ProcedureName) -> Vec<(Option<String>, Option<String>)> {
         let idents = |phase| {
             let records = self.records_of(name);
             let of_phase = records.filter(|record| phase_of(name.part, record) == phase);

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-use avionics_base::navdata::AltitudeLimit::{At, AtOrAbove, AtOrBelow, Between};
+use alloc::format;
+use alloc::vec::Vec;
+
+use avionics_base::navdata::AltitudeLimit::{self, At, AtOrAbove, AtOrBelow, Between};
 
 use super::both;
 use crate::procedures::Procedures;
@@ -39,37 +42,69 @@ fn of_limits_that_exclude_each_other_the_later_counts() {
     assert_eq!(both(exact, above), above);
 }
 
+/// The altitudes of the ILS 09 on a way in of `legs`, each a fix, a kind of leg and an altitude with
+/// its mark. The final segment begins at ALFAA, not below 4000 feet.
+fn altitudes(legs: &[(&str, &str, &str, &str)]) -> Vec<Option<AltitudeLimit>> {
+    let on_final = |sequence| ["QQAA", "F", "L09", "L", sequence];
+    let mut all = records();
+    for (index, (fix, code, mark, feet)) in legs.iter().enumerate() {
+        let sequence = format!("0{}0", index + 1);
+        let of = ["QQAA", "F", "L09", "ACHARL", &sequence];
+        let round = [(43, "R"), (70, "0800"), (74, "T010")];
+        let round = if *code == "HF" { &round[..] } else { &[] };
+        let more = [round, &[(82, *mark), (84, *feet)]].concat();
+        all.push(leg(of, fix, code, &more));
+    }
+    let first = [(42, "I"), (82, "+"), (84, "04000")];
+    all.extend([
+        leg(on_final("010"), "ALFAAQQPC", "IF", &first),
+        leg(on_final("020"), "RW09 QQPG", "TF", &[(42, "M")]),
+    ]);
+    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
+    let way_in = (!legs.is_empty()).then_some("CHARL");
+    let legs = procedures.legs("QQAA", "L09", way_in).unwrap().unwrap();
+    legs.iter().map(|to| to.leg.altitude).collect()
+}
+
 /// The way from CHARL is not to come lower to ALFAA than its own record says.
 #[test]
 fn a_way_in_keeps_its_minimum_where_the_final_segment_has_a_lower_one() {
-    let way_in = |sequence| ["QQAA", "F", "L09", "ACHARL", sequence];
-    let on_final = |sequence| ["QQAA", "F", "L09", "L", sequence];
-    let above = |feet, role| [(42, role), (82, "+"), (84, feet)];
-    let mut all = records();
-    all.extend([
-        leg(way_in("010"), "CHARLQQPC", "IF", &[]),
-        leg(way_in("020"), "ALFAAQQPC", "TF", &above("05000", " ")),
-        leg(on_final("010"), "ALFAAQQPC", "IF", &above("04000", "I")),
-        leg(on_final("020"), "RW09 QQPG", "TF", &[(42, "M")]),
-    ]);
-    let held = |sequence| ["QQAA", "F", "L09", "ADELTA", sequence];
-    let round = [(43, "R"), (70, "0800"), (74, "T010")];
-    all.extend([
-        leg(held("010"), "ALFAAQQPC", "IF", &above("05000", " ")),
-        leg(
-            held("020"),
-            "ALFAAQQPC",
-            "HF",
-            &[&round[..], &above("05000", " ")].concat(),
-        ),
-    ]);
-    let procedures = Procedures::read(file(&all, "\n").as_bytes(), None).unwrap();
-    let limit = |transition, at: usize| {
-        let legs = procedures.legs("QQAA", "L09", transition).unwrap().unwrap();
-        legs[at].leg.altitude
-    };
-    assert_eq!(limit(Some("CHARL"), 1), Some(AtOrAbove(5_000.0)));
-    // Behind the hold the flight is over the fix once more.
-    assert_eq!(limit(Some("DELTA"), 1), Some(AtOrAbove(4_000.0)));
-    assert_eq!(limit(None, 0), Some(AtOrAbove(4_000.0)));
+    let way_in = [
+        ("CHARLQQPC", "IF", " ", "     "),
+        ("ALFAAQQPC", "TF", "+", "05000"),
+    ];
+    assert_eq!(altitudes(&way_in)[1], Some(AtOrAbove(5_000.0)));
+    // Also where the leg before it ends there and it is no hold.
+    let twice = [("ALFAAQQPC", "IF", "+", "05000"), way_in[1]];
+    assert_eq!(altitudes(&twice)[1], Some(AtOrAbove(5_000.0)));
+    assert_eq!(altitudes(&[])[0], Some(AtOrAbove(4_000.0)));
+}
+
+/// Behind the hold the flight is over the fix once more, and may be lower there.
+#[test]
+fn a_hold_ends_by_the_minimum_of_the_final_segment_where_the_leg_to_it_keeps_its_own() {
+    let way_in = [
+        ("CHARLQQPC", "IF", " ", "     "),
+        ("ALFAAQQPC", "TF", "+", "05000"),
+        ("ALFAAQQPC", "HF", "+", "05000"),
+    ];
+    let told = altitudes(&way_in);
+    assert_eq!(told[1], Some(AtOrAbove(5_000.0)));
+    assert_eq!(told[2], Some(AtOrAbove(4_000.0)));
+}
+
+/// An aircraft that flies direct to the fix has nothing but the hold to tell how low it may be.
+#[test]
+fn a_hold_that_no_leg_leads_to_keeps_its_own_altitude() {
+    let hold = |mark, feet| altitudes(&[("ALFAAQQPC", "HF", mark, feet)])[0];
+    assert_eq!(hold("+", "05000"), Some(AtOrAbove(5_000.0)));
+    assert_eq!(hold(" ", "04000"), Some(At(4_000.0)));
+    assert_eq!(hold("+", "03000"), Some(AtOrAbove(4_000.0)));
+    assert_eq!(hold(" ", "     "), Some(AtOrAbove(4_000.0)));
+    // The leg before it ends at another fix.
+    let elsewhere = [
+        ("CHARLQQPC", "IF", "+", "06000"),
+        ("ALFAAQQPC", "HF", "+", "05000"),
+    ];
+    assert_eq!(altitudes(&elsewhere)[1], Some(AtOrAbove(5_000.0)));
 }
