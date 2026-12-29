@@ -241,6 +241,7 @@ name = "avionics-systems"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "libm",
  "serde",
 ]
 

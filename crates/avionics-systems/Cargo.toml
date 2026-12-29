@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "avionics-systems"
-description = "What simulated avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit, and what the crew selects to fly by, without an operating system"
+description = "What simulated avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit and how light it is, and what the crew selects to fly by, without an operating system"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -34,4 +34,5 @@ arithmetic_side_effects = "deny"
 
 [dependencies]
 avionics-base = { path = "../avionics-base" }
+libm = { workspace = true }
 serde = { version = "1", default-features = false, features = ["derive"] }
