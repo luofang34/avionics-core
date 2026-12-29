@@ -98,6 +98,9 @@ pub struct PathPoint {
 }
 
 /// An altitude a procedure or the pilot puts on a waypoint, feet above mean sea level.
+///
+/// A published flight level comes as its feet: `FL240` is `At(24000.0)`. Such an altitude is by the
+/// standard pressure and not by the setting of the crew, and nothing here tells the two apart.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AltitudeLimit {
     /// Cross at the altitude.

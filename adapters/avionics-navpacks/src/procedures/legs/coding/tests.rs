@@ -38,6 +38,17 @@ fn the_mark_of_an_altitude_says_whether_it_is_a_minimum() {
     }
 }
 
+#[test]
+fn a_flight_level_is_told_as_its_feet() {
+    let told = |mark: &str, second: &str| {
+        let words = [(82, mark), (84, "FL240"), (89, second)];
+        altitude(record(&words).as_bytes())
+    };
+    assert_eq!(told(" ", "     "), Ok(Some(AltitudeLimit::At(24_000.0))));
+    let between = Some(AltitudeLimit::Between(17_000.0, 24_000.0));
+    assert_eq!(told("B", "17000"), Ok(between));
+}
+
 /// Of the two arrivals one names the airport with its last leg, the other the fix before it.
 #[test]
 fn a_heading_leads_to_no_fix() {

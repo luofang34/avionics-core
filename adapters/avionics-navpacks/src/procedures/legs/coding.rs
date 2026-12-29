@@ -270,7 +270,8 @@ impl Row<'_> {
 }
 
 /// The letters say of the first altitude the same as one of the signs, and of a second one that it
-/// is on the glide path or on the way down to a step.
+/// is on the glide path or on the way down to a step. A flight level is told in feet, which are by
+/// the standard pressure.
 fn altitude(record: &[u8]) -> Result<Option<AltitudeLimit>, LegProblem> {
     let mark = byte(record, 82);
     let [first, second] = [84, 89].map(|first| altitude_ft(record, first));
