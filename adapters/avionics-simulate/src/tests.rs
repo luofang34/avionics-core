@@ -24,6 +24,7 @@ mod equipment;
 mod flight;
 mod hands;
 mod in_view;
+mod lamps;
 mod powerplant;
 mod radios;
 mod satellites;
