@@ -7,6 +7,7 @@
 //! The aircraft's own control law moves the surfaces.
 
 mod alert;
+mod arc;
 mod capture;
 mod checks;
 mod decide;

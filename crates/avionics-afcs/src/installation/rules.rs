@@ -213,7 +213,7 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 11] {
+    pub(super) fn missing(&self) -> [Asked; 10] {
         let descent = self.descent;
         [
             (
@@ -224,7 +224,6 @@ impl Rules {
                 self.approach_ends_with_vectors,
                 MissingRule::ApproachEndsWithVectors,
             ),
-            (self.arc.is_flown_out, MissingRule::ArcFlownOut),
             (self.arc.ends_when_left, MissingRule::ArcOnceLeft),
             (
                 descent.met_again.after.is_some(),

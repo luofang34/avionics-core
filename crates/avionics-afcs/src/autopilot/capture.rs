@@ -64,6 +64,9 @@ impl Autopilot {
         let Some(armed) = self.lateral_armed else {
             return;
         };
+        if self.waits_for_arc(armed, situation) {
+            return;
+        }
         let Some(shown) = situation.course else {
             return;
         };

@@ -34,9 +34,6 @@ pub enum MissingRule {
     /// An approach that ends when the controller leads to the final course
     /// ([`approach_ends_with_vectors`](super::Rules::approach_ends_with_vectors)).
     ApproachEndsWithVectors,
-    /// An arc that is flown to its end before a course is captured
-    /// ([`is_flown_out`](super::ArcRules::is_flown_out)).
-    ArcFlownOut,
     /// An arc that is not taken up again once the crew has left it
     /// ([`ends_when_left`](super::ArcRules::ends_when_left)).
     ArcOnceLeft,
