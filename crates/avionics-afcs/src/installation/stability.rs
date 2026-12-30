@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 use crate::autopilot::LONGEST_WINDOW;
 
 /// A limit and the push at it. The push grows from nothing at `until` to its greatest at `full`,
@@ -23,7 +23,7 @@ pub struct PushLimit {
 
 impl PushLimit {
     /// The same one for a value that is limited below, seen from the other side.
-    const fn mirrored(self) -> Self {
+    pub(crate) const fn mirrored(self) -> Self {
         Self {
             from: -self.from,
             full: -self.full,
@@ -33,11 +33,6 @@ impl PushLimit {
 
     const fn is_out_of_order(self) -> bool {
         self.until > self.from || self.from >= self.full
-    }
-
-    /// The push begins half way between where it ends and where it is greatest.
-    const fn is_even(self) -> bool {
-        ((self.from - self.until) - (self.full - self.from)).abs() < 1e-9
     }
 }
 
@@ -244,27 +239,6 @@ impl Stability {
                     "stability.level.heights.above_ft",
                 ],
             ),
-        ]
-    }
-
-    pub(super) fn missing(&self) -> [Asked; 4] {
-        let limits = [
-            Some(self.bank_deg),
-            Some(self.nose_up_deg),
-            Some(self.nose_down_deg),
-            Some(self.fast_kt),
-            self.slow_limit(),
-        ];
-        let uneven = limits.into_iter().flatten().any(|limit| !limit.is_even());
-        let later = match self.slow {
-            SlowPush::Airspeed { after, .. } => !after.is_zero(),
-            SlowPush::StallWarning { .. } => true,
-        };
-        [
-            (self.in_flight.is_some(), MissingRule::ProtectionBySpeed),
-            (uneven, MissingRule::UnevenPush),
-            (later, MissingRule::SlowPushLater),
-            (!self.level.counts_slow, MissingRule::LevelNotWhenSlow),
         ]
     }
 }

@@ -27,6 +27,8 @@ pub(super) struct Situation<'a> {
     pub(super) above_ground_ft: Option<f64>,
     /// The deck trusts the place of the aircraft.
     pub(super) is_place_trusted: bool,
+    /// A stall is warned of.
+    pub(super) is_stalling: bool,
     /// Magnetic variation, degrees, east positive.
     variation_deg: Option<f64>,
     /// The wheels are on the ground.
@@ -136,6 +138,7 @@ impl<'a> Situation<'a> {
             state: state(inputs, now, variation_deg, of),
             above_ground_ft: number(told(inputs.above_ground, now).height),
             is_place_trusted: inputs.is_place_trusted,
+            is_stalling: told(inputs.stall, now).warns.known() == Some(true),
             variation_deg,
             on_ground: told(inputs.airframe, now).on_ground.known() == Some(true),
             servos: Servos::read(inputs, controller, now, of),
