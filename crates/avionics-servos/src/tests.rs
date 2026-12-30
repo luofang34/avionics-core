@@ -3,6 +3,7 @@
 //! What the servos do whichever simulator they are in. How they fly an aircraft is tested where
 //! there is one.
 
+mod control;
 mod effort;
 mod gains;
 mod motor;
