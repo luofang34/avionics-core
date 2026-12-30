@@ -91,9 +91,10 @@ impl Sensors {
         self
     }
 
-    /// Tunes a radio to navigate by or to talk with, or a unit that measures distances, which has a
-    /// frequency of its own and follows no radio by itself. It hears on it at the next step. A radio to
-    /// talk with takes the channels of 25 and those of 8.33 kHz.
+    /// Tunes a radio to navigate by or to talk with, a unit that measures distances (which has a
+    /// frequency of its own and follows no radio by itself), or an automatic direction finder. It
+    /// hears on it at the next step. A radio to talk with takes the channels of 25 and those of
+    /// 8.33 kHz.
     ///
     /// # Errors
     ///

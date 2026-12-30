@@ -6,6 +6,7 @@
 use std::ffi::CStr;
 
 use super::RADIOS;
+use crate::datarefs::receivers::Adf;
 use crate::datarefs::servos::{OVERRIDE, PLACES};
 use crate::datarefs::transponder::{CODE, IDENTIFY, MODE};
 use crate::datarefs::{PITCH_TRIM, Part, Radio, listens};
@@ -57,6 +58,9 @@ fn text(path: &[u8]) -> Option<String> {
 /// Whether the dataref at `path` is a frequency or the volume of one of the radios, or whether the pilot listens
 /// to one to navigate by.
 fn is_of_a_radio(path: &str) -> bool {
+    if path == Adf::ACTIVE || path == Adf::STANDBY {
+        return true;
+    }
     RADIOS.iter().any(|(radio, index, _)| {
         let parts = [Part::Active, Part::Standby, Part::Volume];
         let is_heard = *radio == Radio::Nav && listens(*index) == path;

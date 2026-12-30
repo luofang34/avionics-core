@@ -185,6 +185,8 @@ pub struct Supplies {
     pub dme: Option<Supply>,
     /// The marker receiver.
     pub markers: Option<Supply>,
+    /// The automatic direction finder.
+    pub adf: Option<Supply>,
     /// The servos of the autopilot. Without power they are not moved either.
     pub servos: Option<ServoSupply>,
 }
@@ -201,6 +203,7 @@ impl Supplies {
         transponder: None,
         dme: None,
         markers: None,
+        adf: None,
         servos: None,
     };
 }
@@ -226,6 +229,7 @@ pub enum DmeTuning {
 /// | a radio to navigate by | 5, and 4 for its letters; 2 more for all of these radios together |
 /// | a unit for distances | 4, and 4 for its letters; 2 more with a frequency of its own |
 /// | a marker receiver | 4 |
+/// | an automatic direction finder | 4, and 4 for its letters |
 /// | the audio panel | 11 |
 /// | a transponder | 5 |
 /// | the pitch trim | 1 |
@@ -267,6 +271,8 @@ pub struct Installation {
     pub dme: Option<DmeTuning>,
     /// Whether there is a marker receiver.
     pub markers: bool,
+    /// Whether there is an automatic direction finder.
+    pub adf: bool,
     /// Whether the letters of the stations are read, for the radios and the unit for distances.
     /// Without them nobody can tell when X-Plane has done with the station before, and nothing is
     /// told for ten seconds after tuning.

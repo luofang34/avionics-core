@@ -13,12 +13,23 @@ const MHZ: i64 = 1_000;
 /// Kilohertz from one name to the next where several channels share a step.
 const NAMES_APART: i64 = 5;
 
+/// The lowest and highest frequency of an automatic direction finder, kilohertz.
+pub const ADF_KHZ: [u32; 2] = [190, 1_750];
+
+/// Whether `khz` is a whole-kilohertz frequency of an automatic direction finder.
+#[must_use]
+pub const fn is_adf_channel(khz: u32) -> bool {
+    let [least, most] = ADF_KHZ;
+    khz >= least && khz <= most
+}
+
 /// What a deck asks of a radio. It says what the frequencies are to be and never by how much they
 /// are to change, so asking twice does what asking once does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tune {
-    /// The radio, of the kind `Com` or `Nav`; or a `Dme`, which is asked for the frequency for
-    /// navigation that its channel belongs to, and has no second one.
+    /// The radio, of the kind `Com` or `Nav`; a `Dme`, which is asked for the frequency for
+    /// navigation that its channel belongs to and has no second one; or an `Adf`, which is asked
+    /// in whole kilohertz.
     pub radio: Unit,
     /// What it is to receive; none leaves it as it is.
     pub active: Option<Kilohertz>,

@@ -82,9 +82,9 @@ mod utc;
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Markers, Message, NavSignal,
-    Part, Position, Quantity, Radio, Range, Reading, Readings, Servo, Track, Transponder, Unit,
-    UnitKind, Utc, Variation,
+    Adf, AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Markers, Message,
+    NavSignal, Part, Position, Quantity, Radio, Range, Reading, Readings, Servo, Track,
+    Transponder, Unit, UnitKind, Utc, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -123,6 +123,7 @@ pub struct Sensed {
     radios: Vec<Message<Radio>>,
     signals: Vec<Message<NavSignal>>,
     dme: Option<Message<Dme>>,
+    adf: Option<Message<Adf>>,
     markers: Option<Message<Markers>>,
     transponder: Option<Message<Transponder>>,
     buses: Vec<Message<Bus>>,
@@ -146,6 +147,7 @@ impl Sensed {
             radios: &self.radios,
             signals: &self.signals,
             dmes: self.dme.as_slice(),
+            adfs: self.adf.as_slice(),
             markers: self.markers.as_slice(),
             transponders: self.transponder.as_slice(),
             buses: &self.buses,
@@ -213,16 +215,7 @@ impl Sensors {
         };
         let track = self.track(record);
         let position = self.position(record);
-        let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
-        // It is read for the servos too.
-        let trim = record.value(datarefs::PITCH_TRIM);
-        let trim = trim.filter(|_| self.installation.pitch_trim);
-        let airframe = Airframe {
-            on_ground: on_ground.map_or_else(Reading::no_data, Reading::told),
-            pitch_trim: Range::new(-1.0, 1.0)
-                .map_or_else(Reading::no_data, |range| reading(false, trim, range)),
-            ..Airframe::default()
-        };
+        let airframe = self.airframe(record);
         let one = |kind| (at, kind, 1);
         let radios = self.radios(record, at);
         let signals = self.signals(record, at, &radios);
@@ -231,6 +224,11 @@ impl Sensors {
             let range = self.installation.ranges.nav;
             let dme = (self.receivers).distance(record, at, (tuning, is_fed), range);
             message(one(UnitKind::Dme), dme)
+        });
+        let adf = self.installation.adf.then(|| {
+            let is_fed = has_power(record, supplies.adf);
+            let adf = (self.receivers).adf(record, at, is_fed, self.installation.ranges.bearing);
+            message(one(UnitKind::Adf), adf)
         });
         let markers = self.installation.markers.then(|| {
             let markers = receivers::markers(record, has_power(record, supplies.markers));
@@ -258,6 +256,7 @@ impl Sensors {
             radios,
             signals,
             dme,
+            adf,
             markers,
             transponder: self.installation.transponder.then(|| {
                 let is_fed = has_power(record, supplies.transponder);
@@ -270,6 +269,19 @@ impl Sensors {
             } else {
                 powerplant::Heard::default()
             },
+        }
+    }
+
+    fn airframe(&self, record: &Record) -> Airframe {
+        let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
+        // It is read for the servos too.
+        let trim = record.value(datarefs::PITCH_TRIM);
+        let trim = trim.filter(|_| self.installation.pitch_trim);
+        Airframe {
+            on_ground: on_ground.map_or_else(Reading::no_data, Reading::told),
+            pitch_trim: Range::new(-1.0, 1.0)
+                .map_or_else(Reading::no_data, |range| reading(false, trim, range)),
+            ..Airframe::default()
         }
     }
 

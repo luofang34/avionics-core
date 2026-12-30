@@ -145,6 +145,7 @@ fn installation() -> Installation {
         transponder: true,
         dme: Some(DmeTuning::Radio(1)),
         markers: true,
+        adf: false,
         letters: true,
         audio: false,
         buses: 1,

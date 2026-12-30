@@ -47,6 +47,16 @@ fn dme() -> Dme {
     }
 }
 
+fn adf() -> Adf {
+    Adf {
+        khz: Reading::measured(350.0, range((190.0, 1_750.0))),
+        is_on: Reading::told(true),
+        is_heard: Reading::told(true),
+        letters: letters("NDB"),
+        relative_bearing: whole(),
+    }
+}
+
 #[test]
 fn every_reading_of_a_signal_grows_old() {
     grows_old(signal(), |told| {
@@ -71,6 +81,15 @@ fn every_reading_of_a_signal_grows_old() {
             told.letters.state(),
             told.distance.state(),
             told.closing.state(),
+        ]
+    });
+    grows_old(adf(), |told| {
+        [
+            told.khz.state(),
+            told.is_on.state(),
+            told.is_heard.state(),
+            told.letters.state(),
+            told.relative_bearing.state(),
         ]
     });
     let markers = Markers {
@@ -104,6 +123,11 @@ fn a_signal_belongs_to_the_frequency_it_was_heard_on() {
     assert!(!unknown.is_of(khz(110_300.0)));
     assert!(!unknown.is_of(Reading::no_data()), "neither is known");
     assert!(!Dme::default().is_of(Reading::no_data()));
+    let adf_khz = |value| Reading::measured(value, range((190.0, 1_750.0)));
+    assert!(adf().is_of(adf_khz(350.0)));
+    assert!(!adf().is_of(adf_khz(351.0)));
+    assert!(!Adf::default().is_of(adf_khz(350.0)));
+    assert!(!Adf::default().is_of(Reading::no_data()));
 }
 
 /// No station, a failed receiver, one that nobody speaks of and one without power.

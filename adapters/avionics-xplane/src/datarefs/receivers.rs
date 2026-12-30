@@ -11,6 +11,7 @@ pub(crate) const LETTERS: usize = 4;
 pub(crate) const LOCALIZER_FAILS: &str = "sim/operation/failures/rel_loc";
 pub(crate) const SLOPE_FAILS: &str = "sim/operation/failures/rel_gls";
 pub(crate) const DME_FAILS: &str = "sim/operation/failures/rel_dme";
+pub(crate) const ADF_FAILS: &str = "sim/operation/failures/rel_adf1";
 pub(crate) const MARKERS_FAIL: &str = "sim/operation/failures/rel_marker";
 
 /// Whether the outer, the middle and the inner marker is heard. These do not blink as the lamps do.
@@ -103,6 +104,33 @@ impl Dme {
     }
 }
 
+/// What is read of the first automatic direction finder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Adf {
+    Frequency,
+    Power,
+    Bearing,
+    Letter(usize),
+}
+
+impl Adf {
+    pub(crate) const ACTIVE: &str = "sim/cockpit2/radios/actuators/adf1_frequency_hz";
+    pub(crate) const STANDBY: &str = "sim/cockpit2/radios/actuators/adf1_standby_frequency_hz";
+    const ALL: [Self; 3] = [Self::Frequency, Self::Power, Self::Bearing];
+
+    /// Its dataref.
+    pub(crate) fn of(self) -> String {
+        match self {
+            Self::Frequency => Self::ACTIVE.to_owned(),
+            Self::Power => "sim/cockpit2/radios/actuators/adf1_power".to_owned(),
+            Self::Bearing => "sim/cockpit2/radios/indicators/adf1_relative_bearing_deg".to_owned(),
+            Self::Letter(letter) => {
+                format!("sim/cockpit2/radios/indicators/adf1_nav_id[{letter}]")
+            }
+        }
+    }
+}
+
 /// All that are read of what is `fitted`. The frequencies and the switches of the radios are read
 /// with the radios.
 pub(super) fn all(fitted: &Installation) -> Vec<String> {
@@ -129,6 +157,12 @@ pub(super) fn all(fitted: &Installation) -> Vec<String> {
     if fitted.markers {
         paths.extend(MARKERS.map(ToOwned::to_owned));
         paths.push(MARKERS_FAIL.to_owned());
+    }
+    if fitted.adf {
+        let letters = (0..letters).map(Adf::Letter);
+        let parts = Adf::ALL.into_iter().chain(letters);
+        paths.extend(parts.map(Adf::of));
+        paths.push(ADF_FAILS.to_owned());
     }
     paths
 }

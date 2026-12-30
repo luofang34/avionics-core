@@ -35,6 +35,6 @@ pub use quantity::{
 };
 pub use reading::{Fact, Failure, Range, Reading, State};
 pub use satellite::{Reception, Satellite};
-pub use signal::{Deflection, Dme, Heard, Markers, NavSignal};
+pub use signal::{Adf, Deflection, Dme, Heard, Markers, NavSignal};
 pub use told::{AirData, Attitude, Heading, Track};
 pub use utc::{Day, Utc};

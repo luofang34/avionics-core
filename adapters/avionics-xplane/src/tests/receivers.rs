@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! What the receivers hear of the stations on the ground.
 
-use avionics_base::readings::{Dme, Failure, Heard, Markers, NavSignal, State, UnitKind, Volts};
+use avionics_base::readings::{
+    Adf, Dme, Failure, Heard, Markers, NavSignal, State, UnitKind, Volts,
+};
 use avionics_base::time::Time;
 
 use super::{Datarefs, close, installation};
@@ -421,5 +423,75 @@ fn receivers_that_are_not_fitted_are_not_asked_for() {
     let sensed = Sensors::new(without).sense_at(&datarefs.record(), at(1_000));
     let readings = sensed.readings();
     assert!(readings.signals.is_empty() && readings.dmes.is_empty());
-    assert!(readings.markers.is_empty());
+    assert!(readings.markers.is_empty() && readings.adfs.is_empty());
+}
+
+#[test]
+fn an_adf_tells_what_it_hears_and_adds_its_datarefs() {
+    let base = all(&installation()).len();
+    let with_adf = Installation {
+        adf: true,
+        ..installation()
+    };
+    let with_adf_no_letters = Installation {
+        adf: true,
+        letters: false,
+        ..installation()
+    };
+    let no_letters = Installation {
+        letters: false,
+        ..installation()
+    };
+    assert_eq!(all(&with_adf).len() - base, 8);
+    assert_eq!(all(&with_adf_no_letters).len() - all(&no_letters).len(), 4);
+
+    let mut datarefs = Datarefs::flying();
+    datarefs.1 = with_adf;
+    datarefs.set("sim/cockpit2/radios/actuators/adf1_frequency_hz", 350.0);
+    datarefs.set("sim/cockpit2/radios/actuators/adf1_power", 1.0);
+    datarefs.set(
+        "sim/cockpit2/radios/indicators/adf1_relative_bearing_deg",
+        -45.0,
+    );
+    for (place, byte) in b"NDB\0".iter().enumerate() {
+        let path = format!("sim/cockpit2/radios/indicators/adf1_nav_id[{place}]");
+        datarefs.set(&path, f32::from(*byte));
+    }
+    let read = |fitted: Installation, d: &Datarefs| -> Adf {
+        let sensed = Sensors::new(fitted).sense_at(&d.record(), at(1_000));
+        let [msg] = sensed.readings().adfs else {
+            panic!("one adf message");
+        };
+        assert_eq!(msg.from().unit().kind, UnitKind::Adf);
+        msg.read_at(at(1_000))
+    };
+    let heard = read(with_adf, &datarefs);
+    assert_eq!(heard.is_on.known(), Some(true));
+    assert_eq!(heard.is_heard.known(), Some(true));
+    close(heard.khz, 350.0);
+    assert_eq!(heard.letters.known().as_deref(), Some("NDB"));
+    close(heard.relative_bearing, 315.0);
+
+    // Without letters there is no signal flag, so neither heard nor bearing is trusted.
+    let blind = read(with_adf_no_letters, &datarefs);
+    assert_eq!(blind.is_heard.state(), State::NoData);
+    assert_eq!(blind.relative_bearing.state(), State::NoData);
+
+    // Empty identifier means no beacon answers.
+    for place in 0..4 {
+        let path = format!("sim/cockpit2/radios/indicators/adf1_nav_id[{place}]");
+        datarefs.set(&path, 0.0);
+    }
+    let silent = read(with_adf, &datarefs);
+    assert_eq!(silent.is_heard.known(), Some(false));
+    assert_eq!(silent.relative_bearing.state(), State::NoData);
+
+    // Power off and failure.
+    datarefs.set("sim/cockpit2/radios/actuators/adf1_power", 0.0);
+    assert_eq!(read(with_adf, &datarefs).is_on.known(), Some(false));
+    datarefs.set("sim/cockpit2/radios/actuators/adf1_power", 1.0);
+    datarefs.set("sim/operation/failures/rel_adf1", 6.0);
+    let failed = read(with_adf, &datarefs);
+    assert_eq!(failed.is_heard.state(), TOLD);
+    assert_eq!(failed.relative_bearing.state(), TOLD);
 }

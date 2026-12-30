@@ -12,15 +12,15 @@ use core::time::Duration;
 
 use avionics_base::memory::Ident;
 use avionics_base::readings::{
-    Deflection, Dme, FullScales, Heard, Kilohertz, Markers, Message, NavSignal, Radio, Reading,
-    UnitKind,
+    Adf, Deflection, Dme, FullScales, Heard, Kilohertz, Markers, Message, NavSignal, Radio,
+    Reading, UnitKind,
 };
 use avionics_base::time::Time;
-use avionics_base::tuning::{Channels, Tune};
+use avionics_base::tuning::{ADF_KHZ, Channels, Tune, is_adf_channel};
 use sim_avionics_bay::Readings;
 use sim_navaids::{
-    DmeReading, Field, GLIDE_FULL_SCALE_DDM, LOCALIZER_FULL_SCALE_DDM, MarkerSensitivity,
-    NavReceiver, Reception, lamps,
+    AdfReading, DmeReading, Field, GLIDE_FULL_SCALE_DDM, LOCALIZER_FULL_SCALE_DDM,
+    MarkerSensitivity, NavReceiver, Reception, direction, lamps,
 };
 
 use crate::ranges::within;
@@ -57,6 +57,8 @@ pub struct Receivers {
     pub navs: u8,
     /// How many units that measure distances to stations. Each has a frequency of its own.
     pub dmes: u8,
+    /// How many automatic direction finders.
+    pub adfs: u8,
     /// The marker receiver, with its switch as it stands at first.
     pub markers: Option<MarkerSensitivity>,
 }
@@ -96,6 +98,7 @@ pub(crate) struct Set {
     coms: Vec<Tuned>,
     navs: Vec<Tuned>,
     dmes: Vec<Tuned>,
+    adfs: Vec<Tuned>,
     markers: Option<Lamps>,
 }
 
@@ -105,6 +108,7 @@ pub(crate) struct Said {
     pub(crate) radios: Vec<Message<Radio>>,
     pub(crate) signals: Vec<Message<NavSignal>>,
     pub(crate) dmes: Vec<Message<Dme>>,
+    pub(crate) adfs: Vec<Message<Adf>>,
     pub(crate) markers: Option<Message<Markers>>,
 }
 
@@ -114,6 +118,7 @@ impl Set {
             coms: vec![Tuned::default(); usize::from(fitted.coms)],
             navs: vec![Tuned::default(); usize::from(fitted.navs)],
             dmes: vec![Tuned::default(); usize::from(fitted.dmes)],
+            adfs: vec![Tuned::default(); usize::from(fitted.adfs)],
             markers: fitted.markers.map(|sensitivity| Lamps {
                 sensitivity,
                 lit: [None; 3],
@@ -123,11 +128,13 @@ impl Set {
 
     /// Tunes a receiver as a deck asks, both frequencies or none.
     pub(crate) fn tune(&mut self, tune: &Tune) -> Result<(), NotSet> {
-        let (receivers, channels) = match tune.radio.kind {
+        type Check = fn(Kilohertz) -> Result<u32, NotSet>;
+        let (receivers, valid): (&mut Vec<Tuned>, Check) = match tune.radio.kind {
             // Those 25 kHz apart are among them.
-            UnitKind::Com => (&mut self.coms, Channels::COM_833),
-            UnitKind::Nav => (&mut self.navs, Channels::NAV),
-            UnitKind::Dme => (&mut self.dmes, Channels::NAV),
+            UnitKind::Com => (&mut self.coms, |asked| channel(asked, Channels::COM_833)),
+            UnitKind::Nav => (&mut self.navs, |asked| channel(asked, Channels::NAV)),
+            UnitKind::Dme => (&mut self.dmes, |asked| channel(asked, Channels::NAV)),
+            UnitKind::Adf => (&mut self.adfs, adf_channel),
             _ => return Err(NotSet::NoReceiver),
         };
         let index = usize::from(tune.radio.number).checked_sub(1);
@@ -136,9 +143,8 @@ impl Set {
         if tune.radio.kind == UnitKind::Dme && tune.standby.is_some() {
             return Err(NotSet::NoStandby);
         }
-        let channel = |asked| channel(asked, channels);
-        let active = tune.active.map(channel).transpose()?;
-        let standby = tune.standby.map(channel).transpose()?;
+        let active = tune.active.map(valid).transpose()?;
+        let standby = tune.standby.map(valid).transpose()?;
         receiver.active = active.or(receiver.active);
         receiver.standby = standby.or(receiver.standby);
         Ok(())
@@ -174,6 +180,10 @@ impl Set {
         for (number, dme) in (1..=u8::MAX).zip(&mut self.dmes) {
             let dme = Message::measured(at, UnitKind::Dme, number, dme.distance(readings));
             said.dmes.push(dme);
+        }
+        for (number, adf) in (1..=u8::MAX).zip(&mut self.adfs) {
+            let adf = Message::measured(at, UnitKind::Adf, number, adf.bearing(readings));
+            said.adfs.push(adf);
         }
         said.markers = self.markers.as_mut().map(|markers| {
             let heard = markers.hear(readings, at);
@@ -243,6 +253,36 @@ impl Tuned {
             Err(_) => on,
         }
     }
+
+    fn bearing(&self, readings: &Readings<'_>) -> Adf {
+        let on = Adf {
+            khz: adf_khz(self.active),
+            is_on: Reading::told(true),
+            ..Adf::default()
+        };
+        let Some(active) = self.active else {
+            return on;
+        };
+        match direction(active, &readings.antenna) {
+            Some(AdfReading {
+                ident,
+                relative_bearing_rad,
+            }) => Adf {
+                is_heard: Reading::told(true),
+                letters: letters(ident),
+                relative_bearing: within(
+                    relative_bearing_rad.to_degrees().rem_euclid(360.0),
+                    0.0,
+                    360.0,
+                ),
+                ..on
+            },
+            None => Adf {
+                is_heard: Reading::told(false),
+                ..on
+            },
+        }
+    }
 }
 
 /// `on` with what the simulator hears. Its needles go to the right and up above zero, to where the
@@ -306,6 +346,19 @@ fn channel(asked: Kilohertz, channels: Channels) -> Result<u32, NotSet> {
     let khz = asked.0 as u32;
     let is_one = f64::from(khz) == asked.0 && channels.has(khz);
     is_one.then_some(khz).ok_or(NotSet::NoChannel)
+}
+
+fn adf_channel(asked: Kilohertz) -> Result<u32, NotSet> {
+    let khz = asked.0 as u32;
+    let is_one = f64::from(khz) == asked.0 && is_adf_channel(khz);
+    is_one.then_some(khz).ok_or(NotSet::NoChannel)
+}
+
+fn adf_khz(channel: Option<u32>) -> Reading<Kilohertz> {
+    let [first, last] = ADF_KHZ.map(f64::from);
+    channel.map_or(Reading::no_data(), |khz| {
+        within(f64::from(khz), first, last)
+    })
 }
 
 fn khz(channel: Option<u32>) -> Reading<Kilohertz> {

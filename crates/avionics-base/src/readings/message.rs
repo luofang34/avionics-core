@@ -32,6 +32,8 @@ pub enum UnitKind {
     Nav,
     /// What measures the distance to a station.
     Dme,
+    /// An automatic direction finder, which finds non-directional beacons.
+    Adf,
     /// What hears the marker beacons.
     MarkerReceiver,
     /// What answers the radar.

@@ -78,10 +78,11 @@ const fn unit_code(kind: UnitKind) -> u8 {
         UnitKind::Yoke => 18,
         UnitKind::Dme => 19,
         UnitKind::MarkerReceiver => 20,
+        UnitKind::Adf => 21,
     }
 }
 
-const UNITS: [UnitKind; 21] = [
+const UNITS: [UnitKind; 22] = [
     UnitKind::Attitude,
     UnitKind::AirData,
     UnitKind::SatelliteReceiver,
@@ -103,6 +104,7 @@ const UNITS: [UnitKind; 21] = [
     UnitKind::Yoke,
     UnitKind::Dme,
     UnitKind::MarkerReceiver,
+    UnitKind::Adf,
 ];
 
 const fn happening_code(what: Happening) -> u8 {
@@ -376,6 +378,6 @@ mod tests {
         for (code, kind) in (0..).zip(UNITS) {
             assert_eq!(unit_code(kind), code, "{kind:?}");
         }
-        assert!(known(&UNITS, unit_code(UnitKind::MarkerReceiver) + 1).is_err());
+        assert!(known(&UNITS, unit_code(UnitKind::Adf) + 1).is_err());
     }
 }
