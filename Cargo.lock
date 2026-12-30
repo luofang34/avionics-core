@@ -321,6 +321,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-weather"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "serde",
+]
+
+[[package]]
 name = "avionics-xplane"
 version = "0.1.0"
 dependencies = [

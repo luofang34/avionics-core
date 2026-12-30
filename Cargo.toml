@@ -30,6 +30,7 @@ members = [
     "crates/avionics-systems",
     "crates/avionics-terrain",
     "crates/avionics-traffic",
+    "crates/avionics-weather",
     "crates/cockpit-link",
     "crates/glass-instruments",
     "crates/sim-glass",
