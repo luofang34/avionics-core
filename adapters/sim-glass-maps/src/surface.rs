@@ -17,8 +17,9 @@ use crate::{
     style::{self, Subject},
 };
 
-/// How long a picture goes on changing after its last tile has arrived: names fade in, and
-/// fine ground takes the place of coarse over a few frames.
+/// How long a picture goes on changing after its last tile has arrived, the engine had work ready,
+/// or a vector view changed: names are placed and fade in, and fine ground takes the place of
+/// coarse over a few frames.
 const REFINES_FOR: Duration = Duration::from_millis(700);
 /// Longest a picture stands before it is drawn again, though nothing in its view has changed.
 /// The engine puts part of its work off to its next frame, and waits before it asks again for
@@ -230,7 +231,10 @@ impl Map {
         self.surface.set_pixel_ratio(common.scale);
         self.surface.resize(width, height).map_err(engine)?;
         let view_drawn = Some((view.content, view.rect));
-        if self.surface.awaits_tiles() {
+        if self.surface.awaits_tiles()
+            || self.surface.has_ready_work()
+            || (self.vectors && self.drawn != view_drawn)
+        {
             self.busy_at = common.clock.now();
         }
         let shortest = match view.content {
