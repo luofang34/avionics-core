@@ -50,3 +50,18 @@ fn the_kinds_of_an_airports_ground_keep_their_numbers() {
         assert_eq!(postcard::to_stdvec(&kind).expect("bytes"), [number]);
     }
 }
+
+#[test]
+fn only_a_limit_above_the_sea_is_as_it_was_published() {
+    let with = |published, above_sea_ft| Limit {
+        published,
+        above_sea_ft,
+    };
+    assert!(!Limit::above_sea(4_500.0).is_worked_out());
+    assert!(with(PublishedLimit::AboveGround(1_200.0), Some(1_900.0)).is_worked_out());
+    assert!(with(PublishedLimit::Surface, Some(700.0)).is_worked_out());
+    assert!(with(PublishedLimit::FlightLevel(180), Some(18_000.0)).is_worked_out());
+    // Nobody has worked these out.
+    assert!(!with(PublishedLimit::Surface, None).is_worked_out());
+    assert!(!with(PublishedLimit::Unlimited, None).is_worked_out());
+}

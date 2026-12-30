@@ -8,8 +8,11 @@
 use libm::{asin, atan2, cos, fmod, hypot, pow, sin, sqrt};
 use serde::{Deserialize, Serialize};
 
+mod area;
 #[cfg(test)]
 mod tests;
+
+pub use area::Area;
 
 /// Radius of the navigation sphere, nautical miles.
 const EARTH_RADIUS_NM: f64 = 3_440.065;
