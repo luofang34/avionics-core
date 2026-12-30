@@ -18,6 +18,8 @@ pub struct Position {
     pub vertical_speed: Reading<FeetPerMinute>,
     /// How far off the place may be over the ground, as the receiver reckons.
     pub accuracy: Reading<Feet>,
+    /// How far off the height may be, as the receiver reckons. There is no data without a height.
+    pub height_accuracy: Reading<Feet>,
     /// Corrections for the area are in use.
     pub is_corrected: Reading<bool>,
     /// The receiver has checked its satellites against each other and vouches for the place.
@@ -44,6 +46,7 @@ impl Told for Position {
             height_above_sea: self.height_above_sea.outdated(state),
             vertical_speed: self.vertical_speed.outdated(state),
             accuracy: self.accuracy.outdated(state),
+            height_accuracy: self.height_accuracy.outdated(state),
             is_corrected: self.is_corrected.outdated(state),
             is_vouched_for: self.is_vouched_for.outdated(state),
         }

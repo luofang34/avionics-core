@@ -197,6 +197,7 @@ fn every_reading_of_the_place_grows_old() {
         height_above_sea: whole(),
         vertical_speed: whole(),
         accuracy: whole(),
+        height_accuracy: whole(),
         is_corrected: Reading::told(true),
         is_vouched_for: Reading::told(true),
     };
@@ -207,6 +208,7 @@ fn every_reading_of_the_place_grows_old() {
             told.height_above_sea.state(),
             told.vertical_speed.state(),
             told.accuracy.state(),
+            told.height_accuracy.state(),
             told.is_corrected.state(),
             told.is_vouched_for.state(),
         ]
