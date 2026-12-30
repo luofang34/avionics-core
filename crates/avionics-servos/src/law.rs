@@ -31,7 +31,10 @@ pub struct Servos {
     turning: Option<Turning>,
     /// What they hold of the ailerons and the elevator.
     efforts: [Effort; 2],
+    /// The elevator holds enough for the motor to run by itself.
     trimming: bool,
+    /// It runs, by itself or by the switch.
+    is_running: bool,
     /// Where they moved the controls in the last step.
     put: Option<Controls>,
 }
@@ -46,6 +49,7 @@ impl Servos {
             turning: None,
             efforts: [Effort::NONE; 2],
             trimming: false,
+            is_running: false,
             put: None,
         }
     }
@@ -105,6 +109,7 @@ impl Servos {
         } else {
             (self.turning, self.efforts, self.trimming) = (None, [Effort::NONE; 2], false);
         }
+        self.is_running = switched.is_some() || self.trimming;
         self.put = Some(moved);
         self.put
     }
@@ -130,6 +135,13 @@ impl Servos {
     #[must_use]
     pub const fn are_engaged(&self) -> bool {
         self.turning.is_some()
+    }
+
+    /// The motor of the trim runs since the last step, by itself or as the crew has it. It goes on running
+    /// at the end of its way, where the trim stands, so the trim alone does not tell.
+    #[must_use]
+    pub const fn is_trimming(&self) -> bool {
+        self.is_running
     }
 
     /// The steady effort of the roll and of the pitch servo, each as a share of the most that it can:

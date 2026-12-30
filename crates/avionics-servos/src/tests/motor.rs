@@ -4,7 +4,7 @@
 
 use avionics_afcs::demand::{ServoDemand, TrimDemand};
 use avionics_base::readings::TrimWay;
-use avionics_base::time::Time;
+use avionics_base::time::{STEP, Time};
 
 use super::{GAINS, NO_HANDS, NOW, asked, by_hand, gains, level, steps};
 use crate::{CheckedGains, Controls, Gains, Servos};
@@ -120,4 +120,33 @@ fn the_trim_stops_at_the_end_of_its_way() {
         flight.fly(&asked(0.0, sign * 5.0), 60.0);
         assert_eq!(flight.controls.trim, sign);
     }
+}
+
+/// Whoever sends the trim has to know it, for at the end of its way the trim stands and the motor does
+/// not.
+#[test]
+fn it_is_told_whether_the_motor_runs() {
+    let off = |trim| ServoDemand {
+        trim,
+        ..asked(0.0, 5.0)
+    };
+    let switch = by_hand(TrimWay::NoseUp, 1.0);
+    let with_switch = off(switch.trim);
+    let mut flight = Stubborn::with(gains());
+    assert!(!flight.servos.is_trimming());
+    for (asked, seconds, runs, why) in [
+        (asked(0.0, 5.0), 0.1, false, "the elevator holds little yet"),
+        (asked(0.0, 5.0), 5.0, true, "it runs by itself"),
+        (off(TrimDemand::Off), 0.0, false, "it must not"),
+        (with_switch, 0.0, true, "the crew has it run"),
+        (switch, 60.0, true, "against the end of its way"),
+        (by_hand(TrimWay::NoseUp, 0.0), 0.0, false, "at no speed"),
+        (asked(0.0, 5.0), 60.0, true, "by itself against the end"),
+        (ServoDemand::default(), 0.0, false, "nothing is asked for"),
+    ] {
+        flight.now = flight.now.after(STEP);
+        flight.fly(&asked, seconds);
+        assert_eq!(flight.servos.is_trimming(), runs, "{why}");
+    }
+    assert_eq!(flight.controls.trim, 1.0);
 }
