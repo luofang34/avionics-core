@@ -39,6 +39,7 @@ const GAINS: Gains = Gains {
     pitch: [0.03, 0.04],
     most: 0.6,
     greatest_push: 0.45,
+    push_limit: 1.0,
     steady_over_s: 1.5,
     trim_between: [0.06, 0.015],
     trim_per_s: 0.03,

@@ -56,7 +56,11 @@ impl Protection {
         let asked = asked.push;
         let is_somewhere = |push: &Push| push.toward_deg.is_finite();
         let asked = [asked.roll, asked.pitch].map(|push| push.filter(is_somewhere));
-        let share = |push: Push| push.share_of(gains.greatest_push);
+        // What adds up is held below the limit as well, so that nothing has to run back from beyond it.
+        let share = |push: Push| {
+            let share = push.share_of(gains.greatest_push)?;
+            Some(share.min(gains.push_limit))
+        };
         let most = asked.map(|push| push.and_then(share).unwrap_or(0.0));
         let is_felt = most.iter().any(|share| *share >= LEAST);
         let pushes = is_let && is_felt && !seen.is_on_ground();

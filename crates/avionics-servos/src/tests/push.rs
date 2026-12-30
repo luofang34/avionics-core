@@ -139,6 +139,47 @@ fn the_aircraft_says_how_much_the_strongest_push_takes() {
     }
 }
 
+/// Beside one simulator a push has to stay small, and a weak one is to be felt all the same.
+#[test]
+fn no_push_takes_more_than_the_limit_and_a_weaker_one_stays_as_it_is() {
+    let gains = Gains {
+        push_limit: 0.1,
+        ..GAINS
+    };
+    for (strength, share) in [(0.2, 0.2 * 0.45), (0.23, 0.1), (1.0, 0.1), (3.0, 0.1)] {
+        let mut protection = Protection::new(gains.checked().unwrap());
+        let push = Some(Push {
+            toward_deg: -40.0,
+            strength,
+        });
+        let push = pushes(EnvelopePush {
+            roll: push,
+            pitch: push,
+        });
+        let adds = steps(10.0).map(|now| protection.push(&push, &NO_HANDS, &level(now)).unwrap());
+        assert_eq!(adds.last(), Some([-share; 2]), "{strength}");
+    }
+}
+
+/// What has added up is no more than the limit either. Otherwise the aircraft would be pushed on for
+/// seconds the way it is to come back from.
+#[test]
+fn a_long_hard_push_has_nothing_to_run_back_from_beyond_the_limit() {
+    let gains = Gains {
+        push_limit: 0.1,
+        ..GAINS
+    };
+    let mut protection = Protection::new(gains.checked().unwrap());
+    let mut last = NOW;
+    for now in steps(20.0) {
+        protection.push(&bank(-40.0, 1.0), &NO_HANDS, &level(now));
+        last = now;
+    }
+    let turned = level(last.after(STEP));
+    let back = protection.push(&bank(40.0, 1.0), &NO_HANDS, &turned);
+    assert_eq!(back, Some([0.1, 0.0]), "in one step");
+}
+
 /// The demand is as old as the last step of the autopilot, and the button is held now.
 #[test]
 fn nothing_is_pushed_without_power_nor_while_the_autopilot_flies() {

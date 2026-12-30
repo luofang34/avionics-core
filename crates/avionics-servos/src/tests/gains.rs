@@ -13,7 +13,7 @@ use crate::Gains;
 type Set = fn(&mut Gains, f64);
 
 /// Each gain by its name, and values of it that servos can work with.
-const EACH: [(&str, Set, &[f64]); 18] = [
+const EACH: [(&str, Set, &[f64]); 19] = [
     ("at_kt", |of, to| of.at_kt = to, &[40.0, 250.0]),
     ("by_speed", |of, to| of.by_speed[0] = to, &[0.1, 1.0]),
     ("by_speed", |of, to| of.by_speed[1] = to, &[1.0, 9.0]),
@@ -27,6 +27,7 @@ const EACH: [(&str, Set, &[f64]); 18] = [
     ("pitch", |of, to| of.pitch[1] = to, &[0.0, 1.0]),
     ("most", |of, to| of.most = to, &[0.01, 1.0]),
     ("greatest_push", |of, to| of.greatest_push = to, &[0.0, 1.0]),
+    ("push_limit", |of, to| of.push_limit = to, &[0.0, 1.0]),
     ("steady_over_s", |of, to| of.steady_over_s = to, &[0.1, 9.0]),
     (
         "trim_between",
@@ -90,6 +91,7 @@ fn no_gain_is_taken_that_cannot_be_meant() {
         ("pitch_rate", &[0.0]),
         ("most", &[0.0, 1.1]),
         ("greatest_push", &[1.1]),
+        ("push_limit", &[1.1]),
         ("steady_over_s", &[0.0]),
     ] {
         for (_, set, _) in EACH.iter().filter(|(of, ..)| *of == name) {

@@ -28,6 +28,10 @@ pub struct Gains {
     /// The most that the strongest push of the envelope protection has of either control. A weaker
     /// one has less. Nothing where the servos do not push.
     pub greatest_push: f64,
+    /// The most that any push has of either control, however strong it is. It cuts the strong ones and
+    /// leaves a weak one as it is, where a smaller [`greatest_push`](Self::greatest_push) would make
+    /// that weaker too. The whole control cuts nothing.
+    pub push_limit: f64,
     /// What a servo has to hold steadily is what it holds on average over this long, seconds. The
     /// trim motor goes by it.
     pub steady_over_s: f64,
@@ -71,7 +75,7 @@ impl Gains {
         }
     }
 
-    const fn values(&self) -> [(&'static str, f64); 18] {
+    const fn values(&self) -> [(&'static str, f64); 19] {
         let [least, greatest] = self.by_speed;
         let [roll_per_s, fastest_roll] = self.roll_rate;
         let [pitch_per_s, fastest_pitch] = self.pitch_rate;
@@ -92,6 +96,7 @@ impl Gains {
             ("pitch", pitch_with_time),
             ("most", self.most),
             ("greatest_push", self.greatest_push),
+            ("push_limit", self.push_limit),
             ("steady_over_s", self.steady_over_s),
             ("trim_between", starts),
             ("trim_between", stops),
@@ -101,7 +106,7 @@ impl Gains {
     }
 
     /// Whether a value cannot be meant, and what it does not fit.
-    fn contradictions(&self) -> [(bool, [&'static str; 2]); 12] {
+    fn contradictions(&self) -> [(bool, [&'static str; 2]); 13] {
         let [least, greatest] = self.by_speed;
         let [starts, stops] = self.trim_between;
         let is_share = |value: f64| (0.0..=1.0).contains(&value);
@@ -124,6 +129,7 @@ impl Gains {
                 ["most", "a share"],
             ),
             (!is_share(self.greatest_push), ["greatest_push", "a share"]),
+            (!is_share(self.push_limit), ["push_limit", "a share"]),
             (self.steady_over_s <= 0.0, ["steady_over_s", above]),
             (
                 !(is_share(starts) && 0.0 <= stops && stops <= starts),
