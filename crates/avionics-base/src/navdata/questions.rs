@@ -321,7 +321,8 @@ pub trait NavDb {
         Err(NavDbError::Missing)
     }
 
-    /// The airspaces within `radius_nm` of a place.
+    /// The airspaces that a place is in, and those with an edge within `radius_nm` of it, the ones
+    /// that hold the place first and then those with the nearest edge.
     fn airspaces(
         &self,
         _near: LatLon,
@@ -329,6 +330,32 @@ pub trait NavDb {
         _most: usize,
         _each: &mut dyn FnMut(&Airspace<'_>) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
+        Err(NavDbError::Missing)
+    }
+    /// How far ahead on the true course `course_deg` the airspace `id` begins, nautical miles,
+    /// answered from the whole outline. None: not within `most_nm`, or the place `from` is inside.
+    /// One of another edition is [`NavDbError::OtherEdition`].
+    fn airspace_ahead_nm(
+        &self,
+        _id: AirspaceId,
+        _from: LatLon,
+        _course_deg: f64,
+        _most_nm: f64,
+    ) -> Result<Option<f64>, NavDbError> {
+        Err(NavDbError::Missing)
+    }
+    /// The outline of the airspace `id` to draw it, one closed ring after another, those of its
+    /// holes among them. The last point of a ring is not its first again, and the airspace is at
+    /// the left of the way along each ring. No place on a ring is farther than `coarse_nm` from the
+    /// true edge, so that whoever draws at a long range has fewer points: a decision whether a
+    /// place is inside belongs to [`airspaces`](Self::airspaces). One of another edition is
+    /// [`NavDbError::OtherEdition`].
+    fn airspace_outline(
+        &self,
+        _id: AirspaceId,
+        _coarse_nm: f64,
+        _each: &mut dyn FnMut(&[LatLon]) -> ControlFlow<()>,
+    ) -> Result<(), NavDbError> {
         Err(NavDbError::Missing)
     }
     /// The frequencies of whoever controls the airspace `id`, those most likely to be of use

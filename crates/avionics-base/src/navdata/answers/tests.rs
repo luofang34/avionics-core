@@ -10,8 +10,8 @@ use crate::demo::{field, point};
 use crate::earth::LatLon;
 use crate::memory::Ident;
 use crate::navdata::{
-    Airport, AirportCriteria, AirportMark, Airspace, AirspaceClass, AirspaceId, EmptyNavDb,
-    MagneticField, NavDb, NavPoint, PointKind, WantedSurface,
+    Airport, AirportCriteria, AirportMark, Airspace, AirspaceClass, AirspaceId, Beside, EmptyNavDb,
+    Limit, MagneticField, NavDb, NavPoint, PointKind, PublishedLimit, WantedSurface,
 };
 
 const HERE: LatLon = LatLon::new(39.0, -75.5);
@@ -80,10 +80,15 @@ impl NavDb for Damaged {
             },
             name: "TEST",
             class: AirspaceClass::D,
-            floor_ft: 0.0,
-            ceiling_ft: 2_500.0,
-            outline: &[HERE],
+            floor: Limit {
+                published: PublishedLimit::Surface,
+                above_sea_ft: None,
+            },
+            ceiling: Limit::above_sea(2_500.0),
+            beside: Beside::default(),
+            ident: None,
             agency: None,
+            hours: None,
         };
         let _ended = count.give(|| each(&space));
         Ok(count.found())

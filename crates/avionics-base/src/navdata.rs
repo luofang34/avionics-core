@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use crate::earth::LatLon;
 use crate::memory::{Ident, Name};
 
-pub use airspace::{Airspace, AirspaceClass, AirspaceId};
+pub use airspace::{Airspace, AirspaceClass, AirspaceId, Beside, Limit, PublishedLimit};
 pub use answers::{Count, Ended, Found, NavDbError, give_whole};
 pub use chart::{
     AirportMark, AirportSize, AirwayLeg, AirwayLevel, NavaidKind, NavaidMark, Surface,
