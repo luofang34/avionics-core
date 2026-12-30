@@ -18,9 +18,9 @@ const FULL_SCALE_FT: f64 = 500.0;
 /// Two altitudes of the plan that are nearer to each other than this are the same, feet.
 const SAME_ALTITUDE_FT: f64 = 1.0;
 
-/// An aircraft that is farther above the end of a descent than this has left it, feet. The path is
-/// told until its end is passed, and from this height it is out of scale there: what was just flown
-/// is met again only from where there is something of it to fly.
+/// An aircraft has left the end of a descent once it is farther above it than this, feet, and out of
+/// scale of the path to it as well. This is full scale too: where the path ends, both are the same
+/// height.
 const LEFT_END_FT: f64 = FULL_SCALE_FT;
 
 /// What is remembered of the descent, beside that it is flown or armed.
@@ -186,14 +186,19 @@ impl Autopilot {
 
     /// Forgets the end that was reached once the aircraft has climbed away from it: the descent to
     /// it is one to be flown again. A capture can begin higher than that, and what holds the
-    /// altitude brings the aircraft back to it.
-    pub(super) fn forget_end_left(&mut self, air: &AirState) {
+    /// altitude brings the aircraft back to it. The path can still be told and in scale, and would
+    /// be met at once by a crew that climbs away from it.
+    pub(super) fn forget_end_left(&mut self, situation: &Situation<'_>, air: &AirState) {
         let leads_there = self.vertical.captures() || self.vertical == Vertical::Altitude;
         let led_to_ft = leads_there.then_some(self.reference.altitude_ft);
+        let path = situation.descent_path();
         self.way_down.reached = self.way_down.reached.filter(|end| {
             let is_kept =
                 led_to_ft.is_some_and(|to| (to - end.altitude_ft).abs() < SAME_ALTITUDE_FT);
-            is_kept || air.altitude_ft - end.altitude_ft <= LEFT_END_FT
+            let to_it = path.filter(|path| path.end == end.number);
+            let off_ft = to_it.and_then(|path| path.above_ft);
+            let is_in_scale = off_ft.is_some_and(|off_ft| off_ft.abs() <= FULL_SCALE_FT);
+            is_kept || is_in_scale || air.altitude_ft - end.altitude_ft <= LEFT_END_FT
         });
     }
 

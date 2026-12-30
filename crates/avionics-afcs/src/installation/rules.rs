@@ -66,10 +66,10 @@ pub struct DescentRules {
     /// armed by itself as [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture)
     /// begins at the end of the last one, beside
     /// [`Vertical::Altitude`](crate::modes::Vertical::Altitude). It is met once that holds the
-    /// altitude, and not before: this is assumed. An aircraft that climbs more than 500 feet away
-    /// from there meets the last one again as well, if it comes back to its path. That is assumed
-    /// too. The key takes it off, and arms it again, and the capture goes on. Otherwise the crew
-    /// presses the key again for each.
+    /// altitude, and not before: this is assumed. An aircraft that climbs more than 500 feet above
+    /// that altitude, and as far away from the path to it, meets the last one again as well if it
+    /// comes back. That is assumed too. The key takes it off, and arms it again, and the capture
+    /// goes on. Otherwise the crew presses the key again for each.
     pub arms_next: bool,
     /// When the crew changes its [altitude](crate::inputs::DescentPath::target_ft) while
     /// [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture) leads there, that gives
