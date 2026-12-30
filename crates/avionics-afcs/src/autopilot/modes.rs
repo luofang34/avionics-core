@@ -6,8 +6,8 @@ use avionics_base::step::Timer;
 use libm::round;
 use serde::{Deserialize, Serialize};
 
-use super::Autopilot;
 use super::laws::State;
+use super::{Autopilot, Situation};
 use crate::installation::{Range, RollHold};
 use crate::keys::Key;
 use crate::modes::{KEPT_ALTITUDE_STEP_FT, Lateral, Vertical};
@@ -125,8 +125,13 @@ impl Autopilot {
         self.flashing.lateral = None;
         self.flashing.lost_lateral = None;
         if mode == Lateral::Roll {
-            self.reference.roll_deg = held_bank(self.of.get().banks.roll_hold, state.roll_deg);
+            self.keep_bank(state);
         }
+    }
+
+    /// Takes the present bank for the one that roll hold keeps.
+    pub(super) fn keep_bank(&mut self, state: &State) {
+        self.reference.roll_deg = held_bank(self.of.get().banks.roll_hold, state.roll_deg);
     }
 
     /// Makes `mode` active because the pilot asked for it. Its reference is what the
@@ -136,9 +141,16 @@ impl Autopilot {
         self.flashing.vertical = None;
         self.flashing.lost_vertical = None;
         self.flashing.reference = Some(Timer::new());
+        self.hand.has_levelled = false;
         let seeks = mode.seeks_altitude() && state.air.is_some();
         self.altitude_armed = seeks.then_some(Vertical::SelectedCapture);
         self.began_at_ft = state.air.map(|air| air.altitude_ft);
+        self.keep_present(state);
+    }
+
+    /// Takes what the aircraft does now for what the vertical mode keeps, if it keeps such a thing.
+    pub(super) fn keep_present(&mut self, state: &State) {
+        let mode = self.vertical;
         let (ranges, reference) = (self.of.get().ranges, &mut self.reference);
         if mode == Vertical::Pitch {
             reference.pitch_deg = begun(ranges.pitch_deg, state.pitch_deg);
@@ -157,6 +169,23 @@ impl Autopilot {
                 reference.ias_kt = within(ranges.airspeed_kt, air.whole_ias_kt);
             }
             _ => {}
+        }
+    }
+
+    /// Ends a go-around that is one mode of both axes for the axis that still flies it, once the
+    /// other one does something else. What comes instead flashes, as nobody asked for it.
+    pub(super) fn end_go_around(&mut self, situation: &Situation<'_>, state: &State) {
+        if !situation.of.rules.go_around.is_one_mode {
+            return;
+        }
+        let rolls = self.lateral == Lateral::GoAround;
+        let climbs = self.vertical == Vertical::GoAround;
+        if rolls && !climbs {
+            self.select_lateral(Lateral::Roll, state);
+            self.flashing.lateral = Some(Timer::new());
+        } else if climbs && !rolls {
+            self.select_vertical(Vertical::Pitch, state);
+            self.flashing.vertical = Some(Timer::new());
         }
     }
 

@@ -35,9 +35,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
         MissingRule::BackCourseKey,
         MissingRule::VorApproach,
-        MissingRule::SteeringByHand,
-        MissingRule::PresentAirspeedOnGround,
-        MissingRule::BankOfTurns,
         MissingRule::CourseNearOnly,
         MissingRule::RadialEndsWithSignal,
         MissingRule::ApproachEndsWithVectors,
@@ -50,11 +47,6 @@ fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
         MissingRule::Descent(MissingDescentRule::Changed),
         MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
         MissingRule::AirspeedNeverAway,
-        MissingRule::GoAroundAsOne,
-        MissingRule::DisconnectedWithDisplay,
-        MissingRule::ToneApart,
-        MissingRule::FailingTest,
-        MissingRule::StuckTrimSwitch,
         MissingRule::ModesSetBack,
         MissingRule::SlowToldBefore,
         MissingRule::SlowInSomeModes,
@@ -78,6 +70,8 @@ fn other_numbers_in_a_written_rule_pass() {
         of.ranges.vertical_speed_fpm.greatest = 1_500.0;
         of.ranges.airspeed_kt.least = 70.0;
         of.banks.greatest_deg = 25.0;
+        of.banks.to_heading = TurnBank::Most(20.0);
+        of.banks.along_course = TurnBank::Most(10.0);
         of.steepest.bank_deg = 60.0;
         of.rules.go_around.pitch_deg = 8.0;
     });
@@ -155,13 +149,7 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 17] = [
-        (MissingRule::BankOfTurns, |of| {
-            of.banks.along_course = TurnBank::Most(10.0);
-        }),
-        (MissingRule::BankOfTurns, |of| {
-            of.banks.to_heading = TurnBank::Most(20.0);
-        }),
+    let asked: [(MissingRule, contradictions::Change); 13] = [
         (MissingRule::RadialEndsWithSignal, |of| {
             of.rules.radial_ends_with_signal = true;
         }),
@@ -188,12 +176,6 @@ fn each_way_to_ask_for_a_missing_rule_is_seen() {
         ),
         (MissingRule::AirspeedNeverAway, |of| {
             of.rules.airspeed_never_leads_away = true;
-        }),
-        (MissingRule::DisconnectedWithDisplay, |of| {
-            of.rules.disconnects_with_flight_display = true;
-        }),
-        (MissingRule::FailingTest, |of| {
-            of.alerts.test.fails_by_button = true;
         }),
         (MissingRule::SlowToldBefore, |of| {
             spoils::slow(of).rule.told_at_kt = 62.0;

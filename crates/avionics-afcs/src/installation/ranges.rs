@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 
 /// What can be kept, and how far a click moves it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -37,10 +37,11 @@ pub struct WheelAltitude {
     pub most_ft: f64,
 }
 
-/// The airspeed that its key takes while the aircraft stands on the ground.
+/// The airspeed that its key takes on the ground.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AirspeedOnGround {
-    /// This one, to climb at.
+    /// This one, to climb at, while the aircraft stands or taxies. Once it rolls the key takes the
+    /// present one, as in the air.
     Fixed(f64),
     /// The present one, as far as the [range](Ranges::airspeed_kt) goes down.
     Present,
@@ -141,12 +142,5 @@ impl Ranges {
             ),
             (beyond, ["ranges.airspeed_on_ground", "ranges.airspeed_kt"]),
         ]
-    }
-
-    pub(super) const fn missing(&self) -> [Asked; 1] {
-        [(
-            matches!(self.airspeed_on_ground, AirspeedOnGround::Present),
-            MissingRule::PresentAirspeedOnGround,
-        )]
     }
 }

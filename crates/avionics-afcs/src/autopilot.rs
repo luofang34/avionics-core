@@ -8,6 +8,7 @@
 
 mod alert;
 mod capture;
+mod checks;
 mod decide;
 mod descent;
 mod emergency;
@@ -20,6 +21,8 @@ mod reversion;
 mod seen;
 mod situation;
 mod speeds;
+mod steering;
+mod turns;
 
 pub use decide::Change;
 pub use laws::{BANKED_IN_S, plan_bank_deg, plan_turn_deg};
@@ -27,7 +30,7 @@ pub(crate) use protection::LONGEST as LONGEST_WINDOW;
 
 use core::time::Duration;
 
-use avionics_base::step::{Tick, Timer};
+use avionics_base::step::Tick;
 use avionics_base::time::STEP;
 use serde::{Deserialize, Serialize};
 
@@ -38,37 +41,27 @@ use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::SpeedLimit;
 use alert::{Disconnect, Flashes};
+use checks::{SwitchWatch, Test};
 use heading::WayRound;
 use laws::Laws;
 use modes::{ArmedDescent, References};
 use protection::Guard;
 use seen::Seen;
-use situation::{Servos, Situation};
+use situation::Situation;
+use steering::Hand;
 
 #[cfg(doc)]
 use crate::{
-    inputs::{DescentPath, Displays, Plan},
+    inputs::{DescentPath, Plan},
     installation::{Installation, MissingRule},
-    keys::Refusal,
-    shown::{Director, ServoTest, ServosShown, Shown, SpeedShown, TrimShown},
+    shown::{Director, ServosShown, SpeedShown},
 };
 #[cfg(doc)]
-use avionics_base::readings::{Servo, Yoke};
+use avionics_base::readings::Servo;
 
 /// The laws go on by no more than this. What lies farther apart is an interruption and no
 /// flight.
 const LONGEST: Duration = Duration::from_secs(1);
-
-/// How the test of the servos stands.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-enum Test {
-    /// They have no power.
-    NotBegun,
-    /// It began so long ago.
-    Runs(Timer),
-    /// They are known to work.
-    Passed,
-}
 
 /// The autopilot with its flight director, the envelope protection and the yaw damper.
 ///
@@ -86,17 +79,12 @@ enum Test {
 /// deck gives in vain, and looks for in vain, no check can tell it:
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall), the
-///   [button to steer by hand](Yoke::steering), the [effort of a servo](Servo::effort), the
-///   [number of an arc](Plan::arc), a [flight display that is dark](Displays::Shared) beside
-///   another one, which [end](DescentPath::end) a descent leads to, whether it is
-///   [direct](DescentPath::is_direct), and whether the plan [goes on](DescentPath::goes_on) behind
-///   it.
-/// - Not shown is that the crew [steers by hand](Shown::is_steered_by_hand), that the
-///   [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
-///   [set back](Director::set_back), the effort [in roll](ServosShown::roll_effort) and
-///   [in pitch](ServosShown::pitch_effort), a [test that has failed](ServoTest::Failed) and a
-///   [stuck trim switch](TrimShown::SwitchStuck). None of these is among the causes either, and no
-///   key is refused with [`Refusal::TestFailed`].
+///   [effort of a servo](Servo::effort), the [number of an arc](Plan::arc), which
+///   [end](DescentPath::end) a descent leads to, whether it is [direct](DescentPath::is_direct),
+///   and whether the plan [goes on](DescentPath::goes_on) behind it.
+/// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
+///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
+///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
 ///
 /// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
 /// at an input as well.
@@ -111,6 +99,8 @@ pub struct Autopilot {
     yaw_damper: bool,
     /// The test of the servos.
     test: Test,
+    /// The trim switch.
+    trim_switch: SwitchWatch,
     /// It has worked out something that is no number, and does nothing more until new power.
     has_failed: bool,
     /// The active lateral mode.
@@ -138,6 +128,8 @@ pub struct Autopilot {
     flashing: Flashes,
     /// The speed the autopilot flies away from, whatever the vertical mode wants.
     limit: Option<SpeedLimit>,
+    /// The crew steers by hand.
+    hand: Hand,
     /// Envelope protection.
     protection: Guard,
     laws: Laws,
@@ -154,6 +146,8 @@ pub struct Autopilot {
     way_round: WayRound,
     /// No display showed the flight instruments.
     was_dark: bool,
+    /// The display that they belong to showed nothing.
+    was_flight_dark: bool,
     /// What was read last, as far as the deck is told of it.
     seen: Seen,
 }
@@ -168,6 +162,7 @@ impl Autopilot {
             engaged: false,
             yaw_damper: false,
             test: Test::NotBegun,
+            trim_switch: SwitchWatch::default(),
             has_failed: false,
             lateral: Lateral::default(),
             vertical: Vertical::default(),
@@ -181,6 +176,7 @@ impl Autopilot {
             yaw_disconnect: None,
             flashing: Flashes::default(),
             limit: None,
+            hand: Hand::default(),
             protection: Guard::default(),
             laws: Laws::default(),
             switch_answered: false,
@@ -188,6 +184,7 @@ impl Autopilot {
             began_at_ft: None,
             way_round: WayRound::default(),
             was_dark: false,
+            was_flight_dark: false,
             seen: Seen::default(),
         }
     }
@@ -241,10 +238,8 @@ impl Autopilot {
         self.go_on_telling(tick);
         let servos = situation.servos;
         self.go_on_testing(tick, &servos);
-        if situation.is_dark && !self.was_dark {
-            self.lose_display();
-        }
-        self.was_dark = situation.is_dark;
+        self.watch_trim_switch(tick, &servos);
+        self.look_at_displays(situation);
         if self.yaw_damper && !servos.yaw {
             self.yaw_damper = false;
             self.yaw_disconnect = Some(Disconnect::by_itself());
@@ -262,6 +257,7 @@ impl Autopilot {
         } else if servos.trim_armed {
             self.disengage();
         }
+        self.steer(situation, &state);
         self.protect(tick, situation, &state);
         if !self.director {
             self.commands = None;
@@ -285,24 +281,11 @@ impl Autopilot {
         self.keep_to_courses(situation, &state);
         self.capture_path(situation, &state);
         self.capture_altitude(situation, &state);
+        self.end_go_around(situation, &state);
         self.forget_approach_left();
         let gone_by = tick.since_last().unwrap_or(STEP).min(LONGEST);
         self.commands = Some(self.fly(situation, &state, turn_deg, gone_by.as_secs_f64()));
         turn_left_deg
-    }
-
-    fn go_on_testing(&mut self, tick: &Tick, servos: &Servos) {
-        let runs = self.of.get().alerts.test.runs;
-        match &mut self.test {
-            test if servos.controller == Controller::Unpowered => *test = Test::NotBegun,
-            Test::NotBegun => self.test = Test::Runs(Timer::new()),
-            Test::Runs(since) => {
-                if since.step(tick, true) >= runs && servos.fly {
-                    self.test = Test::Passed;
-                }
-            }
-            Test::Passed => {}
-        }
     }
 
     /// Without attitude the director has nothing to command.
@@ -320,13 +303,20 @@ impl Autopilot {
         self.protection.release();
     }
 
-    /// Without the display there is no director. The autopilot lets go, and can be engaged
-    /// again.
-    fn lose_display(&mut self) {
-        if self.engaged {
+    /// Lets go when a display goes dark. The autopilot can be engaged again, though that stays so.
+    fn look_at_displays(&mut self, situation: &Situation<'_>) {
+        let is_lost = situation.is_dark && !self.was_dark;
+        let is_flight_lost = situation.is_flight_dark && !self.was_flight_dark;
+        self.was_dark = situation.is_dark;
+        self.was_flight_dark = situation.is_flight_dark;
+        let lets_go = situation.of.rules.disconnects_with_flight_display && is_flight_lost;
+        if self.engaged && (is_lost || lets_go) {
             self.drop_out();
         }
-        self.turn_off();
+        // Without any display there is nobody to be directed.
+        if is_lost {
+            self.turn_off();
+        }
     }
 
     /// Everything that it asks for is a number.

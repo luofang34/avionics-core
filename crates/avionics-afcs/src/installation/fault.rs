@@ -28,17 +28,6 @@ pub enum MissingRule {
     BackCourseKey,
     /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
     VorApproach,
-    /// Steering by hand with the autopilot engaged
-    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)). To it belong that the button keeps
-    /// the envelope protection back while it is held, with the autopilot off too, and that a
-    /// selected altitude which is reached meanwhile is held: letting go gives no new reference
-    /// then.
-    SteeringByHand,
-    /// The present airspeed for the airspeed key on the ground
-    /// ([`AirspeedOnGround::Present`](super::AirspeedOnGround::Present)).
-    PresentAirspeedOnGround,
-    /// A turn that is not one of the standard rate ([`TurnBank::Most`](super::TurnBank::Most)).
-    BankOfTurns,
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,
@@ -59,18 +48,6 @@ pub enum MissingRule {
     /// An airspeed that never leads away from the selected altitude
     /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
     AirspeedNeverAway,
-    /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
-    /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
-    GoAroundAsOne,
-    /// An autopilot that disconnects when the display with the flight instruments goes dark
-    /// ([`disconnects_with_flight_display`](super::Rules::disconnects_with_flight_display)).
-    DisconnectedWithDisplay,
-    /// A tone that ends before the flash ([`tone`](super::AlertTimes::tone)).
-    ToneApart,
-    /// A test of the servos that can fail ([`TestTimes`](super::TestTimes)).
-    FailingTest,
-    /// A trim switch that is stuck ([`switch_stuck_after`](super::AlertTimes::switch_stuck_after)).
-    StuckTrimSwitch,
     /// A fast limit for some modes only, or for a pilot who flies by hand too
     /// ([`FastLimit`](super::FastLimit)).
     FastInSomeModes,

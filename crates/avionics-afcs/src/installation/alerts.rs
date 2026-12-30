@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, MissingRule, Named, Pair};
+use super::{Named, Pair};
 
 /// The test of the servos after they were given power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,7 +25,7 @@ pub struct AlertTimes {
     /// How long the sign of a disconnection by hand flashes. One that comes by itself lasts until
     /// it is answered.
     pub flash: Duration,
-    /// How long its tone sounds. None: as long as the sign flashes.
+    /// How long the tone of one by hand sounds. None: as long as its sign flashes.
     pub tone: Option<Duration>,
     /// The test of the servos.
     pub test: TestTimes,
@@ -53,21 +53,6 @@ impl AlertTimes {
             (
                 test.fails_after.is_some_and(|after| after < test.runs),
                 ["alerts.test.fails_after", "alerts.test.runs"],
-            ),
-        ]
-    }
-
-    pub(super) const fn missing(&self) -> [Asked; 3] {
-        let test = self.test;
-        [
-            (self.tone.is_some(), MissingRule::ToneApart),
-            (
-                test.fails_after.is_some() || test.fails_by_button,
-                MissingRule::FailingTest,
-            ),
-            (
-                self.switch_stuck_after.is_some(),
-                MissingRule::StuckTrimSwitch,
             ),
         ]
     }

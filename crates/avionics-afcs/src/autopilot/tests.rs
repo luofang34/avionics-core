@@ -2,10 +2,16 @@
 // Copyright (C) 2026 Fang Luo
 mod alerts;
 mod altitudes;
+mod banks;
+mod checks;
+mod displays;
 mod flight;
 mod flights;
 mod given;
+mod go_around;
+mod ground;
 mod protection;
 mod references;
 mod states;
+mod steering;
 mod turn;

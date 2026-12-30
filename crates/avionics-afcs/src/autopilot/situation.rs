@@ -35,6 +35,8 @@ pub(super) struct Situation<'a> {
     pub(super) servos: Servos,
     /// No display shows the flight instruments.
     pub(super) is_dark: bool,
+    /// The display that they belong to shows nothing.
+    pub(super) is_flight_dark: bool,
     /// The course that the needle shows.
     pub(super) course: Option<Course>,
     /// The plan that leads. One without any guidance where there is none.
@@ -60,9 +62,13 @@ pub(super) struct Servos {
     pub(super) trims: bool,
     /// The disconnect button is held.
     pub(super) disconnect_held: bool,
+    /// The button to steer by hand is held.
+    pub(super) is_steered: bool,
     /// The half of the trim switch that gives it power is held, which takes the controls from the
     /// autopilot.
     pub(super) trim_armed: bool,
+    /// The other half is held, the one that says which way.
+    pub(super) trim_way_held: bool,
     /// Where the switch of the pitch trim is held to.
     pub(super) trim_asked: Option<TrimWay>,
     /// Those that have failed: that of the roll, of the pitch, of the yaw and of the trim.
@@ -88,22 +94,25 @@ fn servo(message: Option<Message<Servo>>, now: Time) -> (bool, Option<Unit>) {
 }
 
 impl Servos {
-    fn read(inputs: &Inputs, controller: Controller, now: Time) -> Self {
+    fn read(inputs: &Inputs, controller: Controller, now: Time, of: &Installation) -> Self {
         let works = controller == Controller::Works;
-        let of = &inputs.servos;
+        let said = &inputs.servos;
         let [roll, pitch, yaw, trim] =
-            [of.roll, of.pitch, of.yaw, of.pitch_trim].map(|message| servo(message, now));
+            [said.roll, said.pitch, said.yaw, said.pitch_trim].map(|message| servo(message, now));
         let yoke = told(inputs.yoke, now);
         // Without power it does not hear the button.
         let hears = controller != Controller::Unpowered;
         let switch = yoke.trim.known();
+        let heard = switch.filter(|_| hears).unwrap_or_default();
         Self {
             controller,
             fly: works && roll.0 && pitch.0,
             yaw: works && yaw.0,
             trims: works && trim.0,
             disconnect_held: hears && yoke.disconnect.known() == Some(true),
-            trim_armed: hears && switch.is_some_and(|switch| switch.arm),
+            is_steered: hears && of.fitted.steering_by_hand && yoke.steering.known() == Some(true),
+            trim_armed: heard.arm,
+            trim_way_held: heard.up || heard.down,
             trim_asked: switch.and_then(|switch| switch.asks()),
             failed: [roll.1, pitch.1, yaw.1, trim.1],
         }
@@ -120,14 +129,22 @@ impl<'a> Situation<'a> {
         of: &'a Installation,
     ) -> Self {
         let variation_deg = number(told(inputs.variation, now).east);
+        let displays = inputs.units.displays;
         Self {
             state: state(inputs, now, variation_deg, of),
             above_ground_ft: number(told(inputs.above_ground, now).height),
             is_place_trusted: inputs.is_place_trusted,
             variation_deg,
             on_ground: told(inputs.airframe, now).on_ground.known() == Some(true),
-            servos: Servos::read(inputs, controller, now),
-            is_dark: inputs.units.displays == Displays::Dark,
+            servos: Servos::read(inputs, controller, now, of),
+            is_dark: displays == Displays::Dark,
+            is_flight_dark: matches!(
+                displays,
+                Displays::Dark
+                    | Displays::Shared {
+                        flight_is_dark: true
+                    }
+            ),
             course: inputs.course,
             plan: inputs.plan.unwrap_or_default(),
             descent: inputs.descent,

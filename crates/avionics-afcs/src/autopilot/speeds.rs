@@ -39,7 +39,7 @@ impl Autopilot {
         air: Option<&AirState>,
     ) -> f64 {
         let held = self.limit.take();
-        let flies = self.engaged && !situation.on_ground;
+        let flies = self.engaged && !situation.on_ground && !situation.servos.is_steered;
         let Some(air) = air.filter(|_| flies) else {
             return pitch;
         };

@@ -26,6 +26,8 @@ pub(super) struct Seen {
     has_system_failed: bool,
     /// The servos that have failed: that of the roll, of the pitch, of the yaw and of the trim.
     failed: [Option<Unit>; 4],
+    /// The crew steers by hand.
+    is_steered: bool,
     trim: TrimDemand,
     watches: bool,
     waits_for_lower_altitude: bool,
@@ -40,6 +42,8 @@ impl Autopilot {
         let has_attitude = situation.state().is_some();
         let works = servos.controller == Controller::Works;
         let trims = has_attitude && servos.trims;
+        let is_stuck = self.trim_switch.is_stuck;
+        let flies = self.engaged && !servos.is_steered;
         let [roll, pitch, yaw, trim] = servos.failed;
         self.seen = Seen {
             has_attitude,
@@ -52,9 +56,10 @@ impl Autopilot {
                 yaw.filter(|_| situation.of.fitted.yaw_damper),
                 trim,
             ],
-            trim: match servos.trim_asked.filter(|_| trims) {
+            is_steered: servos.is_steered,
+            trim: match servos.trim_asked.filter(|_| trims && !is_stuck) {
                 Some(way) => TrimDemand::ByHand { way, rate: 1.0 },
-                None if trims && self.engaged && !situation.on_ground => TrimDemand::Automatic,
+                None if trims && flies && !situation.on_ground => TrimDemand::Automatic,
                 None => TrimDemand::Off,
             },
             watches: self.watches(situation),
@@ -65,9 +70,10 @@ impl Autopilot {
     /// What the servos are to do: follow the director, or push back at the envelope.
     #[must_use]
     pub fn demand(&self) -> ServoDemand {
+        let flies = self.engaged && !self.seen.is_steered;
         ServoDemand {
             power: self.seen.has_power,
-            follow: self.engaged.then_some(self.commands).flatten(),
+            follow: flies.then_some(self.commands).flatten(),
             push: self.protection.push(),
             yaw: self.yaw_damper,
             trim: self.seen.trim,
@@ -78,12 +84,14 @@ impl Autopilot {
     #[must_use]
     pub fn shown(&self) -> Shown {
         let seen = &self.seen;
-        let disconnected = |alert: &Option<super::Disconnect>| alert.as_ref().map(|of| of.shown());
+        let tone = self.of.get().alerts.tone;
+        let disconnected =
+            |alert: &Option<super::Disconnect>| alert.as_ref().map(|of| of.shown(tone));
         Shown {
             director: self.director.then(|| self.director_shown()),
             has_attitude: seen.has_attitude,
             is_engaged: self.engaged,
-            is_steered_by_hand: false,
+            is_steered_by_hand: seen.is_steered,
             disconnected: disconnected(&self.disconnect),
             is_yaw_damped: self.yaw_damper,
             yaw_undamped: disconnected(&self.yaw_disconnect),
@@ -110,11 +118,14 @@ impl Autopilot {
                 Test::NotBegun => ServoTest::NotBegun,
                 Test::Runs(_) => ServoTest::Runs,
                 Test::Passed => ServoTest::Passed,
+                Test::Failed => ServoTest::Failed,
             },
             failed: FailedServos { roll, pitch, yaw },
             has_system_failed: self.seen.has_system_failed,
             trim: if trim {
                 TrimShown::Failed
+            } else if self.trim_switch.is_stuck {
+                TrimShown::SwitchStuck
             } else {
                 TrimShown::Works
             },
@@ -187,8 +198,13 @@ impl Autopilot {
                 SpeedLimit::Fastest => Of::TooFast,
             }),
             self.protection.levels.then_some(Of::LevelsByItself),
+            self.trim_switch.is_stuck.then_some(Of::TrimSwitchStuck),
             seen.has_system_failed.then_some(Of::SystemFailed),
-            matches!(self.test, Test::Runs(_)).then_some(Of::TestRuns),
+            match self.test {
+                Test::Runs(_) => Some(Of::TestRuns),
+                Test::Failed => Some(Of::TestFailed),
+                Test::NotBegun | Test::Passed => None,
+            },
             seen.waits_for_lower_altitude
                 .then_some(Of::WaitsForLowerAltitude),
         ];

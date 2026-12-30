@@ -25,6 +25,7 @@ const EAST_DEG: f64 = 90.0;
 const VARIATION_DEG: f64 = -10.0;
 pub(in crate::autopilot::tests) const MAGNETIC_EAST_DEG: f64 = 100.0;
 const LEVEL_FT: f64 = 3_000.0;
+pub(in crate::autopilot::tests) const TRUE_AIRSPEED_KT: f64 = 105.0;
 
 /// What a unit says that has measured `value`.
 fn reads<Q: Quantity>(value: f64) -> Reading<Q> {
@@ -48,6 +49,80 @@ pub(in crate::autopilot::tests) fn heads_to(inputs: &mut Inputs, magnetic_deg: f
     inputs.heading = heads(wrap_360(magnetic_deg));
 }
 
+/// Sets how far the aircraft is banked, which way it flies in still air, and how fast.
+pub(in crate::autopilot::tests) fn turns(
+    inputs: &mut Inputs,
+    [bank_deg, true_deg]: [f64; 2],
+    speed_kt: f64,
+) {
+    let attitude = Attitude {
+        pitch: reads(2.0),
+        bank: reads(bank_deg),
+        ..Attitude::default()
+    };
+    let track = Track {
+        true_track: reads(true_deg),
+        ground_speed: reads(speed_kt),
+    };
+    let worked_out = WorkedOut {
+        altitude: reads(LEVEL_FT),
+        true_airspeed: reads(speed_kt),
+        acceleration: reads(0.0),
+    };
+    inputs.attitude = says(UnitKind::Attitude, attitude);
+    inputs.heading = heads(magnetic_deg(true_deg));
+    inputs.worked_out = says(UnitKind::AirData, worked_out);
+    inputs.ground = says(UnitKind::SatelliteReceiver, track);
+}
+
+/// The true direction `true_deg` as the compass has it.
+pub(in crate::autopilot::tests) fn magnetic_deg(true_deg: f64) -> f64 {
+    wrap_360(true_deg - VARIATION_DEG)
+}
+
+/// How the aircraft moves.
+#[derive(Clone, Copy)]
+pub(in crate::autopilot::tests) struct Motion {
+    pub(in crate::autopilot::tests) pitch_deg: f64,
+    pub(in crate::autopilot::tests) bank_deg: f64,
+    pub(in crate::autopilot::tests) airspeed_kt: f64,
+    pub(in crate::autopilot::tests) climb_fpm: f64,
+    pub(in crate::autopilot::tests) altitude_ft: f64,
+}
+
+/// Sets how the aircraft moves, on the way that it goes.
+pub(in crate::autopilot::tests) fn moves(inputs: &mut Inputs, motion: Motion) {
+    climbs(inputs, motion.altitude_ft, motion.climb_fpm);
+    let attitude = Attitude {
+        pitch: reads(motion.pitch_deg),
+        bank: reads(motion.bank_deg),
+        ..Attitude::default()
+    };
+    let air = AirData {
+        airspeed: reads(motion.airspeed_kt),
+        vertical_speed: reads(motion.climb_fpm),
+        ..AirData::default()
+    };
+    inputs.attitude = says(UnitKind::Attitude, attitude);
+    inputs.air = says(UnitKind::AirData, air);
+}
+
+/// Sets how fast the aircraft rolls along the runway.
+pub(in crate::autopilot::tests) fn rolls(inputs: &mut Inputs, airspeed_kt: f64) {
+    let air = AirData {
+        airspeed: reads(airspeed_kt),
+        vertical_speed: reads(0.0),
+        ..AirData::default()
+    };
+    let track = Track {
+        true_track: reads(EAST_DEG),
+        ground_speed: reads(airspeed_kt),
+    };
+    inputs.air = says(UnitKind::AirData, air);
+    inputs.ground = says(UnitKind::SatelliteReceiver, track);
+    inputs.airframe = wheels(true);
+}
+
 /// Sets how high the aircraft is and how fast it climbs.
 pub(in crate::autopilot::tests) fn climbs(inputs: &mut Inputs, altitude_ft: f64, vs_fpm: f64) {
     airs(inputs, [altitude_ft, vs_fpm], 100.0);
@@ -66,7 +141,7 @@ pub(in crate::autopilot::tests) fn airs(
     };
     let worked_out = WorkedOut {
         altitude: reads(altitude_ft),
-        true_airspeed: reads(105.0),
+        true_airspeed: reads(TRUE_AIRSPEED_KT),
         acceleration: reads(0.0),
     };
     inputs.air = says(UnitKind::AirData, air);
@@ -126,6 +201,26 @@ pub(in crate::autopilot::tests) fn yoke(disconnect: bool, arm: bool) -> Option<M
     };
     let body = Yoke {
         disconnect: Reading::told(disconnect),
+        trim: Reading::told(switch),
+        ..Yoke::default()
+    };
+    says(UnitKind::Yoke, body)
+}
+
+/// The yoke with nothing held but the button to steer by hand, or not even that.
+pub(in crate::autopilot::tests) fn steers(is_held: bool) -> Option<Message<Yoke>> {
+    let body = Yoke {
+        disconnect: Reading::told(false),
+        steering: Reading::told(is_held),
+        ..Yoke::default()
+    };
+    says(UnitKind::Yoke, body)
+}
+
+/// The yoke with nothing held but this of the trim switch.
+pub(in crate::autopilot::tests) fn switch(switch: TrimSwitch) -> Option<Message<Yoke>> {
+    let body = Yoke {
+        disconnect: Reading::told(false),
         trim: Reading::told(switch),
         ..Yoke::default()
     };

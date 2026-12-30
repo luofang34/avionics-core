@@ -44,14 +44,16 @@ impl Disconnect {
         self.by_itself
     }
 
-    /// As the crew is told of it. It has a tone for as long as it flashes, unless the crew has
-    /// ended that.
-    pub(super) const fn shown(&self) -> Disconnected {
+    /// As the crew is told of it. One by hand has a tone for no longer than `tone`, and the crew
+    /// can end that of either sooner.
+    pub(super) fn shown(&self, tone: Option<Duration>) -> Disconnected {
+        let since = self.since.elapsed();
+        let is_over = !self.by_itself && tone.is_some_and(|tone| since >= tone);
         Disconnected {
             by_itself: self.by_itself,
-            since: self.since.elapsed(),
+            since,
             flashes: true,
-            sounds: !self.is_silenced,
+            sounds: !self.is_silenced && !is_over,
         }
     }
 }

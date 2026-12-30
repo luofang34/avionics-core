@@ -127,6 +127,7 @@ impl Autopilot {
             && self.test == Test::Passed
             && state.is_some_and(|state| state.is_within(&situation.of.steepest))
             && !servos.disconnect_held
+            && !servos.is_steered
             && !self.engaged
     }
 

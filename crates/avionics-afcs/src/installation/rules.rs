@@ -213,7 +213,7 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 14] {
+    pub(super) fn missing(&self) -> [Asked; 12] {
         let descent = self.descent;
         [
             (
@@ -257,11 +257,6 @@ impl Rules {
             (
                 self.airspeed_never_leads_away,
                 MissingRule::AirspeedNeverAway,
-            ),
-            (self.go_around.is_one_mode, MissingRule::GoAroundAsOne),
-            (
-                self.disconnects_with_flight_display,
-                MissingRule::DisconnectedWithDisplay,
             ),
         ]
     }
