@@ -26,9 +26,9 @@
 //! same for the buttons and the trim switch of the yoke, and says as a message what is held there. A
 //! [`FittedLamp`] is a lamp of the deck there.
 //!
-//! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
-//!
 //! [`outlook()`] answers what the satellites will give at another place and time.
+//!
+//! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
 //!
 //! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
 //! they say.
