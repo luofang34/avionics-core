@@ -125,6 +125,87 @@ fn a_hold_at_a_range_has_one_direction_on_all_approaches_by_radio() {
     assert_eq!(hold(&without, &by_localizer, "ALFAAQQPC", "0800"), 90.0);
 }
 
+/// Charts of approaches by radio show it too, with the same figure and the same turns.
+#[test]
+fn a_hold_that_ends_missed_approaches_has_one_direction_on_all_of_them() {
+    let another = |airport, by: &[(usize, &str)], hold: [&str; 2]| {
+        let of = |sequence| [airport, "F", "V27", "S", sequence];
+        let last = [by, &[(42, "M"), (70, "2600")]].concat();
+        let [side, course] = hold;
+        let hold = [(41, "M"), (43, side), (70, course), (74, "T010")];
+        [
+            leg(of("010"), "ALFAAQQPC", "IF", &[(42, "F")]),
+            leg(of("020"), "RW27 QQPG", "CF", &last),
+            leg(of("030"), "QQV  QQD", "HM", &hold),
+        ]
+    };
+    let hold = |more: &[String], code| {
+        let hold = [(41, "M"), (43, "R"), (70, "1200"), (74, "T010")];
+        let to_hold = ["DF", "QQV  QQD", ""];
+        let legs = missed_beside(more, &[], to_hold, leg(HOLD, "QQV  QQD", code, &hold));
+        match *legs[3].leg.path() {
+            Path::Hold { inbound_deg, .. } => inbound_deg,
+            ref other => panic!("{other:?}"),
+        }
+    };
+    for airport in ["QQAA", "QQAD"] {
+        let same = another(airport, &BY_RANGE, ["R", "1200"]);
+        assert_eq!(hold(&same, "HM"), 129.0, "{airport}");
+        // One that begins an approach is not of a missed approach.
+        assert_eq!(hold(&same, "HF"), 130.0, "{airport}");
+    }
+    for others in [
+        another("QQAA", &[], ["R", "1200"]),
+        another("QQAA", &BY_RANGE, ["L", "1200"]),
+        another("QQAA", &BY_RANGE, ["R", "1210"]),
+    ] {
+        assert_eq!(hold(&others, "HM"), 130.0, "{others:?}");
+    }
+}
+
+/// The runway and BRAVO are on the line of the localizer, and the range QQV is far beside it.
+#[test]
+fn a_hold_with_the_figure_of_the_localizer_is_turned_like_the_localizer() {
+    let station = |ident, more: &[(usize, &str)]| {
+        let own = [(0, "SQQQD"), (13, ident), (19, "QQ0")];
+        record(&[&own, more].concat())
+    };
+    let range = station(
+        "QQW",
+        &[
+            (22, "11350V"),
+            (32, "N10000000W030100000"),
+            (55, "N10000000W030100000E0090"),
+        ],
+    );
+    let equipment = [
+        (22, "11030"),
+        (28, "I"),
+        (55, "N10000000W029582000"),
+        (74, "E0110"),
+    ];
+    let with = [range.clone(), station("IQQA", &equipment)];
+    let without = [range];
+    let hold = |more: &[String], from_localizer, fix, course| {
+        let hold = [(41, "M"), (43, "R"), (70, course), (74, "T010")];
+        let by = [(50, "IQQAQQ"), (62, from_localizer), (78, "PI")];
+        let legs = missed_beside(more, &by, ["DF", fix, ""], leg(HOLD, fix, "HM", &hold));
+        match *legs[3].leg.path() {
+            Path::Hold { inbound_deg, .. } => inbound_deg,
+            ref other => panic!("{other:?}"),
+        }
+    };
+    let on_line = "QQW  QQD";
+    assert_eq!(hold(&with, "2605", on_line, "0805"), 91.5);
+    assert_eq!(hold(&with, "2605", on_line, "2605"), 271.5);
+    // Like the final course itself where the file has no other variation of the localizer.
+    assert_eq!(hold(&without, "2605", on_line, "0805"), 90.5);
+    // The figure of the range can be a whole degree too, and another figure is only its own.
+    assert_eq!(hold(&with, "2600", on_line, "0800"), 89.0);
+    assert_eq!(hold(&with, "2605", on_line, "0806"), 89.6);
+    assert_eq!(hold(&with, "2605", "QQV  QQD", "0805"), 89.5);
+}
+
 #[test]
 fn north_does_not_part_two_courses_of_one_line() {
     let hold = |to, course| {
