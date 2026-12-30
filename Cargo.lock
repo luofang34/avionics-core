@@ -250,6 +250,7 @@ name = "avionics-simulate"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "avionics-systems",
  "avionics-variation",
  "cockpit-link",
  "glam 0.33.12",

@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 avionics-base = { path = "../../crates/avionics-base" }
+avionics-systems = { path = "../../crates/avionics-systems" }
 avionics-variation = { path = "../avionics-variation" }
 cockpit-link = { path = "../../crates/cockpit-link" }
 glam = { workspace = true }
