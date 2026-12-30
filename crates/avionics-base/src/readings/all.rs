@@ -3,7 +3,7 @@
 //! Everything that the units say at one step.
 
 use super::{
-    AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Dme, Engine, Heading,
+    Adf, AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Dme, Engine, Heading,
     Markers, Message, NavSignal, Position, Radio, Report, Satellite, Servo, Tank, Track,
     Transponder, UnitKind, Utc, Variation, Yoke,
 };
@@ -52,6 +52,8 @@ pub struct Readings<'a> {
     pub signals: &'a [Message<NavSignal>],
     /// The units that measure distances to stations.
     pub dmes: &'a [Message<Dme>],
+    /// The automatic direction finders.
+    pub adfs: &'a [Message<Adf>],
     /// The marker receivers.
     pub markers: &'a [Message<Markers>],
     /// The transponders.
@@ -88,6 +90,7 @@ impl Readings<'_> {
         radios: &[],
         signals: &[],
         dmes: &[],
+        adfs: &[],
         markers: &[],
         transponders: &[],
         buses: &[],

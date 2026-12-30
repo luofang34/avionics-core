@@ -4,7 +4,7 @@
 
 use avionics_base::course::{Along, Rule, Way, along};
 use avionics_base::readings::{
-    Degrees, Dme, Heard, Kilohertz, Markers, NavSignal, Radio, Reading, Unit, UnitKind,
+    Adf, Degrees, Dme, Heard, Kilohertz, Markers, NavSignal, Radio, Reading, Unit, UnitKind,
 };
 use avionics_base::tuning::Tune;
 
@@ -29,6 +29,7 @@ const BOTH: Receivers = Receivers {
     coms: 0,
     navs: 2,
     dmes: 1,
+    adfs: 0,
     markers: Some(MarkerSensitivity::Low),
 };
 const RULE: Rule = Rule {
@@ -431,4 +432,61 @@ fn a_rewind_leaves_the_receivers_tuned() {
     let rewind = Events::new().happen(ours(1_000), Of::Deck, Happening::Rewind);
     sensors.hear(&rewind);
     assert_eq!(sensors, start);
+}
+
+#[test]
+fn an_adf_hears_a_beacon_and_refuses_bad_channels() {
+    let fitted = Receivers {
+        adfs: 1,
+        ..Receivers::default()
+    };
+    let world = world(off(RANGE.0, &[], 600.0));
+    let mut sensors = world.sensors().with_receivers(fitted);
+    for bad in [
+        tune(unit(UnitKind::Adf, 2), Some(350.0), None),
+        tune(unit(UnitKind::Adf, 1), Some(189.0), None),
+        tune(unit(UnitKind::Adf, 1), Some(1_751.0), None),
+        tune(unit(UnitKind::Adf, 1), Some(350.5), None),
+    ] {
+        assert!(sensors.tune(&bad).is_err(), "{bad:?}");
+    }
+    // Over the mid-Atlantic no NDB answers.
+    let ocean = world_at(Geodetic::from_degrees(30.0, -40.0, 3_000.0));
+    sensors
+        .tune(&tune(unit(UnitKind::Adf, 1), Some(350.0), Some(400.0)))
+        .expect("valid ADF channel");
+    let silent = ocean.step(&mut sensors);
+    let adf: Adf = first(silent.readings().adfs);
+    assert_eq!(adf.is_on.known(), Some(true));
+    assert_eq!(adf.is_heard.known(), Some(false));
+    assert_eq!(adf.khz.valid(), Some(Kilohertz(350.0)));
+    // Look up a real beacon near the Delaware coast and confirm it is received cleanly.
+    let antenna = Listener {
+        at: sim(1_000),
+        position: world.place,
+        velocity_ecef_m_s: DVec3::ZERO,
+        geoid_m: 0.0,
+        heading_rad: 0.0,
+        pitch_rad: 0.0,
+        roll_rad: 0.0,
+        runway: None,
+    };
+    let beacon_khz = sim_navaids::seek_ndb(&antenna).expect("a beacon near Delaware");
+    sensors
+        .tune(&tune(
+            unit(UnitKind::Adf, 1),
+            Some(f64::from(beacon_khz)),
+            None,
+        ))
+        .expect("real beacon channel");
+    let heard = world.step(&mut sensors);
+    let adf: Adf = first(heard.readings().adfs);
+    assert_eq!(adf.is_heard.known(), Some(true));
+    assert!(adf.letters.known().is_some());
+    let bearing = adf.relative_bearing.valid().expect("bearing").0;
+    assert!((0.0..360.0).contains(&bearing), "{bearing}");
+}
+
+fn world_at(place: Geodetic) -> World {
+    world(place)
 }

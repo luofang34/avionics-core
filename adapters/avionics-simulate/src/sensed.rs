@@ -47,6 +47,7 @@ impl Sensed {
             radios: &self.received.radios,
             signals: &self.received.signals,
             dmes: &self.received.dmes,
+            adfs: &self.received.adfs,
             markers: self.received.markers.as_slice(),
             transponders: self.transponder.as_slice(),
             engines: &self.powerplant.engines,

@@ -150,3 +150,62 @@ fn the_stand_in_lets_no_other_dataref_be_written() {
     assert!(matches!(refused, Err(StandInError::NotWritten { path }) if path == brakes));
     assert_eq!((stand_in.get(brakes), stand_in.written.len()), (0.0, 0));
 }
+
+#[test]
+fn an_adf_is_tuned_only_when_fitted_and_on_a_whole_channel() {
+    let unfitted = tune(UnitKind::Adf, 1, Some(350.0), None);
+    let mut off = started(installation());
+    until(Simulation::Flies, &mut off);
+    assert_eq!(
+        off.1.tune(&unfitted, Instant::now()),
+        Err(TuneError::NoRadio)
+    );
+
+    let fitted = Installation {
+        adf: true,
+        ..installation()
+    };
+    let mut both = started(fitted);
+    until(Simulation::Flies, &mut both);
+    let (mut stand_in, mut xplane) = both;
+    let good = tune(UnitKind::Adf, 1, Some(350.0), Some(1_750.0));
+    assert_eq!(xplane.tune(&good, Instant::now()), Ok(()));
+    stand_in.take().unwrap();
+    assert_eq!(
+        stand_in.written,
+        [
+            (
+                "sim/cockpit2/radios/actuators/adf1_frequency_hz".to_owned(),
+                350.0
+            ),
+            (
+                "sim/cockpit2/radios/actuators/adf1_standby_frequency_hz".to_owned(),
+                1_750.0
+            ),
+        ]
+    );
+    for (bad, why) in [
+        (
+            tune(UnitKind::Adf, 2, Some(350.0), None),
+            TuneError::NoRadio,
+        ),
+        (
+            tune(UnitKind::Adf, 1, Some(189.0), None),
+            TuneError::NoFrequency,
+        ),
+        (
+            tune(UnitKind::Adf, 1, Some(1_751.0), None),
+            TuneError::NoFrequency,
+        ),
+        (
+            tune(UnitKind::Adf, 1, Some(350.5), None),
+            TuneError::NoFrequency,
+        ),
+        (
+            tune(UnitKind::Adf, 1, Some(f64::NAN), None),
+            TuneError::NoFrequency,
+        ),
+    ] {
+        assert_eq!(xplane.tune(&bad, Instant::now()), Err(why), "{bad:?}");
+    }
+}

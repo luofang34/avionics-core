@@ -111,6 +111,21 @@ pub struct Dme {
     pub closing: Reading<Knots>,
 }
 
+/// What an automatic direction finder hears.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Adf {
+    /// The frequency to which the receiver is tuned, kilohertz.
+    pub khz: Reading<Kilohertz>,
+    /// It has power and is switched on.
+    pub is_on: Reading<bool>,
+    /// A beacon answers.
+    pub is_heard: Reading<bool>,
+    /// The letters that this beacon sends, once they are decoded.
+    pub letters: Reading<Ident>,
+    /// Direction to the beacon clockwise from the nose of the aircraft, degrees.
+    pub relative_bearing: Reading<Bearing>,
+}
+
 /// What a marker receiver hears. None of it blinks: that is for whoever shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Markers {
@@ -157,6 +172,15 @@ impl NavSignal {
 impl Dme {
     /// Whether it measures the distance to the station that belongs to the frequency `tuned`. It
     /// does not when either of the two is not known.
+    #[must_use]
+    pub fn is_of(&self, tuned: Reading<Kilohertz>) -> bool {
+        is_same(self.khz, tuned)
+    }
+}
+
+impl Adf {
+    /// Whether it listens on the frequency `tuned`. It does not when either of the two is not
+    /// known.
     #[must_use]
     pub fn is_of(&self, tuned: Reading<Kilohertz>) -> bool {
         is_same(self.khz, tuned)
@@ -213,6 +237,20 @@ impl Told for Dme {
             letters: self.letters.outdated(state),
             distance: self.distance.outdated(state),
             closing: self.closing.outdated(state),
+        }
+    }
+}
+
+impl Told for Adf {
+    const KIND: Kind = Kind::Signal;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            khz: self.khz.outdated(state),
+            is_on: self.is_on.outdated(state),
+            is_heard: self.is_heard.outdated(state),
+            letters: self.letters.outdated(state),
+            relative_bearing: self.relative_bearing.outdated(state),
         }
     }
 }

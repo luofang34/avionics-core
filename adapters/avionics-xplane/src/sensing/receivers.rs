@@ -18,14 +18,16 @@ use core::time::Duration;
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::memory::Ident;
 use avionics_base::readings::{
-    Bearing, Deflection, Dme, Fact, Failure, FullScales, Heard, Kilohertz, Markers, NavSignal,
+    Adf, Bearing, Deflection, Dme, Fact, Failure, FullScales, Heard, Kilohertz, Markers, NavSignal,
     Quantity, Range, Reading,
 };
 use avionics_base::time::Time;
+use avionics_base::tuning::ADF_KHZ;
 
 use super::{Standing, reading};
 use crate::datarefs::receivers::{
-    DME_FAILS, Dme as DmePart, LETTERS, LOCALIZER_FAILS, MARKERS, MARKERS_FAIL, SLOPE_FAILS, Signal,
+    ADF_FAILS, Adf as AdfPart, DME_FAILS, Dme as DmePart, LETTERS, LOCALIZER_FAILS, MARKERS,
+    MARKERS_FAIL, SLOPE_FAILS, Signal,
 };
 use crate::datarefs::{Part, RADIOS, Radio};
 use crate::installation::{DmeTuning, Ranges};
@@ -55,6 +57,7 @@ pub(super) struct Receivers {
     has_letters: bool,
     navs: [Station; RADIOS],
     dme: Station,
+    adf: Station,
 }
 
 /// The station that a receiver is told to hear.
@@ -99,6 +102,7 @@ impl Receivers {
             has_letters,
             navs: Default::default(),
             dme: Station::default(),
+            adf: Station::default(),
         }
     }
 
@@ -184,6 +188,55 @@ impl Receivers {
             letters: told(letters),
             distance: within(value(DmePart::Distance), 0.0, FARTHEST_NM),
             closing: within(value(DmePart::Closing), -FASTEST_KT, FASTEST_KT),
+            ..on
+        }
+    }
+
+    /// What the first automatic direction finder hears.
+    pub(super) fn adf(
+        &mut self,
+        record: &Record,
+        at: Time,
+        is_fed: bool,
+        bearing_range: Range<Bearing>,
+    ) -> Adf {
+        let number = |part: AdfPart| record.number(&part.of());
+        let letters = letters(record, |letter| AdfPart::Letter(letter).of());
+        let khz = number(AdfPart::Frequency).filter(|khz| *khz != 0.0);
+        let has_come = (self.adf).has_come(khz, (self.has_letters, letters), at);
+        if !is_fed || number(AdfPart::Power) == Some(0.0) {
+            return Adf {
+                is_on: Reading::told(false),
+                ..Adf::default()
+            };
+        }
+        let [least, most] = ADF_KHZ.map(f64::from);
+        let on = Adf {
+            khz: within(khz, least, most),
+            is_on: Reading::told(true),
+            ..Adf::default()
+        };
+        if record.has_failed(ADF_FAILS) {
+            return Adf {
+                is_heard: Reading::failed(Failure::Told),
+                letters: Reading::failed(Failure::Told),
+                relative_bearing: Reading::failed(Failure::Told),
+                ..on
+            };
+        }
+        // X-Plane parks the needle when no beacon answers and gives no separate signal flag.
+        let is_heard = (self.has_letters && has_come && khz.is_some()).then_some(letters.is_some());
+        let on = Adf {
+            is_heard: told(is_heard),
+            ..on
+        };
+        if is_heard != Some(true) {
+            return on;
+        }
+        let bearing = record.value(&AdfPart::Bearing.of()).map(wrap_360);
+        Adf {
+            letters: told(letters),
+            relative_bearing: reading(false, bearing, bearing_range),
             ..on
         }
     }
