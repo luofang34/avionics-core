@@ -21,8 +21,11 @@ const FLIES: ServoDemand = ServoDemand {
     trim: TrimDemand::Automatic,
 };
 
+/// The part of a servo that the strongest push has here.
+const PUSH: f64 = 0.4;
+
 fn asked(of: &ServoDemand) -> Asked {
-    servo_demand(of, &Yoke::default())
+    servo_demand(of, &Yoke::default(), PUSH)
 }
 
 fn share(attitude_deg: f64, share: f64) -> Option<AxisDemand> {
@@ -95,7 +98,7 @@ fn without_power_only_the_button_is_told() {
             },
             ..Asked::default()
         };
-        assert_eq!(servo_demand(&of, &held), expected);
+        assert_eq!(servo_demand(&of, &held, PUSH), expected);
     }
     // One that is let go, and one of which nobody knows, takes no power away.
     for let_go in [Reading::told(false), Reading::no_data()] {
@@ -103,54 +106,64 @@ fn without_power_only_the_button_is_told() {
             disconnect: let_go,
             ..Yoke::default()
         };
-        assert!(!servo_demand(&FLIES, &yoke).yoke.disconnect);
+        assert!(!servo_demand(&FLIES, &yoke, PUSH).yoke.disconnect);
+    }
+}
+
+/// A push against the pilot's hand, about the bank.
+fn push(toward_deg: f64, strength: f64) -> ServoDemand {
+    ServoDemand {
+        power: true,
+        push: EnvelopePush {
+            roll: Some(Push {
+                toward_deg,
+                strength,
+            }),
+            pitch: None,
+        },
+        ..ServoDemand::default()
+    }
+}
+
+/// A servo that has the whole share is clutched in, and the hand on the yoke does not overcome it.
+#[test]
+fn the_strongest_push_leaves_the_pilot_what_the_aircraft_says() {
+    for (strength, part) in [(0.25, 0.1), (1.0, 0.4), (3.0, 0.4)] {
+        let pushed = asked(&push(31.0, strength));
+        assert_eq!((pushed.roll, pushed.pitch), (share(31.0, part), None));
+    }
+    for (greatest, expected) in [
+        (1.0, share(31.0, 1.0)),
+        (7.0, share(31.0, 1.0)),
+        (0.0, None),
+        (-0.4, None),
+        (f64::NAN, None),
+    ] {
+        let pushed = servo_demand(&push(31.0, 1.0), &Yoke::default(), greatest);
+        assert_eq!(pushed.roll, expected, "{greatest}");
     }
 }
 
 #[test]
-fn a_push_has_its_own_strength_against_the_pilot_and_all_of_it_while_the_autopilot_flies() {
-    let push = EnvelopePush {
-        roll: Some(Push {
-            toward_deg: 31.0,
-            strength: 0.25,
-        }),
-        pitch: None,
+fn the_autopilot_has_the_whole_servos_whatever_a_push_has() {
+    let flown = ServoDemand {
+        push: push(31.0, 0.25).push,
+        ..FLIES
     };
-    let by_hand = ServoDemand {
-        power: true,
-        push,
-        ..ServoDemand::default()
-    };
-    let pushed = asked(&by_hand);
-    assert_eq!((pushed.roll, pushed.pitch), (share(31.0, 0.25), None));
-    let flown = asked(&ServoDemand { push, ..FLIES });
-    assert_eq!(
-        (flown.roll, flown.pitch),
-        (share(31.0, 1.0), share(3.5, 1.0))
-    );
+    for greatest in [PUSH, 0.0] {
+        let flown = servo_demand(&flown, &Yoke::default(), greatest);
+        assert_eq!(
+            (flown.roll, flown.pitch),
+            (share(-12.0, 1.0), share(3.5, 1.0))
+        );
+    }
 }
 
 #[test]
 fn what_is_no_number_or_no_strength_asks_for_nothing() {
-    for (toward_deg, strength, expected) in [
-        (f64::NAN, 0.5, None),
-        (10.0, f64::NAN, None),
-        (10.0, 0.0, None),
-        (10.0, -1.0, None),
-        (10.0, 3.0, share(10.0, 1.0)),
-    ] {
-        let of = ServoDemand {
-            power: true,
-            push: EnvelopePush {
-                roll: None,
-                pitch: Some(Push {
-                    toward_deg,
-                    strength,
-                }),
-            },
-            ..ServoDemand::default()
-        };
-        assert_eq!(asked(&of).pitch, expected, "{toward_deg} {strength}");
+    for (toward_deg, strength) in [(f64::NAN, 0.5), (10.0, f64::NAN), (10.0, 0.0), (10.0, -1.0)] {
+        let pushed = asked(&push(toward_deg, strength));
+        assert_eq!(pushed.roll, None, "{toward_deg} {strength}");
     }
     let nowhere = Commands {
         roll_deg: f64::INFINITY,
@@ -190,5 +203,6 @@ fn the_trim_runs_as_the_autopilot_lets_the_switch_run_it() {
         trim: TrimDemand::Off,
         ..FLIES
     };
-    assert_eq!(servo_demand(&of, &stuck).yoke.trim, TrimSwitch::Released);
+    let runs = servo_demand(&of, &stuck, PUSH);
+    assert_eq!(runs.yoke.trim, TrimSwitch::Released);
 }
