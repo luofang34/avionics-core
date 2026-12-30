@@ -36,6 +36,8 @@ enum Kind {
     Identification,
     #[serde(rename = "SATA")]
     SpecialRules,
+    #[serde(other)]
+    Other,
 }
 
 /// Feet, and what they are above.
@@ -77,7 +79,7 @@ impl AreaEntry {
                 Kind::RadarService => AirspaceClass::RadarService,
                 Kind::Veil => AirspaceClass::ModeCVeil,
                 Kind::Identification => AirspaceClass::Identification,
-                Kind::SpecialRules => AirspaceClass::Other,
+                Kind::SpecialRules | Kind::Other => AirspaceClass::Other,
             },
             floor: floor.into(),
             ceiling: ceiling.map_or(RawLimit::Unlimited, RawLimit::from),

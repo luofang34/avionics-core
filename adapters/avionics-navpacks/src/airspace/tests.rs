@@ -463,3 +463,29 @@ fn class_e_airspaces_above_the_surface_are_kept() {
         ]
     );
 }
+
+#[test]
+fn an_unknown_area_type_does_not_fail_the_whole_file() {
+    let square = "[[40.8,-76.1],[40.8,-75.9],[41.0,-75.9],[41.0,-76.1],[40.8,-76.1]]";
+    let file = format!(
+        r#"{{"effective":"2026/12/23","areas":[
+            ["KNOWN TRSA","TRSA",[2500,"MSL"],[7500,"MSL"],{square}],
+            ["NEW AREA","FUTURE-TYPE",[1000,"MSL"],[4000,"MSL"],{square}]
+        ]}}"#
+    );
+    let mut spaces = Airspaces::default();
+    let effective = spaces
+        .add_areas(file.as_bytes())
+        .expect("unknown area type must not fail the whole file");
+    assert_eq!(effective, "2026/12/23");
+    let near = collect_near(&spaces, MIDDLE, 1.0, |_| Some(0.0));
+    let mut found: Vec<_> = near.iter().map(|a| (a.name.as_str(), a.class)).collect();
+    found.sort_by_key(|(name, _)| *name);
+    assert_eq!(
+        found,
+        [
+            ("KNOWN TRSA", AirspaceClass::RadarService),
+            ("NEW AREA", AirspaceClass::Other),
+        ]
+    );
+}
