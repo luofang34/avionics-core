@@ -17,5 +17,6 @@ workspace = true
 
 [dependencies]
 avionics-base = { path = "../../crates/avionics-base" }
+avionics-servos = { path = "../../crates/avionics-servos" }
 thiserror = { workspace = true }
 tracing = { workspace = true }

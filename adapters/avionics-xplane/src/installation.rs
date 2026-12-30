@@ -7,6 +7,7 @@ use avionics_base::readings::{
     InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
     Range, RevolutionsPerMinute, Volts,
 };
+use avionics_servos::CheckedGains;
 
 /// What each unit can measure. These are figures of the units that the deck has, not of X-Plane.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -149,6 +150,18 @@ pub struct Supply {
     pub least: Volts,
 }
 
+/// What the servos of an autopilot hang on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ServoSupply {
+    /// Buses, as any other unit. How X-Plane's own autopilot fares is all the same to them, and the
+    /// aircraft may have none.
+    Buses(Supply),
+    /// X-Plane's own autopilot: they have power while it has, and fail with its computer. X-Plane counts
+    /// its main switch, its buses and its failures in that power, and tells of it since version 12. In an
+    /// older one they never have any.
+    Autopilot,
+}
+
 /// What feeds each unit. X-Plane goes on telling what a unit says that has no power, so the deck
 /// has to say what the unit hangs on; one of which it says nothing is taken to have power always.
 /// A unit without power is silent, whether it has failed or not, and a radio has no frequencies.
@@ -172,6 +185,8 @@ pub struct Supplies {
     pub dme: Option<Supply>,
     /// The marker receiver.
     pub markers: Option<Supply>,
+    /// The servos of the autopilot. Without power they are not moved either.
+    pub servos: Option<ServoSupply>,
 }
 
 impl Supplies {
@@ -186,6 +201,7 @@ impl Supplies {
         transponder: None,
         dme: None,
         markers: None,
+        servos: None,
     };
 }
 
@@ -213,6 +229,7 @@ pub enum DmeTuning {
 /// | the audio panel | 11 |
 /// | a transponder | 5 |
 /// | the pitch trim | 1 |
+/// | the servos of an autopilot | 7, and 1 for the pitch trim if that is not among what is fitted; 2 more where they hang on X-Plane's own autopilot |
 /// | a thermometer outside | 2 |
 /// | a sensor of an engine | 1, and 1 for its failure in each of the first two engines |
 /// | a sensor of each cylinder | 1 a cylinder, and 1 an engine for its failure as above |
@@ -234,7 +251,8 @@ pub enum DmeTuning {
 /// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 188: refused |
 /// | the same without letters | 176 |
 ///
-/// None of these reads the audio panel.
+/// None of these reads the audio panel, and none has servos that a deck moves. With one of the two the
+/// first three still fit, and with both the first two.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.
@@ -264,6 +282,10 @@ pub struct Installation {
     pub powerplant: Powerplant,
     /// Whether the airframe tells where the pitch trim stands.
     pub pitch_trim: bool,
+    /// The servos of an autopilot for the ailerons, the elevator and its trim, if there are some that a
+    /// deck moves, and how strongly they work in this aircraft. Otherwise X-Plane's own autopilot has
+    /// them, and nothing is told of them.
+    pub servos: Option<CheckedGains>,
     /// Slower than this over the ground the satellite receiver tells no track.
     pub least_speed_for_track: Knots,
 }

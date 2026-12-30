@@ -6,9 +6,10 @@
 
 pub(crate) mod powerplant;
 pub(crate) mod receivers;
+pub(crate) mod servos;
 pub(crate) mod transponder;
 
-use crate::installation::Installation;
+use crate::installation::{Installation, ServoSupply};
 
 /// How long this flight has lasted, seconds. It stands still in a pause and begins anew with
 /// every flight.
@@ -256,7 +257,16 @@ pub(crate) fn all(fitted: &Installation) -> Vec<String> {
     if fitted.ranges.outside_temperature.is_some() {
         paths.extend([OUTSIDE_TEMPERATURE, THERMOMETER_FAILS].map(ToOwned::to_owned));
     }
-    paths.extend(fitted.pitch_trim.then(|| PITCH_TRIM.to_owned()));
+    if fitted.servos.is_some() {
+        paths.extend(servos::ALL.map(ToOwned::to_owned));
+        if fitted.supplies.servos == Some(ServoSupply::Autopilot) {
+            paths.extend(servos::OF_THE_AUTOPILOT.map(ToOwned::to_owned));
+        }
+    }
+    // One of the servos moves it.
+    if fitted.pitch_trim || fitted.servos.is_some() {
+        paths.push(PITCH_TRIM.to_owned());
+    }
     if fitted.transponder {
         paths.extend(transponder::ALL.map(ToOwned::to_owned));
     }

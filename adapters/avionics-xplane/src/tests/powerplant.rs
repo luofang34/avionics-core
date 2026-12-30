@@ -3,13 +3,16 @@
 //! What is told of the engines, the tanks and the batteries.
 
 use avionics_base::readings::{
-    Battery, Cylinder, Engine, Failure, Message, Range, Reading, State, Tank, UnitKind,
+    Battery, Cylinder, Engine, Failure, Message, Range, Reading, State, Tank, UnitKind, Volts,
 };
 use avionics_base::time::Time;
 
-use super::{Datarefs, close, installation, to};
+use super::{Datarefs, close, gains, installation, to};
 use crate::datarefs::all;
-use crate::{EngineSensors, Installation, LinkError, Powerplant, Sensed, Sensors, XPlane};
+use crate::{
+    EngineSensors, Installation, LinkError, Powerplant, Sensed, Sensors, ServoSupply, Supplies,
+    Supply, XPlane,
+};
 
 const AT: Time = Time::from_micros(5_000_000);
 const FAILS: &str = "sim/operation/failures/rel";
@@ -346,8 +349,38 @@ fn what_is_fitted_has_to_fit_one_datagram() {
         letters: false,
         ..twin
     };
+    let least = Volts(9.0);
+    let bus = ServoSupply::Buses(Supply { buses: &[1], least });
+    let moved = |fitted: Installation, supply| Installation {
+        servos: Some(gains()),
+        supplies: Supplies {
+            servos: Some(supply),
+            ..fitted.supplies
+        },
+        ..fitted
+    };
+    let heard = |fitted| Installation {
+        audio: true,
+        ..fitted
+    };
+    let without_trim = Installation {
+        pitch_trim: false,
+        ..with(1, pistons(4))
+    };
     for (fitted, values) in [
         (with(1, pistons(4)), 147),
+        (moved(with(1, pistons(4)), bus), 154),
+        (moved(with(1, pistons(4)), ServoSupply::Autopilot), 156),
+        (without_trim, 146),
+        (moved(without_trim, bus), 154),
+        (moved(without_trim, ServoSupply::Autopilot), 156),
+        (moved(with(2, turbines), ServoSupply::Autopilot), 178),
+        (heard(with(2, turbines)), 180),
+        (
+            heard(moved(with(1, all_sensors(4)), ServoSupply::Autopilot)),
+            174,
+        ),
+        (heard(moved(with(2, turbines), bus)), 187),
         (with(1, all_sensors(4)), 154),
         (with(2, turbines), 169),
         (without_letters, 176),

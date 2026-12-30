@@ -52,6 +52,7 @@ mod installation;
 mod link;
 mod moments;
 mod names;
+mod power;
 mod record;
 mod sensing;
 mod squawk;
@@ -67,7 +68,7 @@ mod xplane;
 pub use dials::Change;
 pub use error::{LinkError, ListenError, RecordError, SquawkError, TuneError};
 pub use installation::{
-    DmeTuning, EngineSensors, Installation, Powerplant, Ranges, Supplies, Supply,
+    DmeTuning, EngineSensors, Installation, Powerplant, Ranges, ServoSupply, Supplies, Supply,
 };
 pub use link::PATIENCE;
 pub use record::Record;
