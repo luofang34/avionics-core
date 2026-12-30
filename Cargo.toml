@@ -28,6 +28,7 @@ members = [
     "crates/avionics-scales",
     "crates/avionics-servos",
     "crates/avionics-systems",
+    "crates/avionics-traffic",
     "crates/cockpit-link",
     "crates/glass-instruments",
     "crates/sim-glass",

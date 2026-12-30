@@ -30,7 +30,7 @@ done
 gate cargo fmt --check
 # The avionics stay fit for a computer without an operating system.
 gate cargo check --locked -p avionics-afcs -p avionics-base -p avionics-plan -p avionics-servos -p avionics-systems \
-    --target thumbv7em-none-eabihf
+    -p avionics-traffic --target thumbv7em-none-eabihf
 # Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
