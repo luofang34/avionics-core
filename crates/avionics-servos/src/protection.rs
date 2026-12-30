@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The push of the envelope protection.
 
-use avionics_afcs::demand::{EnvelopePush, Push};
+use avionics_afcs::demand::{Push, ServoDemand};
+use avionics_base::readings::Yoke;
 use avionics_base::step::Clock;
 
 use crate::gains::CheckedGains;
+use crate::law::has_power;
 use crate::turning::{Seen, Turning};
 
 /// A smaller share of a control than this nobody feels. The autopilot ends a push only inside the
@@ -43,16 +45,22 @@ impl Protection {
     /// aircraft that is parked is taken for one that flies too slowly. A push toward no number is
     /// none.
     ///
+    /// As the servos of the autopilot it has no power without that of the demand, and none while the
+    /// disconnect button on the `yoke` is held. While there is an attitude to fly it does not push.
+    ///
     /// It is to be called at every step of the clock, as [`Servos::drive`](crate::Servos::drive)
     /// is. At an instant that is no later than the last one the push stays as it was.
-    pub fn push(&mut self, asked: &EnvelopePush, seen: &Seen) -> Option<[f64; 2]> {
+    pub fn push(&mut self, asked: &ServoDemand, yoke: &Yoke, seen: &Seen) -> Option<[f64; 2]> {
         let gains = *self.gains.get();
+        let is_let = has_power(asked, yoke) && asked.follow.is_none();
+        let asked = asked.push;
         let is_somewhere = |push: &Push| push.toward_deg.is_finite();
         let asked = [asked.roll, asked.pitch].map(|push| push.filter(is_somewhere));
         let share = |push: Push| push.share_of(gains.greatest_push);
         let most = asked.map(|push| push.and_then(share).unwrap_or(0.0));
         let is_felt = most.iter().any(|share| *share >= LEAST);
-        let lies = seen.lies().filter(|_| is_felt && !seen.is_on_ground());
+        let pushes = is_let && is_felt && !seen.is_on_ground();
+        let lies = seen.lies().filter(|_| pushes);
         let Some(lie) = lies else {
             *self = Self::new(self.gains);
             return None;

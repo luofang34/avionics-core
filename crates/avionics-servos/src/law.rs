@@ -69,14 +69,13 @@ impl Servos {
         seen: &Seen,
         controls: Controls,
     ) -> Option<Controls> {
-        let has_power = asked.power && yoke.disconnect.known() != Some(true);
         let is_known = [controls.roll, controls.pitch, controls.trim]
             .iter()
             .all(|control| control.is_finite());
         let is_asked = |of: &Commands| of.roll_deg.is_finite() && of.pitch_deg.is_finite();
         let follow = asked.follow.filter(is_asked).zip(seen.lies());
         let switched = by_hand(asked.trim);
-        if !(has_power && is_known) || (follow.is_none() && switched.is_none()) {
+        if !(has_power(asked, yoke) && is_known) || (follow.is_none() && switched.is_none()) {
             *self = Self::new(self.gains);
             return None;
         }
@@ -139,6 +138,12 @@ impl Servos {
     pub fn efforts(&self) -> [f64; 2] {
         self.efforts.map(|effort| effort.share(&self.gains))
     }
+}
+
+/// The servos may have power. The button on the yoke is asked for beside the demand, which is as old as
+/// the last step of the autopilot. While nothing is known of it, it counts as let go.
+pub(crate) fn has_power(asked: &ServoDemand, yoke: &Yoke) -> bool {
+    asked.power && yoke.disconnect.known() != Some(true)
 }
 
 /// How fast the crew has the motor run, as a share of its fastest: nose up is positive. None where

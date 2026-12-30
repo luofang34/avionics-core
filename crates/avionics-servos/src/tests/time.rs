@@ -8,6 +8,7 @@ use avionics_afcs::demand::{EnvelopePush, Push};
 use avionics_base::earth::wrap_180;
 use avionics_base::time::STEP;
 
+use super::push::pushes;
 use super::{NO_HANDS, NOW, asked, gains, level, measured, steps};
 use crate::{Controls, Protection, Seen, Servos};
 
@@ -75,13 +76,13 @@ fn another_attitude_unit_is_no_turn() {
 fn at_the_same_instant_everything_stays_where_it_was_put() {
     let mut servos = Servos::new(gains());
     let mut protection = Protection::new(gains());
-    let push = EnvelopePush {
+    let push = pushes(EnvelopePush {
         roll: Some(Push {
             toward_deg: 30.0,
             strength: 1.0,
         }),
         pitch: None,
-    };
+    });
     let asked = asked(10.0, 5.0);
     let elsewhere = Controls {
         roll: 0.3,
@@ -91,11 +92,11 @@ fn at_the_same_instant_everything_stays_where_it_was_put() {
     for now in steps(1.0) {
         let seen = level(now);
         let moved = servos.drive(&asked, &NO_HANDS, &seen, Controls::default());
-        let pushed = protection.push(&push, &seen);
+        let pushed = protection.push(&push, &NO_HANDS, &seen);
         assert!(moved.is_some() && pushed.is_some());
         for seen in [seen, level(NOW)] {
             assert_eq!(servos.drive(&asked, &NO_HANDS, &seen, elsewhere), moved);
-            assert_eq!(protection.push(&push, &seen), pushed);
+            assert_eq!(protection.push(&push, &NO_HANDS, &seen), pushed);
         }
     }
 }

@@ -5,6 +5,7 @@
 use avionics_afcs::demand::{EnvelopePush, Push, TrimDemand};
 use avionics_base::readings::TrimWay;
 
+use super::push::pushes;
 use super::{NO_HANDS, NOW, asked, by_hand, gains, level, steps};
 use crate::{Controls, Protection, Servos};
 
@@ -84,12 +85,18 @@ fn a_push_toward_no_number_is_none() {
             roll: push(odd),
             pitch: None,
         };
-        assert_eq!(protection.push(&one, &level(NOW)), None, "{odd}");
+        assert_eq!(
+            protection.push(&pushes(one), &NO_HANDS, &level(NOW)),
+            None,
+            "{odd}"
+        );
         let both = EnvelopePush {
             pitch: push(-10.0),
             ..one
         };
-        let [aileron, elevator] = protection.push(&both, &level(NOW)).unwrap();
+        let [aileron, elevator] = protection
+            .push(&pushes(both), &NO_HANDS, &level(NOW))
+            .unwrap();
         assert!(
             aileron == 0.0 && elevator < 0.0,
             "{odd}: {aileron} {elevator}"
