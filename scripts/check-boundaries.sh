@@ -56,6 +56,7 @@ check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
 check avionics-terrain avionics-base none
 check avionics-traffic avionics-base none
+check avionics-weather avionics-base none
 check cockpit-link avionics-base none
 # simd-adler32 is a published library that writes the sums in a PNG, and nothing of the simulator.
 check cockpit-page 'avionics-base|cockpit-(link|screen)|glass-pairing' simd-adler32
