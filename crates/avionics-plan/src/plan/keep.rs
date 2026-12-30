@@ -50,8 +50,9 @@ impl<const LEGS: usize> Plan<LEGS> {
     ///
     /// # Errors
     ///
-    /// One of its points is not on the Earth, an altitude is none that a crew can give, or there is
-    /// no room or there are no numbers for all of them.
+    /// One of its points is not on the Earth or is farther along the way than any leg is long, an
+    /// altitude is none that a crew can give, or there is no room or there are no numbers for all of
+    /// them.
     pub fn restore(
         &mut self,
         stored: &StoredPlan<LEGS>,
@@ -61,7 +62,8 @@ impl<const LEGS: usize> Plan<LEGS> {
         let ends = ends.map(|end| end.as_ref().map(StoredEnd::end));
         let is_sound = |end: &Option<PlanEnd>| end.as_ref().is_none_or(PlanEnd::is_sound);
         let legs = stored.legs.items();
-        let are_there = legs.iter().all(|leg| leg.point.at.is_on_earth());
+        let is_there = |leg: &StoredLeg| leg.point.at.is_on_earth() && leg.source.is_sound();
+        let are_there = legs.iter().all(is_there);
         let altitudes = legs.iter().map(|leg| leg.altitude);
         let of_ends = [&stored.origin, &stored.destination];
         let of_ends = of_ends.map(|end| end.as_ref().map(|end| end.altitude));

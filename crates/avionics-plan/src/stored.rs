@@ -5,7 +5,8 @@
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Full, Ident, List};
 use avionics_base::navdata::{NavPoint, PlaceName, PointKind, ProcedureKind, Region};
-use serde::de::Error;
+use serde::de::Error as _;
+use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::altitude::StoredAltitude;
@@ -47,6 +48,20 @@ pub enum StoredSource {
     },
 }
 
+/// Half way round the Earth, nautical miles. No leg is longer, and a point along the way lies on one
+/// of the two at the point it was measured from.
+const FARTHEST_NM: f64 = 10_808.0;
+
+impl StoredSource {
+    /// Such a point can have been put into a plan.
+    pub(crate) fn is_sound(&self) -> bool {
+        match self {
+            Self::Own | Self::Airway { .. } => true,
+            Self::Along { nm } => nm.abs() <= FARTHEST_NM,
+        }
+    }
+}
+
 /// Where a point of a kept plan stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StoredPlace {
@@ -84,7 +99,9 @@ pub struct StoredEnd {
 
 /// A plan as it is kept, of up to `LEGS` points between its ends. It takes far less room than a
 /// [`Plan`](crate::Plan) and is made of plain values, so that a deck can write it to a file or keep
-/// it in memory that needs no power. What is not in the file is as in an empty one.
+/// it in memory that needs no power. A field of the plan itself that the file does not name is as
+/// in an empty one. That helps only where fields have names: a form without them needs a version in
+/// front, for a field that comes later makes such a file unreadable.
 ///
 /// Not in it: the legs of procedures, what the crew changed in them, and a missed approach that
 /// stayed before another approach.
@@ -113,9 +130,13 @@ pub struct StoredPlan<const LEGS: usize> {
 /// The departure, the arrival and the approach.
 type Procedures = [Option<LoadedProcedure>; 3];
 
-/// As a list of those that there are.
+/// As a list of those that there are. Not every form can write one whose length is not known before.
 fn write_procedures<S: Serializer>(all: &Procedures, to: S) -> Result<S::Ok, S::Error> {
-    to.collect_seq(all.iter().flatten())
+    let mut there = List::<LoadedProcedure, 3>::new();
+    for procedure in all.iter().flatten() {
+        there.push(*procedure).map_err(S::Error::custom)?;
+    }
+    there.serialize(to)
 }
 
 /// Each is put where its kind belongs, in whatever order they are listed.

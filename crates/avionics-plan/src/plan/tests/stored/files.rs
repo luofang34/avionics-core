@@ -4,7 +4,9 @@
 
 use std::string::{String, ToString};
 
-use avionics_base::navdata::{AltitudeLimit, PlaceName};
+use avionics_base::navdata::{AltitudeLimit, ApproachGuidance, PlaceName, PointKind};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::written::WRITTEN;
@@ -78,11 +80,85 @@ fn a_plan_comes_back_from_a_file() {
     assert!(is_restored(&kept));
 }
 
+/// In a form without names that has to know the length of a list before the first of its items.
+#[test]
+fn a_plan_comes_back_from_a_file_without_names() {
+    for kept in [everything(), Kept::new()] {
+        let bytes = postcard::to_stdvec(&kept).unwrap();
+        assert_eq!(postcard::from_bytes::<Kept>(&bytes).unwrap(), kept);
+    }
+}
+
+/// Whether all that is in `old` is in `new` with the same value. There may be more in `new`.
+fn is_within(old: &Value, new: &Value) -> bool {
+    match (old, new) {
+        (Value::Object(old), Value::Object(new)) => old
+            .iter()
+            .all(|(name, old)| new.get(name).is_some_and(|new| is_within(old, new))),
+        (Value::Array(old), Value::Array(new)) => {
+            old.len() == new.len() && old.iter().zip(new).all(|(old, new)| is_within(old, new))
+        }
+        _ => old == new,
+    }
+}
+
 #[test]
 fn a_file_that_was_written_once_is_still_read() {
     let written: Value = serde_json::from_str(WRITTEN).unwrap();
     assert_eq!(read(&written).unwrap(), everything());
-    assert_eq!(serde_json::to_value(everything()).unwrap(), written);
+    let now = serde_json::to_value(everything()).unwrap();
+    assert!(is_within(&written, &now), "{now:#}");
+}
+
+fn have_names<T, const N: usize>(all: [(T, &str); N])
+where
+    T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug,
+{
+    for (one, name) in all {
+        assert_eq!(serde_json::to_value(&one).unwrap(), json!(name));
+        assert_eq!(serde_json::from_value::<T>(json!(name)).unwrap(), one);
+    }
+}
+
+/// These stand in the files of crews, also those that [`WRITTEN`] has none of. A new one joins them,
+/// and none of them may get another name.
+#[test]
+fn what_has_a_name_in_a_file_keeps_it() {
+    have_names([
+        (PointKind::Airport, "Airport"),
+        (PointKind::Vor, "Vor"),
+        (PointKind::Ndb, "Ndb"),
+        (PointKind::Fix, "Fix"),
+        (PointKind::VisualPoint, "VisualPoint"),
+        (PointKind::User, "User"),
+        (PointKind::Runway, "Runway"),
+        (PointKind::City, "City"),
+        (PointKind::Centre, "Centre"),
+        (PointKind::FlightService, "FlightService"),
+    ]);
+    have_names([
+        (ApproachGuidance::Lnav, "Lnav"),
+        (ApproachGuidance::LnavPlusV, "LnavPlusV"),
+        (ApproachGuidance::LnavVnav, "LnavVnav"),
+        (ApproachGuidance::Lp, "Lp"),
+        (ApproachGuidance::LpPlusV, "LpPlusV"),
+        (ApproachGuidance::Lpv, "Lpv"),
+        (ApproachGuidance::Ils, "Ils"),
+        (ApproachGuidance::Localizer, "Localizer"),
+        (ApproachGuidance::Vor, "Vor"),
+        (ApproachGuidance::Ndb, "Ndb"),
+        (ApproachGuidance::Visual, "Visual"),
+    ]);
+    have_names([
+        (ProcedureKind::Departure, "Departure"),
+        (ProcedureKind::Arrival, "Arrival"),
+        (ProcedureKind::Approach, "Approach"),
+    ]);
+    have_names([
+        (StoredPlace::BeforeDeparture, "BeforeDeparture"),
+        (StoredPlace::Enroute, "Enroute"),
+        (StoredPlace::BehindArrival, "BehindArrival"),
+    ]);
 }
 
 /// A file from before a plan had more in it is whole.
@@ -142,5 +218,29 @@ fn an_altitude_that_no_crew_can_give_is_no_plan() {
         json!({"low": 1e300, "high": 1e300, "is_level": false}),
     ] {
         assert!(!with(altitude.clone()), "{altitude}");
+    }
+}
+
+/// A point along the way lies on one of the two legs at the point it was measured from.
+#[test]
+fn a_distance_that_no_leg_has_is_no_plan() {
+    let is_restored_with = |nm: f64| {
+        let mut kept = everything();
+        let legs = kept.legs.clone();
+        kept.legs.clear();
+        for leg in &legs {
+            let mut leg = *leg;
+            if let StoredSource::Along { nm: of } = &mut leg.source {
+                *of = nm;
+            }
+            kept.push(leg).unwrap();
+        }
+        is_restored(&kept)
+    };
+    for nm in [0.3, -0.3, 10_800.0, -10_800.0] {
+        assert!(is_restored_with(nm), "{nm}");
+    }
+    for nm in [10_809.0, -10_809.0, 1e300, f64::INFINITY, f64::NAN] {
+        assert!(!is_restored_with(nm), "{nm}");
     }
 }
