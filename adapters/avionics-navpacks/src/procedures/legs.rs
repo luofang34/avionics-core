@@ -32,6 +32,7 @@ use super::{COMMON_PHASE, ENROUTE_PHASE, RUNWAY_PHASE, SatelliteChannel};
 pub use coding::LegProblem;
 pub(super) use coding::PublishedLeg;
 pub(super) use columns::{Damaged, byte, figures, slope_deg, text, vhf_khz};
+use holds::HeldByRadio;
 use path_points::PathPoints;
 use places::Places;
 
@@ -52,6 +53,7 @@ pub(super) struct PublishedLegs {
     places: Places,
     path_points: PathPoints,
     levels: ServiceLevels,
+    held_by_radio: HeldByRadio,
     /// The leg records, [`LEG_COLUMNS`] bytes each.
     records: Vec<u8>,
     /// The records of each procedure, in the order they are flown.
@@ -94,6 +96,7 @@ impl PublishedLegs {
             places: Places::default(),
             path_points: PathPoints::default(),
             levels: ServiceLevels::default(),
+            held_by_radio: HeldByRadio::default(),
             records: Vec::new(),
             procedures: BTreeMap::new(),
         };
@@ -119,6 +122,13 @@ impl PublishedLegs {
         }
         // They stay as they are for the whole flight, and have grown to twice their size at most.
         read.records.shrink_to_fit();
+        let mut held_by_radio = HeldByRadio::default();
+        for name in read.procedures.keys().copied() {
+            // One without the point is an error to who asks for it.
+            let last = read.missed_point(name).ok().flatten();
+            held_by_radio.take(last, read.records_of(name), &read.places);
+        }
+        read.held_by_radio = held_by_radio;
         Ok(read)
     }
 
@@ -257,7 +267,8 @@ impl PublishedLegs {
         let last = self.missed_point(name)?;
         let before = iter::once(None).chain(records().map(Some));
         let legs = before.zip(records()).map(|(before, record)| {
-            let variation_deg = holds::variation_deg(record, before, last, &self.places);
+            let variation_deg =
+                holds::variation_deg(record, before, last, &self.held_by_radio, &self.places);
             self.leg(name, record, variation_deg)
         });
         legs.collect()
