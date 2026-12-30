@@ -5,7 +5,7 @@
 use avionics_base::navdata::ProcedureKind;
 
 use super::{Placed, Plan};
-use crate::altitude::{self, CrewAltitude};
+use crate::altitude::{CrewAltitude, StoredAltitude};
 use crate::ends::PlanEnd;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::{LegId, Numbers};
@@ -50,8 +50,8 @@ impl<const LEGS: usize> Plan<LEGS> {
     ///
     /// # Errors
     ///
-    /// One of its points is not on the Earth, an altitude is no number, or there is no room or there are no numbers for all
-    /// of them.
+    /// One of its points is not on the Earth, an altitude is none that a crew can give, or there is
+    /// no room or there are no numbers for all of them.
     pub fn restore(
         &mut self,
         stored: &StoredPlan<LEGS>,
@@ -62,12 +62,12 @@ impl<const LEGS: usize> Plan<LEGS> {
         let is_sound = |end: &Option<PlanEnd>| end.as_ref().is_none_or(PlanEnd::is_sound);
         let legs = stored.legs.items();
         let are_there = legs.iter().all(|leg| leg.point.at.is_on_earth());
-        let altitudes = legs.iter().filter_map(|leg| leg.altitude.limit());
-        let of_end = stored
-            .destination
-            .as_ref()
-            .and_then(|end| end.altitude.limit());
-        let are_known = altitudes.chain(of_end).all(altitude::is_sound);
+        let altitudes = legs.iter().map(|leg| leg.altitude);
+        let of_ends = [&stored.origin, &stored.destination];
+        let of_ends = of_ends.map(|end| end.as_ref().map(|end| end.altitude));
+        let are_known = altitudes
+            .chain(of_ends.into_iter().flatten())
+            .all(StoredAltitude::is_sound);
         if !are_there || !are_known || !ends.iter().all(is_sound) {
             return Err(PlanRefusal::NotSound);
         }

@@ -5,13 +5,15 @@
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Full, Ident, List};
 use avionics_base::navdata::{NavPoint, PlaceName, PointKind, ProcedureKind, Region};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::altitude::StoredAltitude;
 use super::ends::EndRunway;
 use super::procedure::LoadedProcedure;
 
 /// A point of a plan that is kept. What else is known of it the database has.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StoredPoint {
     /// The identifier.
     pub ident: Ident,
@@ -26,7 +28,7 @@ pub struct StoredPoint {
 }
 
 /// Where the point of a kept plan came from.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum StoredSource {
     /// It stands for itself.
     Own,
@@ -46,7 +48,7 @@ pub enum StoredSource {
 }
 
 /// Where a point of a kept plan stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StoredPlace {
     /// Before the departure.
     BeforeDeparture,
@@ -57,7 +59,7 @@ pub enum StoredPlace {
 }
 
 /// A point between the ends of a kept plan.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StoredLeg {
     /// The point.
     pub point: StoredPoint,
@@ -70,7 +72,7 @@ pub struct StoredLeg {
 }
 
 /// An end of a kept plan.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct StoredEnd {
     /// The airport.
     pub airport: StoredPoint,
@@ -82,21 +84,61 @@ pub struct StoredEnd {
 
 /// A plan as it is kept, of up to `LEGS` points between its ends. It takes far less room than a
 /// [`Plan`](crate::Plan) and is made of plain values, so that a deck can write it to a file or keep
-/// it in memory that needs no power.
+/// it in memory that needs no power. What is not in the file is as in an empty one.
 ///
 /// Not in it: the legs of procedures, what the crew changed in them, and a missed approach that
 /// stayed before another approach.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct StoredPlan<const LEGS: usize> {
     /// What the crew calls it.
+    #[serde(default)]
     pub name: PlaceName,
     /// Where it begins.
+    #[serde(default)]
     pub origin: Option<StoredEnd>,
     /// Where it ends.
+    #[serde(default)]
     pub destination: Option<StoredEnd>,
     /// Its points, in the order they are flown.
+    #[serde(default)]
     pub legs: List<StoredLeg, LEGS>,
-    procedures: [Option<LoadedProcedure>; 3],
+    #[serde(
+        default,
+        serialize_with = "write_procedures",
+        deserialize_with = "read_procedures"
+    )]
+    procedures: Procedures,
+}
+
+/// The departure, the arrival and the approach.
+type Procedures = [Option<LoadedProcedure>; 3];
+
+/// As a list of those that there are.
+fn write_procedures<S: Serializer>(all: &Procedures, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_seq(all.iter().flatten())
+}
+
+/// Each is put where its kind belongs, in whatever order they are listed.
+fn read_procedures<'de, D: Deserializer<'de>>(from: D) -> Result<Procedures, D::Error> {
+    let mut all = [None; 3];
+    for procedure in List::<LoadedProcedure, 3>::deserialize(from)?.items() {
+        if place_of(&mut all, procedure.kind)
+            .replace(*procedure)
+            .is_some()
+        {
+            return Err(D::Error::custom("two procedures of one kind"));
+        }
+    }
+    Ok(all)
+}
+
+const fn place_of(all: &mut Procedures, kind: ProcedureKind) -> &mut Option<LoadedProcedure> {
+    let [departure, arrival, approach] = all;
+    match kind {
+        ProcedureKind::Departure => departure,
+        ProcedureKind::Arrival => arrival,
+        ProcedureKind::Approach => approach,
+    }
 }
 
 impl<const LEGS: usize> StoredPlan<LEGS> {
@@ -153,13 +195,7 @@ impl<const LEGS: usize> StoredPlan<LEGS> {
 
     /// Puts `procedure` where its kind belongs, for a plan that is read from a file.
     pub const fn set_procedure(&mut self, procedure: LoadedProcedure) {
-        let [departure, arrival, approach] = &mut self.procedures;
-        let place = match procedure.kind {
-            ProcedureKind::Departure => departure,
-            ProcedureKind::Arrival => arrival,
-            ProcedureKind::Approach => approach,
-        };
-        *place = Some(procedure);
+        *place_of(&mut self.procedures, procedure.kind) = Some(procedure);
     }
 
     /// Adds a point at the end, for a plan that is read from a file.

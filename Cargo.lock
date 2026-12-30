@@ -213,6 +213,7 @@ dependencies = [
  "avionics-base",
  "libm",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

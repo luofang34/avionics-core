@@ -5,9 +5,10 @@
 use avionics_base::earth::LatLon;
 use avionics_base::memory::{Full, Ident};
 use avionics_base::navdata::{NavPoint, PointKind, RunwayEnd};
+use serde::{Deserialize, Serialize};
 
 /// The runway chosen at one end of a plan.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct EndRunway {
     /// Its designator.
     pub ident: Ident,
