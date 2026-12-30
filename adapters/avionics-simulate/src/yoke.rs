@@ -5,6 +5,8 @@
 //! The simulator names them only when a deck does. The keyboard finds the two buttons in every aircraft,
 //! also in one whose model has none of them.
 
+use avionics_base::readings::{self, Message, Reading, TrimSwitch, UnitKind};
+use avionics_base::time::Time;
 use cockpit_link::{Yoke, YokeChange, YokeInput, YokeSide};
 use sim_avionics_bay::{PanelControl, PanelUse, Signal, Untold, Wanted};
 
@@ -38,7 +40,8 @@ const CONTROLS: [(YokeInput, &str, &str, Option<PanelUse>); YokeInput::ALL.len()
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnYoke {
     wanted: Wanted,
-    held: [bool; CONTROLS.len()],
+    /// None: the simulator does not tell of it.
+    held: [Option<bool>; CONTROLS.len()],
 }
 
 impl OnYoke {
@@ -61,7 +64,7 @@ impl OnYoke {
         let signals = Self::controls().iter().map(PanelControl::signal).collect();
         Self {
             wanted: Wanted::among(told, signals),
-            held: [false; CONTROLS.len()],
+            held: [None; CONTROLS.len()],
         }
     }
 
@@ -73,8 +76,10 @@ impl OnYoke {
         let inputs = CONTROLS.iter().zip(&mut self.held).enumerate();
         let changed = inputs.filter_map(|(nth, ((input, ..), held))| {
             // The states are `out` and `in`, in this order.
-            let now = wanted.read(values, nth).is_some_and(|state| state > 0.5);
-            if std::mem::replace(held, now) == now {
+            let now = wanted.read(values, nth).map(|state| state > 0.5);
+            let was = std::mem::replace(held, now) == Some(true);
+            let now = now == Some(true);
+            if was == now {
                 return None;
             }
             Some(Yoke {
@@ -93,8 +98,39 @@ impl OnYoke {
     /// Whether the hand held `input` at the last step.
     #[must_use]
     pub fn holds(&self, input: YokeInput) -> bool {
+        self.told(input) == Some(true)
+    }
+
+    fn told(&self, input: YokeInput) -> Option<bool> {
         let mut all = CONTROLS.iter().zip(self.held);
-        all.any(|((which, ..), held)| *which == input && held)
+        let its = all.find(|((which, ..), _)| *which == input);
+        its.and_then(|(_, held)| held)
+    }
+
+    /// What was held at the last step, which was `at` this instant, as a deck with an autopilot reads it. Of
+    /// an input that the simulator does not tell of there is no data, and it has no button to steer by hand
+    /// with.
+    ///
+    /// A press is in one step at least: the simulator holds a short one until a step has seen it. The trim
+    /// switch is one piece there, so that both of its halves are held or none.
+    #[must_use]
+    pub fn message(&self, at: Time) -> Message<readings::Yoke> {
+        let told = |input| self.told(input).map_or(Reading::no_data(), Reading::told);
+        let trim = self
+            .told(YokeInput::TrimUp)
+            .zip(self.told(YokeInput::TrimDown));
+        let trim = trim.map(|(up, down)| TrimSwitch {
+            arm: up || down,
+            up,
+            down,
+        });
+        let body = readings::Yoke {
+            disconnect: told(YokeInput::Disconnect),
+            steering: Reading::no_data(),
+            go_around: told(YokeInput::GoAround),
+            trim: trim.map_or(Reading::no_data(), Reading::told),
+        };
+        Message::measured(at, UnitKind::Yoke, 1, body)
     }
 
     /// The controls that the simulator does not have, for the log of the deck.
