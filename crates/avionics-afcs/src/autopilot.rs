@@ -42,7 +42,7 @@ use crate::demand::Commands;
 use crate::inputs::{Controller, Inputs};
 use crate::installation::CheckedInstallation;
 use crate::modes::{Lateral, Vertical};
-use crate::shown::SpeedLimit;
+use crate::shown::SpeedShown;
 use alert::{Disconnect, Flashes};
 use checks::{SwitchWatch, Test};
 use descent::WayDown;
@@ -58,7 +58,7 @@ use steering::Hand;
 #[cfg(doc)]
 use crate::{
     installation::{Installation, MissingRule},
-    shown::{Director, ServosShown, SpeedShown},
+    shown::ServosShown,
 };
 #[cfg(doc)]
 use avionics_base::readings::Servo;
@@ -84,9 +84,8 @@ const LONGEST: Duration = Duration::from_secs(1);
 ///
 /// - Nothing follows from the [stall warning](Inputs::stall) and the [effort of a
 ///   servo](Servo::effort).
-/// - Not shown is that the [slowest airspeed](SpeedShown::nears_slowest) is near, which modes are
-///   [set back](Director::set_back), and the effort [in roll](ServosShown::roll_effort) and
-///   [in pitch](ServosShown::pitch_effort). None of these is among the causes either.
+/// - Not shown is the effort [in roll](ServosShown::roll_effort) and
+///   [in pitch](ServosShown::pitch_effort). It is not among the causes either.
 ///
 /// Whoever writes a rule takes what it follows and what it shows off this list, and the words on it
 /// at an input as well.
@@ -130,8 +129,9 @@ pub struct Autopilot {
     yaw_disconnect: Option<Disconnect>,
     /// What flashes because a mode has changed.
     flashing: Flashes,
-    /// The speed the autopilot flies away from, whatever the vertical mode wants.
-    limit: Option<SpeedLimit>,
+    /// How the airspeed stands to the limits, and whether the nose goes up or down for it,
+    /// whatever the vertical mode wants.
+    speed: SpeedShown,
     /// The crew steers by hand.
     hand: Hand,
     /// Envelope protection.
@@ -180,7 +180,7 @@ impl Autopilot {
             disconnect: None,
             yaw_disconnect: None,
             flashing: Flashes::default(),
-            limit: None,
+            speed: SpeedShown::default(),
             hand: Hand::default(),
             protection: Guard::default(),
             laws: Laws::default(),
@@ -267,7 +267,7 @@ impl Autopilot {
         self.protect(tick, situation, &state);
         if !self.director {
             self.commands = None;
-            self.limit = None;
+            self.speed = SpeedShown::default();
             self.laws.rest(&state);
             return None;
         }
@@ -306,7 +306,7 @@ impl Autopilot {
             self.yaw_disconnect = Some(Disconnect::by_itself());
         }
         self.commands = None;
-        self.limit = None;
+        self.speed = SpeedShown::default();
         self.protection.release();
     }
 

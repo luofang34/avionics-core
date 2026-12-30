@@ -179,9 +179,8 @@ impl Installation {
 
     /// The rules that it asks for and that nobody has written.
     fn missing(&self) -> impl Iterator<Item = MissingRule> + use<> {
-        let rules = self.rules.missing().into_iter();
+        let rules = self.speeds.missing().into_iter();
         let rules = rules
-            .chain(self.speeds.missing())
             .chain(self.stability.into_iter().flat_map(|of| of.missing()))
             .chain([
                 (self.effort.is_some(), MissingRule::SustainedEffort),
