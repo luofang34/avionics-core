@@ -429,3 +429,37 @@ fn operating_hours_are_preserved_when_published() {
     assert_eq!(hours_of("TESTVILLE"), Some("MON-FRI 0700-1700 LOCAL"));
     assert_eq!(hours_of("OTHER"), None);
 }
+
+#[test]
+fn class_e_airspaces_above_the_surface_are_kept() {
+    let mut e_700 = shelf("full", "E", 700, 18_000);
+    e_700.words.push(("airspace_key", "E700"));
+    e_700.words.push(("lower_datum", "agl"));
+    let mut e_1200 = shelf("full", "E", 1_200, 18_000);
+    e_1200.words.push(("airspace_key", "E1200"));
+    e_1200.words.push(("lower_datum", "agl"));
+    let e_sfc = shelf("full", "E", 0, 2_600);
+    let spaces = read(&[e_sfc, e_700, e_1200]);
+    let near = collect_near(&spaces, MIDDLE, 1.0, |_| Some(100.0));
+    let mut floors: Vec<_> = near
+        .iter()
+        .map(|a| (a.class, a.floor.published, a.floor.above_sea_ft))
+        .collect();
+    floors.sort_by(|a, b| a.2.unwrap_or(0.0).total_cmp(&b.2.unwrap_or(0.0)));
+    assert_eq!(
+        floors,
+        [
+            (AirspaceClass::E, PublishedLimit::Surface, Some(100.0)),
+            (
+                AirspaceClass::E,
+                PublishedLimit::AboveGround(700.0),
+                Some(800.0)
+            ),
+            (
+                AirspaceClass::E,
+                PublishedLimit::AboveGround(1_200.0),
+                Some(1_300.0)
+            ),
+        ]
+    );
+}

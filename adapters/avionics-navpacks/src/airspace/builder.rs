@@ -92,14 +92,13 @@ pub(super) struct Pieces {
     published: String,
 }
 
-fn class(classification: AirspaceClassification, lower: VerticalLimit) -> Option<AirspaceClass> {
-    Some(match classification {
+fn class(classification: AirspaceClassification) -> AirspaceClass {
+    match classification {
         AirspaceClassification::Controlled { class, .. } => match class {
             ControlledAirspaceClass::ClassB => AirspaceClass::B,
             ControlledAirspaceClass::ClassC => AirspaceClass::C,
             ControlledAirspaceClass::ClassD => AirspaceClass::D,
-            ControlledAirspaceClass::ClassE if lower.value_ft == 0 => AirspaceClass::E,
-            ControlledAirspaceClass::ClassE => return None,
+            ControlledAirspaceClass::ClassE => AirspaceClass::E,
         },
         AirspaceClassification::SpecialUse(kind) => match kind {
             SuaKind::Prohibited => AirspaceClass::Prohibited,
@@ -109,7 +108,7 @@ fn class(classification: AirspaceClassification, lower: VerticalLimit) -> Option
             SuaKind::Alert => AirspaceClass::Alert,
             SuaKind::NationalSecurityArea => AirspaceClass::Other,
         },
-    })
+    }
 }
 
 fn limit(published: VerticalLimit) -> RawLimit {
@@ -126,9 +125,6 @@ fn limit(published: VerticalLimit) -> RawLimit {
 }
 
 pub(super) fn raise_top(tops: &mut BTreeMap<String, RawLimit>, feature: &DecodedFeature) {
-    if class(feature.classification, feature.lower).is_none() {
-        return;
-    }
     let upper = limit(feature.upper);
     let top = tops
         .entry(feature.raw_airspace_key.clone())
@@ -139,9 +135,7 @@ pub(super) fn raise_top(tops: &mut BTreeMap<String, RawLimit>, feature: &Decoded
 }
 
 pub(super) fn collect(shelves: &mut BTreeMap<Shelf, Pieces>, feature: &DecodedFeature) {
-    let Some(class) = class(feature.classification, feature.lower) else {
-        return;
-    };
+    let class = class(feature.classification);
     let is_floor = match feature.part.as_str() {
         "floor" | "full" => true,
         "walls" => feature.lower.value_ft == 0,
