@@ -212,7 +212,9 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "libm",
+ "postcard",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
