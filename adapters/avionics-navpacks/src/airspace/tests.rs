@@ -202,7 +202,7 @@ fn the_areas_beside_the_archive_are_airspaces_like_the_others() {
         })
         .collect();
     assert_eq!(known.len(), 5);
-    assert!(known.contains(&("TESTVILLE", AirspaceClass::D, Some(0.0), Some(2_600.0))));
+    assert!(known.contains(&("TESTVILLE", AirspaceClass::D, Some(300.0), Some(2_600.0))));
     assert!(known.contains(&(
         "TEST TRSA",
         AirspaceClass::RadarService,
@@ -212,10 +212,15 @@ fn the_areas_beside_the_archive_are_airspaces_like_the_others() {
     assert!(known.contains(&(
         "TEST MODE C",
         AirspaceClass::ModeCVeil,
-        Some(0.0),
+        Some(300.0),
         Some(10_000.0)
     )));
-    assert!(known.contains(&("TEST ADIZ", AirspaceClass::Identification, Some(0.0), None)));
+    assert!(known.contains(&(
+        "TEST ADIZ",
+        AirspaceClass::Identification,
+        Some(300.0),
+        None
+    )));
     assert!(known.contains(&(
         "TEST RULES",
         AirspaceClass::Other,
@@ -362,4 +367,42 @@ fn a_hole_in_an_airspace_is_outside_and_kept_in_its_outline() {
     };
     assert!(signed_area2(&rings[0]) > 0.0, "outer ring must be CCW");
     assert!(signed_area2(&rings[1]) < 0.0, "hole ring must be CW");
+}
+
+#[test]
+fn agl_and_surface_limits_use_actual_terrain_and_stay_unknown_without_it() {
+    let mut low = shelf("full", "MOA", 500, 1_500);
+    low.words.push(("lower_datum", "agl"));
+    low.words.push(("upper_datum", "agl"));
+    let sfc = shelf("full", "D", 0, 2_600);
+
+    // Terrain slopes sharply west-to-east so mean corner (~-76.0) differs from query point (-76.3).
+    let query = LatLon::new(40.9, -76.3);
+    let sloped = |at: LatLon| {
+        if at.lon_deg < -76.2 {
+            Some(2_400.0)
+        } else {
+            Some(400.0)
+        }
+    };
+    let spaces = read(&[low]);
+    let near = collect_near(&spaces, query, 1.0, sloped);
+    assert_eq!(near[0].floor.published, PublishedLimit::AboveGround(500.0));
+    assert_eq!(near[0].floor.above_sea_ft, Some(2_900.0));
+    assert_eq!(near[0].ceiling.above_sea_ft, Some(3_900.0));
+    assert!(near[0].floor.is_worked_out());
+
+    // When terrain is unknown, AGL must stay None rather than pretending sea level.
+    let unknown = collect_near(&spaces, query, 1.0, |_| None);
+    assert_eq!(unknown[0].floor.above_sea_ft, None);
+    assert_eq!(unknown[0].ceiling.above_sea_ft, None);
+
+    // Surface floor uses terrain height when known and None when unknown.
+    let d_spaces = read(&[sfc]);
+    let known_sfc = collect_near(&d_spaces, query, 1.0, |_| Some(1_200.0));
+    assert_eq!(known_sfc[0].floor.published, PublishedLimit::Surface);
+    assert_eq!(known_sfc[0].floor.above_sea_ft, Some(1_200.0));
+    assert!(known_sfc[0].floor.is_worked_out());
+    let unknown_sfc = collect_near(&d_spaces, query, 1.0, |_| None);
+    assert_eq!(unknown_sfc[0].floor.above_sea_ft, None);
 }

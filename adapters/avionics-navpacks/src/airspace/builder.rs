@@ -48,15 +48,11 @@ impl RawLimit {
             },
             Self::Surface => Limit {
                 published: PublishedLimit::Surface,
-                above_sea_ft: Some(0.0),
-            },
-            Self::Agl(feet) if feet <= 0.0 => Limit {
-                published: PublishedLimit::AboveGround(feet),
-                above_sea_ft: Some(0.0),
+                above_sea_ft: ground_ft(),
             },
             Self::Agl(feet) => Limit {
                 published: PublishedLimit::AboveGround(feet),
-                above_sea_ft: Some(feet + ground_ft().unwrap_or(0.0)),
+                above_sea_ft: ground_ft().map(|ground| ground + feet),
             },
             Self::Unlimited => Limit {
                 published: PublishedLimit::Unlimited,

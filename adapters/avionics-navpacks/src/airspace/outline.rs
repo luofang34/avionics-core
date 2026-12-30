@@ -50,15 +50,6 @@ pub(super) fn orient_ring(ring: &mut [LatLon], is_hole: bool) {
     }
 }
 
-/// The mean corner of `outline`, to look up the ground under it.
-pub(super) fn middle(outline: &[LatLon]) -> LatLon {
-    let count = outline.len().max(1) as f64;
-    let sum = outline.iter().fold([0.0, 0.0], |[lat, lon], at| {
-        [lat + at.lat_deg, lon + at.lon_deg]
-    });
-    LatLon::new(sum[0] / count, sum[1] / count)
-}
-
 /// Simplifies a closed ring so that every dropped vertex lies within `coarse_nm` of the kept
 /// segments (iterative Ramer-Douglas-Peucker). Keeps at least 3 points.
 pub(super) fn simplify_ring(ring: &[LatLon], coarse_nm: f64) -> Vec<LatLon> {

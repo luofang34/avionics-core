@@ -228,13 +228,7 @@ impl Airspaces {
             let Some(volume) = self.volumes.get(idx) else {
                 continue;
             };
-            let ground = || {
-                volume
-                    .rings
-                    .first()
-                    .and_then(|ring| ground_ft(outline::middle(ring)))
-                    .filter(|ft| is_ground(*ft))
-            };
+            let ground = || ground_ft(near).filter(|ft| is_ground(*ft));
             let airspace = Airspace {
                 id: AirspaceId {
                     edition: self.edition,
