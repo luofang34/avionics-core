@@ -62,10 +62,12 @@ pub struct DescentRules {
     /// at once. Nothing is armed where the crew has turned the guidance
     /// [off](crate::inputs::DescentBar::TurnedOff).
     pub ends_with_display: bool,
-    /// Where one has led to its altitude and the plan
-    /// [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is armed by itself
-    /// as [`Vertical::Altitude`](crate::modes::Vertical::Altitude) begins there. Otherwise the crew
-    /// presses the key again for each.
+    /// Where the plan [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is
+    /// armed by itself as [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture)
+    /// begins at the end of the last one, beside
+    /// [`Vertical::Altitude`](crate::modes::Vertical::Altitude). It is met once that holds the
+    /// altitude, and not before: this is assumed. The key takes it off, and arms it again, and the
+    /// capture goes on. Otherwise the crew presses the key again for each.
     pub arms_next: bool,
     /// When the crew changes its [altitude](crate::inputs::DescentPath::target_ft) while
     /// [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture) leads there, that gives

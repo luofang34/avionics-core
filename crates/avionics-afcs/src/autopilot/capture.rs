@@ -259,9 +259,6 @@ impl Autopilot {
         if (target - air.altitude_ft).abs() <= HOLDS_WITHIN_FT {
             self.altitude_armed = None;
             self.reference.altitude_begun_ft = target;
-            if self.vertical == Vertical::DescentCapture {
-                self.arm_next_descent(situation);
-            }
             self.capture_as_vertical(Vertical::Altitude);
             self.hand.has_levelled = situation.servos.is_steered;
         }
