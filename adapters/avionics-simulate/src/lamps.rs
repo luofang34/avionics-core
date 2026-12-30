@@ -2,14 +2,20 @@
 // Copyright (C) 2026 Fang Luo
 //! The lamps of a deck in the cockpit of the simulator.
 
+use avionics_systems::lamps::{LampColour, Lamps};
 use cockpit_link::{Control, Key, Part, Way};
-use sim_avionics_bay::PanelLamp;
+use sim_avionics_bay::{LampLight, PanelLamp};
+
+/// The light of a blue lamp, as linear red, green and blue. How blue it is, is judged by the figure
+/// in 190-01134-12, "Blue-Select Mode".
+const BLUE: [f32; 3] = [0.15, 0.25, 1.0];
 
 /// A lamp of a deck and what the cockpit calls it. `L` is the deck's own name for it. A deck has a
 /// constant table of them for each of its units.
 ///
 /// ```
 /// use avionics_simulate::FittedLamp;
+/// use avionics_systems::lamps::Lamps;
 /// use cockpit_link::Key;
 /// use sim_avionics_bay::{LampLight, PanelLamp};
 ///
@@ -29,8 +35,9 @@ use sim_avionics_bay::PanelLamp;
 /// assert_eq!(named.each_ref().map(PanelLamp::id), ["audio_panel.speaker", "audio_panel.marker_outer"]);
 ///
 /// // What `InstalledAvionics::lamps` gives after each step, in the same order:
-/// let share = |lamp| if lamp == Lamp::OuterMarker { 1.0 } else { 0.0 };
-/// let lights = LAMPS.map(|it| LampLight::white(share(it.lamp())));
+/// let all = [Lamp::Speaker, Lamp::OuterMarker];
+/// let lamps = Lamps::new(all, |lamp| lamp == Lamp::OuterMarker, 1.0);
+/// let lights = LAMPS.map(|it| it.light(&lamps));
 /// assert_eq!(lights, [LampLight::default(), LampLight::white(1.0)]);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +107,22 @@ impl<L: Copy> FittedLamp<L> {
                 PanelLamp::new(unit, &press.to_string(), self.label)
             }
             Name::Own(name) => PanelLamp::new(unit, name, self.label),
+        }
+    }
+}
+
+impl<L: Copy + PartialEq> FittedLamp<L> {
+    /// The light it gives while the lamps of its unit are lit as `lamps` says. It is dark if they do
+    /// not have it.
+    #[must_use]
+    pub fn light<const N: usize>(&self, lamps: &Lamps<L, N>) -> LampLight {
+        let white = LampLight::white(lamps.brightness(self.lamp).into());
+        match lamps.colour(self.lamp) {
+            LampColour::White => white,
+            LampColour::Blue => LampLight {
+                colour: BLUE,
+                ..white
+            },
         }
     }
 }

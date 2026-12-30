@@ -2,15 +2,27 @@
 // Copyright (C) 2026 Fang Luo
 //! The lamps on a unit, for whoever has some to show: a cockpit, a screen or a real panel.
 //!
-//! The deck says which of them are lit, how bright, and since when, and nothing in the avionics
-//! depends on them.
+//! The deck says which of them are lit, how bright, in what colour, and since when, and nothing in
+//! the avionics depends on them.
 
 use core::time::Duration;
+
+/// The colour of the light that a lamp gives. A lamp behind a coloured lens gives white light, and
+/// whoever shows it has the lens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LampColour {
+    /// White.
+    #[default]
+    White,
+    /// Blue.
+    Blue,
+}
 
 /// How the `N` lamps of a unit are lit; `L` names one of them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lamps<L, const N: usize> {
     lit: [(L, bool); N],
+    colours: [LampColour; N],
     brightness: f32,
 }
 
@@ -18,7 +30,7 @@ impl<L: Copy + PartialEq, const N: usize> Lamps<L, N> {
     /// The lamps `all` in the order of the unit, of which those are lit that `is_lit` says. They
     /// have the share `brightness` of the most they can give, zero to one, which the deck takes
     /// from the light on the unit or from a knob. A share outside of that counts as the nearer
-    /// end, and one that is no number as none.
+    /// end, and one that is no number as none. All of them are white.
     #[must_use]
     pub fn new(all: [L; N], is_lit: impl Fn(L) -> bool, brightness: f32) -> Self {
         let brightness = if brightness.is_finite() {
@@ -28,7 +40,18 @@ impl<L: Copy + PartialEq, const N: usize> Lamps<L, N> {
         };
         Self {
             lit: all.map(|lamp| (lamp, is_lit(lamp))),
+            colours: [LampColour::White; N],
             brightness,
+        }
+    }
+
+    /// The same lamps, each in the `colour` that it has when it is lit: for a unit on which a lamp
+    /// tells one thing in white and another in blue.
+    #[must_use]
+    pub fn coloured(self, colour: impl Fn(L) -> LampColour) -> Self {
+        Self {
+            colours: self.lit.map(|(lamp, _)| colour(lamp)),
+            ..self
         }
     }
 
@@ -60,6 +83,14 @@ impl<L: Copy + PartialEq, const N: usize> Lamps<L, N> {
         } else {
             0.0
         }
+    }
+
+    /// The colour that `lamp` has when it is lit. One that the unit lacks is white.
+    #[must_use]
+    pub fn colour(&self, lamp: L) -> LampColour {
+        let mut lamps = self.lit.iter().zip(self.colours);
+        let found = lamps.find(|((it, _), _)| *it == lamp);
+        found.map_or(LampColour::White, |(_, colour)| colour)
     }
 
     /// Those that give light, in the order of the unit.
