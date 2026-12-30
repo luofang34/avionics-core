@@ -36,13 +36,14 @@ pub(crate) fn fix(
     let geoid_m = egm96_undulation_m(fix.position.lat_rad, fix.position.lon_rad);
     let height_ft = (fix.position.height_m - geoid_m) / M_PER_FOOT;
     let climb_fpm = -down / M_PER_FOOT * 60.0;
-    // With the last height held there is no height, nor how it changes.
-    let (height_above_sea, vertical_speed) = if fix.height_held {
-        (Reading::no_data(), Reading::no_data())
+    // With the last height held there is no height, nor how it changes, nor how far off it may be.
+    let (height_above_sea, vertical_speed, height_accuracy) = if fix.height_held {
+        (Reading::no_data(), Reading::no_data(), Reading::no_data())
     } else {
         (
             Reading::measured(height_ft, ranges.height_above_sea),
             Reading::measured(climb_fpm, ranges.vertical_speed),
+            within(fix.accuracy.vertical_m / M_PER_FOOT, 0.0, FARTHEST_OFF_FT),
         )
     };
     let position = Position {
@@ -51,6 +52,7 @@ pub(crate) fn fix(
         height_above_sea,
         vertical_speed,
         accuracy: within(fix.accuracy.horizontal_m / M_PER_FOOT, 0.0, FARTHEST_OFF_FT),
+        height_accuracy,
         is_corrected: Reading::told(fix.corrected),
         is_vouched_for: Reading::told(fix.protection.is_some()),
     };

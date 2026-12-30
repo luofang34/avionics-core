@@ -149,10 +149,11 @@ fn what_xplane_does_not_give_has_no_data() {
     let position = readings.position[0].read_at(AT);
     let unsaid = [
         position.accuracy.state(),
+        position.height_accuracy.state(),
         position.is_corrected.state(),
         position.is_vouched_for.state(),
     ];
-    assert_eq!(unsaid, [State::NoData; 3]);
+    assert_eq!(unsaid, [State::NoData; 4]);
     assert!(readings.servos.is_empty());
     assert!(readings.displays.is_empty() && readings.yokes.is_empty());
 }

@@ -14,7 +14,7 @@ fn over_the_sea(lat_deg: f64, lon_deg: f64, height_m: f64) -> Geodetic {
 fn fix() -> SatelliteFix {
     let bounds = Bounds {
         horizontal_m: 3.048,
-        vertical_m: 5.0,
+        vertical_m: 6.096,
     };
     SatelliteFix {
         at: sim(800),
@@ -49,6 +49,7 @@ fn a_fix_says_where_the_aircraft_is_and_goes() {
     close(place.height_above_sea.valid().map(|it| it.0), 1_000.0, 1e-6);
     close(place.vertical_speed.valid().map(|it| it.0), 1_000.0, 1e-6);
     close(place.accuracy.valid().map(|it| it.0), 10.0, 1e-9);
+    close(place.height_accuracy.valid().map(|it| it.0), 20.0, 1e-9);
     assert_eq!(place.is_corrected.known(), Some(true));
     assert_eq!(place.is_vouched_for.known(), Some(true));
     close(track.true_track.valid().map(|it| it.0), 270.0, 1e-9);
@@ -82,6 +83,8 @@ fn a_fix_without_a_height_of_its_own_has_none() {
     });
     assert_eq!(place.height_above_sea.state(), State::NoData);
     assert_eq!(place.vertical_speed.state(), State::NoData);
+    assert_eq!(place.height_accuracy.state(), State::NoData);
+    assert_eq!(place.accuracy.state(), State::Valid);
     assert_eq!(place.latitude.state(), State::Valid);
     assert_eq!(place.is_vouched_for.known(), Some(false));
 }
