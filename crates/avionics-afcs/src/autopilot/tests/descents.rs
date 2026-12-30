@@ -196,13 +196,21 @@ fn nothing_is_armed_again_once_the_guidance_is_turned_off() {
     is_off(&mut flight);
 }
 
-/// An aircraft whose descent has begun to capture its altitude of 2,000 ft, 130 ft above that.
-fn capturing(of: Installation) -> Flight {
+/// An aircraft that begins to capture the altitude of 2,000 ft at the end of its descent, 130 ft
+/// above that. Behind it the plan `goes_on` to another one or does not.
+fn capturing(of: Installation, goes_on: bool) -> Flight {
     let mut flight = descending(of);
+    lead(&mut flight, |path| path.goes_on = goes_on);
     given::climbs(&mut flight.inputs, 2_130.0, -800.0);
     flight.step();
-    assert_eq!(vertical(&flight), (Vertical::DescentCapture, false));
+    let is_armed = goes_on && of.rules.descent.arms_next;
+    assert_eq!(vertical(&flight), (Vertical::DescentCapture, is_armed));
+    assert_eq!(armed_altitude(&flight), Some(Vertical::Altitude));
     flight
+}
+
+fn armed_altitude(flight: &Flight) -> Option<Vertical> {
+    flight.shown().director.unwrap().vertical_armed.altitude
 }
 
 /// The guide 190-02177-03_b, section 7.4, on changing the target altitude: pitch hold follows, and
@@ -210,8 +218,16 @@ fn capturing(of: Installation) -> Flight {
 #[test]
 fn an_altitude_that_is_changed_while_it_is_captured_ends_its_capture() {
     let mut of: Installation = FIRST;
-    for ends_when_changed in [true, false] {
+    // Whether the next descent is armed meanwhile, and whether the crew has taken that off.
+    for (ends_when_changed, arms_next, takes_off) in [
+        (true, false, false),
+        (true, true, false),
+        (true, true, true),
+        (false, false, false),
+        (false, true, false),
+    ] {
         of.rules.descent.ends_when_changed = ends_when_changed;
+        of.rules.descent.arms_next = arms_next;
         // By how much, whether the path leads to another end, and how far the aircraft is above it.
         for (change_ft, end, above_ft, changed) in [
             (-400.0, 3, None, Some((Vertical::Pitch, true))),
@@ -219,12 +235,15 @@ fn an_altitude_that_is_changed_while_it_is_captured_ends_its_capture() {
             (0.5, 3, None, None),
             (-1_000.0, 4, None, None),
         ] {
-            let mut flight = capturing(of);
+            let mut flight = capturing(of, true);
+            if takes_off {
+                flight.press(Key::Descent).unwrap();
+            }
             lead(&mut flight, |path| {
                 path.target_ft += change_ft;
                 (path.end, path.above_ft) = (end, above_ft);
             });
-            let goes_on = (Vertical::DescentCapture, false);
+            let goes_on = (Vertical::DescentCapture, arms_next && !takes_off);
             let expected = changed.filter(|_| ends_when_changed).unwrap_or(goes_on);
             if changed.is_some_and(|(mode, _)| mode == Vertical::Descent) {
                 flight.step();
@@ -232,60 +251,90 @@ fn an_altitude_that_is_changed_while_it_is_captured_ends_its_capture() {
             assert_eq!(
                 vertical(&flight),
                 expected,
-                "{ends_when_changed} {change_ft} {end}"
+                "{ends_when_changed} {arms_next} {takes_off} {change_ft} {end}"
             );
             if expected != goes_on {
-                let armed = flight.shown().director.unwrap().vertical_armed;
-                assert_eq!(armed.altitude, Some(Vertical::DescentCapture));
+                assert_eq!(armed_altitude(&flight), Some(Vertical::DescentCapture));
             }
         }
     }
 }
 
-/// The same section: with the end of one descent the next one is armed by itself. Where the plan
-/// has none, nothing is.
+/// The same section, by its figure 7-18: with the capture of the altitude where one descent ends the
+/// next one is armed by itself, beside the hold of that altitude. That it is not met before the hold
+/// begins is assumed, and so is that nothing is armed where the plan has no other.
 #[test]
-fn the_next_descent_is_armed_where_one_ends() {
+fn the_next_descent_is_armed_while_the_end_of_one_is_captured() {
     let mut of: Installation = FIRST;
-    for (arms_next, goes_on, end, is_armed) in [
-        (true, true, 3, true),
-        (true, false, 3, false),
-        (true, false, 4, true),
-        (false, true, 3, false),
+    for (arms_next, goes_on, is_armed) in [
+        (true, true, true),
+        (true, false, false),
+        (false, true, false),
     ] {
         of.rules.descent.arms_next = arms_next;
-        let mut flight = capturing(of);
-        let case = (arms_next, goes_on, end);
-        // The aircraft is still on the path that it has come down.
-        lead(&mut flight, |path| {
-            (path.goes_on, path.end) = (goes_on, end);
-            path.above_ft = (end == 3).then_some(10.0);
-        });
-        given::climbs(&mut flight.inputs, 2_045.0, -200.0);
-        flight.step();
-        assert_eq!(
-            vertical(&flight),
-            (Vertical::Altitude, is_armed),
-            "{case:?}"
-        );
+        // The path leads to the next end before the hold begins, or a second after that.
+        for is_early in [true, false] {
+            let mut flight = capturing(of, goes_on);
+            let case = (arms_next, goes_on, is_early);
+            let next = |path: &mut DescentPath| {
+                (path.end, path.target_ft) = (4, 1_600.0);
+                path.above_ft = Some(5.0);
+            };
+            if is_early {
+                lead(&mut flight, next);
+            }
+            flight.step();
+            let captures = (Vertical::DescentCapture, is_armed);
+            assert_eq!(vertical(&flight), captures, "{case:?}");
+            given::climbs(&mut flight.inputs, 2_045.0, -200.0);
+            flight.step();
+            let holds = (Vertical::Altitude, is_armed);
+            assert_eq!(vertical(&flight), holds, "{case:?}");
+            if is_early {
+                flight.step();
+            } else {
+                // The aircraft is still on the path that it has come down.
+                fly_above(&mut flight, 10.0);
+                fly_for(&mut flight, Duration::from_secs(1));
+                assert_eq!(vertical(&flight), holds, "{case:?}");
+                lead(&mut flight, next);
+            }
+            let begun = if is_armed {
+                (Vertical::Descent, false)
+            } else {
+                holds
+            };
+            assert_eq!(vertical(&flight), begun, "{case:?}");
+        }
+    }
+}
+
+/// The key takes the next descent off while the altitude is captured, and arms it again. The capture
+/// goes on. The guide does not say what the key does there.
+#[test]
+fn the_key_takes_the_next_descent_off_while_the_end_of_one_is_captured() {
+    let mut of: Installation = FIRST;
+    of.rules.descent.arms_next = true;
+    // Whether the plan has a next descent, what the key answers, and what is armed then.
+    for (goes_on, answers, is_armed) in [
+        (true, [Ok(())].as_slice(), false),
+        (true, &[Ok(()), Ok(())], true),
+        (false, &[Err(Refusal::NoDescent)], false),
+    ] {
+        let mut flight = capturing(of, goes_on);
+        let case = (goes_on, answers);
+        for answer in answers {
+            assert_eq!(flight.press(Key::Descent), *answer, "{case:?}");
+        }
+        fly_above(&mut flight, 10.0);
         fly_for(&mut flight, Duration::from_secs(1));
-        assert_eq!(
-            vertical(&flight),
-            (Vertical::Altitude, is_armed),
-            "{case:?}"
-        );
-        // The next descent begins.
-        given::climbs(&mut flight.inputs, 2_000.0, 0.0);
-        lead(&mut flight, |path| {
-            (path.end, path.target_ft) = (4, 1_600.0);
-            path.above_ft = Some(5.0);
-        });
-        let begun = if is_armed {
-            (Vertical::Descent, false)
-        } else {
-            (Vertical::Altitude, false)
-        };
-        assert_eq!(vertical(&flight), begun, "{case:?}");
+        let captures = (Vertical::DescentCapture, is_armed);
+        assert_eq!(vertical(&flight), captures, "{case:?}");
+        assert_eq!(armed_altitude(&flight), Some(Vertical::Altitude));
+        given::climbs(&mut flight.inputs, 2_045.0, -200.0);
+        fly_for(&mut flight, Duration::from_secs(1));
+        let holds = (Vertical::Altitude, is_armed);
+        assert_eq!(vertical(&flight), holds, "{case:?}");
     }
 }
 
@@ -294,23 +343,21 @@ fn the_next_descent_is_armed_where_one_ends() {
 fn the_altitude_of_the_last_descent_is_not_captured_again() {
     let mut of: Installation = FIRST;
     of.rules.descent.arms_next = true;
-    let mut flight = capturing(of);
-    lead(&mut flight, |path| path.goes_on = true);
+    let mut flight = capturing(of, true);
     given::climbs(&mut flight.inputs, 2_045.0, -200.0);
     flight.step();
     assert_eq!(vertical(&flight), (Vertical::Altitude, true));
     flight.press(Key::VerticalSpeed).unwrap();
     given::climbs(&mut flight.inputs, 2_300.0, 0.0);
     fly_above(&mut flight, 300.0);
-    let armed = |flight: &Flight| flight.shown().director.unwrap().vertical_armed;
     assert_eq!(vertical(&flight), (Vertical::VerticalSpeed, true));
-    assert_eq!(armed(&flight).altitude, Some(Vertical::SelectedCapture));
+    assert_eq!(armed_altitude(&flight), Some(Vertical::SelectedCapture));
     // With the next one there is an altitude ahead again.
     lead(&mut flight, |path| {
         (path.end, path.target_ft) = (4, 1_600.0);
         path.above_ft = None;
     });
-    assert_eq!(armed(&flight).altitude, Some(Vertical::DescentCapture));
+    assert_eq!(armed_altitude(&flight), Some(Vertical::DescentCapture));
     // The key takes it off, as it does any that is armed.
     flight.press(Key::Descent).unwrap();
     assert_eq!(vertical(&flight), (Vertical::VerticalSpeed, false));
