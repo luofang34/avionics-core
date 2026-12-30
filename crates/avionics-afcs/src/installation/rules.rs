@@ -6,7 +6,7 @@ use core::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Asked, Installation, MissingDescentRule, MissingRule, Named, Pair};
+use super::{Asked, Installation, MissingRule, Named, Pair};
 
 /// The steepest attitude in which the servos take or keep the controls, either way.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -59,12 +59,15 @@ pub struct DescentRules {
     /// It is lost when a display goes dark and another one shows both, but not where it is
     /// [direct](crate::inputs::DescentPath::is_direct). It is met again like one that was
     /// interrupted. That is assumed: the aircraft is still on its path, and would take it up again
-    /// at once.
+    /// at once. Nothing is armed where the crew has turned the guidance
+    /// [off](crate::inputs::DescentBar::TurnedOff).
     pub ends_with_display: bool,
-    /// Where one has led to its altitude and the plan
-    /// [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is armed by itself
-    /// as [`Vertical::Altitude`](crate::modes::Vertical::Altitude) begins there. Otherwise the crew
-    /// presses the key again for each.
+    /// Where the plan [goes on](crate::inputs::DescentPath::goes_on) to another, the next one is
+    /// armed by itself as [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture)
+    /// begins at the end of the last one, beside
+    /// [`Vertical::Altitude`](crate::modes::Vertical::Altitude). It is met once that holds the
+    /// altitude, and not before: this is assumed. The key takes it off, and arms it again, and the
+    /// capture goes on. Otherwise the crew presses the key again for each.
     pub arms_next: bool,
     /// When the crew changes its [altitude](crate::inputs::DescentPath::target_ft) while
     /// [`Vertical::DescentCapture`](crate::modes::Vertical::DescentCapture) leads there, that gives
@@ -213,41 +216,10 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 8] {
-        let descent = self.descent;
-        [
-            (
-                self.radial_ends_with_signal,
-                MissingRule::RadialEndsWithSignal,
-            ),
-            (
-                descent.met_again.after.is_some(),
-                MissingRule::Descent(MissingDescentRule::AfterTime),
-            ),
-            (
-                descent.jump_ft.is_some(),
-                MissingRule::Descent(MissingDescentRule::LostByJump),
-            ),
-            (
-                descent.ends_with_display,
-                MissingRule::Descent(MissingDescentRule::LostWithDisplay),
-            ),
-            (
-                descent.arms_next,
-                MissingRule::Descent(MissingDescentRule::NextArmed),
-            ),
-            (
-                descent.ends_when_changed,
-                MissingRule::Descent(MissingDescentRule::Changed),
-            ),
-            (
-                descent.is_armed_while_barred,
-                MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
-            ),
-            (
-                self.airspeed_never_leads_away,
-                MissingRule::AirspeedNeverAway,
-            ),
-        ]
+    pub(super) fn missing(&self) -> [Asked; 1] {
+        [(
+            self.airspeed_never_leads_away,
+            MissingRule::AirspeedNeverAway,
+        )]
     }
 }

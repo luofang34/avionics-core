@@ -24,11 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// A radial that is not armed again when its signal is lost
-    /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
-    RadialEndsWithSignal,
-    /// One of the [rules for a descent](super::DescentRules) of the plan.
-    Descent(MissingDescentRule),
     /// An airspeed that never leads away from the selected altitude
     /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
     AirspeedNeverAway,
@@ -60,28 +55,6 @@ pub enum MissingRule {
     /// A trim that runs slower or faster by the airspeed
     /// ([`TrimRate::ByAirspeed`](super::TrimRate::ByAirspeed)).
     TrimRateByAirspeed,
-}
-
-/// What an installation can ask for of a descent of the plan and the autopilot does not do yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MissingDescentRule {
-    /// A time before an interrupted descent is met again
-    /// ([`DescentMet::after`](super::DescentMet::after)).
-    AfterTime,
-    /// A descent that a jump of its deviation ends ([`jump_ft`](super::DescentRules::jump_ft)).
-    LostByJump,
-    /// A descent that a display ends which goes dark
-    /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
-    LostWithDisplay,
-    /// A next descent of the plan that is armed by itself where one ends
-    /// ([`arms_next`](super::DescentRules::arms_next)).
-    NextArmed,
-    /// A descent whose altitude is changed while it is captured
-    /// ([`ends_when_changed`](super::DescentRules::ends_when_changed)).
-    Changed,
-    /// A descent that is armed while something bars it that can pass
-    /// ([`is_armed_while_barred`](super::DescentRules::is_armed_while_barred)).
-    ArmedWhileBarred,
 }
 
 impl core::fmt::Display for Fault {

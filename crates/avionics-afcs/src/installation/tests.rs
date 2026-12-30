@@ -33,13 +33,6 @@ fn a_deck_whose_rules_are_all_written_passes_whole() {
 #[test]
 fn a_deck_that_asks_for_more_hears_which_rules_are_missing() {
     let missing = [
-        MissingRule::RadialEndsWithSignal,
-        MissingRule::Descent(MissingDescentRule::AfterTime),
-        MissingRule::Descent(MissingDescentRule::LostByJump),
-        MissingRule::Descent(MissingDescentRule::LostWithDisplay),
-        MissingRule::Descent(MissingDescentRule::NextArmed),
-        MissingRule::Descent(MissingDescentRule::Changed),
-        MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
         MissingRule::AirspeedNeverAway,
         MissingRule::ModesSetBack,
         MissingRule::SlowToldBefore,
@@ -143,22 +136,7 @@ fn values_that_do_not_fit_together_are_refused_with_both_names() {
 /// A rule is asked for by one field alone as well, whatever the others say.
 #[test]
 fn each_way_to_ask_for_a_missing_rule_is_seen() {
-    let asked: [(MissingRule, contradictions::Change); 10] = [
-        (MissingRule::RadialEndsWithSignal, |of| {
-            of.rules.radial_ends_with_signal = true;
-        }),
-        (MissingRule::Descent(MissingDescentRule::NextArmed), |of| {
-            of.rules.descent.arms_next = true;
-        }),
-        (MissingRule::Descent(MissingDescentRule::Changed), |of| {
-            of.rules.descent.ends_when_changed = true;
-        }),
-        (
-            MissingRule::Descent(MissingDescentRule::ArmedWhileBarred),
-            |of| {
-                of.rules.descent.is_armed_while_barred = true;
-            },
-        ),
+    let asked: [(MissingRule, contradictions::Change); 6] = [
         (MissingRule::AirspeedNeverAway, |of| {
             of.rules.airspeed_never_leads_away = true;
         }),

@@ -5,6 +5,7 @@ mod altitudes;
 mod banks;
 mod checks;
 mod courses;
+mod descents;
 mod displays;
 mod flight;
 mod flights;

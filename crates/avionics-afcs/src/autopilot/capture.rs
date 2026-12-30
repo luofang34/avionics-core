@@ -173,15 +173,16 @@ impl Autopilot {
     ) -> Option<(Vertical, f64)> {
         let selected_ft = situation.selected.altitude_ft?;
         let selected = Some((Vertical::SelectedCapture, selected_ft));
-        let Some(target_ft) = situation.descent_path().map(|path| path.target_ft) else {
+        let Some(path) = situation.descent_path() else {
             return selected;
         };
+        let target_ft = path.target_ft;
         let comes_first = target_ft > selected_ft;
         let ends_descent = comes_first
             && match self.vertical {
                 Vertical::Descent => true,
                 // The other modes may be climbing away from both.
-                _ => self.descent_armed.is_some() && target_ft <= altitude_ft,
+                _ => self.awaits(path) && target_ft <= altitude_ft,
             };
         if ends_descent {
             Some((Vertical::DescentCapture, target_ft))
@@ -231,7 +232,7 @@ impl Autopilot {
             self.altitude_armed = Some(Vertical::Altitude);
             // The altitude of the descent is where it ends.
             if mode == Vertical::DescentCapture {
-                self.descent_armed = None;
+                self.reach_end(situation);
             }
             self.capture_as_vertical(mode);
         }
@@ -245,6 +246,13 @@ impl Autopilot {
         if self.vertical == Vertical::SelectedCapture && selected_ft != Some(target) {
             self.select_vertical(Vertical::Pitch, state);
             self.began_at_ft = None;
+            self.arm_altitude(situation, state);
+            return;
+        }
+        if self.vertical == Vertical::DescentCapture && self.has_end_changed(situation) {
+            self.select_vertical(Vertical::Pitch, state);
+            self.began_at_ft = None;
+            self.arm_changed_descent(situation);
             self.arm_altitude(situation, state);
             return;
         }

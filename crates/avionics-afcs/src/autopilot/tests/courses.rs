@@ -286,3 +286,40 @@ fn vectors_to_the_final_course_end_an_approach_that_is_flown() {
     flight.step();
     assert_eq!(lateral(&flight), before);
 }
+
+/// 190-02177-03_b, sections 7.3 and 7.4: a mode that loses its signal gives way to level wings, and
+/// a radial is armed again where another station is tuned.
+#[test]
+fn a_radial_without_its_signal_waits_only_where_the_installation_says_so() {
+    let mut of: Installation = FIRST;
+    of.fitted.vor_approach = true;
+    for (key, mode) in [
+        (Key::Navigation, Lateral::Vor),
+        (Key::Approach, Lateral::VorApproach),
+    ] {
+        for ends in [false, true] {
+            of.rules.radial_ends_with_signal = ends;
+            for is_tuned in [false, true] {
+                let mut flight = Flight::of(of);
+                flight.inputs = given::on_radial();
+                flight.press(key).unwrap();
+                flight.step();
+                assert_eq!(lateral(&flight), (mode, None));
+                let course = flight.inputs.course.as_mut().unwrap();
+                course.needle = None;
+                course.beside_nm = None;
+                if is_tuned {
+                    flight.tell(Event::StationTuned);
+                }
+                flight.step();
+                let waits = is_tuned || !ends;
+                let expected = (Lateral::Roll, waits.then_some(mode));
+                assert_eq!(lateral(&flight), expected, "{ends} {is_tuned}");
+                flight.inputs.course = given::on_radial().course;
+                flight.step();
+                let now = if waits { mode } else { Lateral::Roll };
+                assert_eq!(lateral(&flight), (now, None), "{ends} {is_tuned}");
+            }
+        }
+    }
+}
