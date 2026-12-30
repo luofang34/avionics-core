@@ -142,8 +142,14 @@ impl Autopilot {
         if !self.is_along_descent(situation) {
             return Err(Refusal::DescentNotAlongPlan);
         }
+        let armed = if self.leads_to_next(situation) {
+            self.has_next(situation).then_some(ArmedDescent::Next)
+        } else {
+            Some(ArmedDescent::InScale)
+        };
+        let armed = armed.ok_or(Refusal::NoDescent)?;
         self.turn_on(state);
-        self.descent_armed = Some(ArmedDescent::InScale);
+        self.descent_armed = Some(armed);
         self.flashing.lost_vertical = None;
         Ok(())
     }
@@ -160,13 +166,16 @@ impl Autopilot {
         self.way_down.interrupted = None;
     }
 
-    /// The altitude at the end of the descent is captured, and the descent is over.
+    /// The capture of the altitude at the end of the descent begins, and the descent is over. The
+    /// next one of the plan is armed where the installation says so.
     pub(super) fn reach_end(&mut self, situation: &Situation<'_>) {
-        self.descent_armed = None;
         self.way_down.reached = situation.descent_path().map(|path| End {
             number: path.end,
             altitude_ft: path.target_ft,
         });
+        let may_wait = is_ahead(situation) && self.is_along_descent(situation);
+        let is_armed = situation.of.rules.descent.arms_next && self.has_next(situation) && may_wait;
+        self.descent_armed = is_armed.then_some(ArmedDescent::Next);
     }
 
     /// The crew has changed the altitude that is captured.
@@ -187,16 +196,17 @@ impl Autopilot {
         })
     }
 
-    /// Arms the next descent of the plan, where the installation says so, once the last one has
-    /// led to its altitude.
-    pub(super) fn arm_next_descent(&mut self, situation: &Situation<'_>) {
-        let has_next = situation
-            .descent_path()
-            .is_some_and(|path| path.goes_on || self.leads_elsewhere(path));
-        let may_wait = is_ahead(situation) && self.is_along_descent(situation);
-        if situation.of.rules.descent.arms_next && has_next && may_wait {
-            self.descent_armed = Some(ArmedDescent::Next);
-        }
+    /// The plan has another descent behind the end that was reached. What bars a descent can keep
+    /// that from being told.
+    fn has_next(&self, situation: &Situation<'_>) -> bool {
+        let path = situation.descent_path();
+        path.is_none_or(|path| path.goes_on || self.leads_elsewhere(path))
+    }
+
+    /// The altitude at the end of a descent is being captured, and only the next one can be armed
+    /// meanwhile.
+    fn leads_to_next(&self, situation: &Situation<'_>) -> bool {
+        self.vertical == Vertical::DescentCapture && situation.of.rules.descent.arms_next
     }
 
     /// A descent along `path` is waited for.
@@ -209,9 +219,8 @@ impl Autopilot {
 
     /// Arms the descent to the altitude that is new there, where it may be flown.
     pub(super) fn arm_changed_descent(&mut self, situation: &Situation<'_>) {
-        if is_ahead(situation) && self.is_along_descent(situation) {
-            self.descent_armed = Some(ArmedDescent::InScale);
-        }
+        let may_be_flown = is_ahead(situation) && self.is_along_descent(situation);
+        self.descent_armed = may_be_flown.then_some(ArmedDescent::InScale);
     }
 
     /// The course is flown that the descent goes along, if it goes along one.
@@ -257,6 +266,10 @@ impl Autopilot {
 
     /// The aircraft may begin to follow the armed descent.
     pub(super) fn meets_descent(&mut self, situation: &Situation<'_>, air: &AirState) -> bool {
+        // The capture of the last altitude is flown to its end first. That is assumed.
+        if self.leads_to_next(situation) {
+            return false;
+        }
         let along = self.is_along_descent(situation);
         let is_next = self.descent_armed == Some(ArmedDescent::Next);
         if is_next
