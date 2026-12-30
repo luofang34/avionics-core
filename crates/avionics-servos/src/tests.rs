@@ -232,6 +232,18 @@ fn a_push_that_nobody_feels_is_none() {
     assert!(push(0.01).is_some());
 }
 
+/// The strength of a push has one meaning, whichever servos push.
+#[test]
+fn a_push_of_no_strength_there_is_moves_nothing() {
+    let mut protection = Protection::new(GAINS);
+    let mut push = |strength| protection.push(&bank(-40.0, strength), &level(), 0.02);
+    for odd in [0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
+        assert_eq!(push(odd), None, "{odd}");
+    }
+    let adds = (0..500).map(|_| push(3.0).unwrap());
+    assert_eq!(adds.last(), Some([-0.45, 0.0]), "none is harder than one");
+}
+
 #[test]
 fn the_aircraft_says_how_much_the_strongest_push_takes() {
     let gains = Gains {

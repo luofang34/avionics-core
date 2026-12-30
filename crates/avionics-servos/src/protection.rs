@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The push of the envelope protection.
 
-use avionics_afcs::demand::EnvelopePush;
+use avionics_afcs::demand::{EnvelopePush, Push};
 
 use crate::law::{Gains, Seen, Step};
 
@@ -40,8 +40,8 @@ impl Protection {
     pub fn push(&mut self, asked: &EnvelopePush, seen: &Seen, dt_s: f64) -> Option<[f64; 2]> {
         let step = Step::of(seen, self.before, &self.gains, dt_s);
         let asked = [asked.roll, asked.pitch];
-        let most = asked.map(|push| push.map_or(0.0, |push| push.strength));
-        let most = most.map(|strength| strength * self.gains.greatest_push);
+        let share = |push: Push| push.share_of(self.gains.greatest_push);
+        let most = asked.map(|push| push.and_then(share).unwrap_or(0.0));
         let is_felt = most.iter().any(|share| *share >= LEAST);
         let wheels = seen.airframe.map(|airframe| airframe.read_at(seen.now));
         let on_ground = wheels.and_then(|wheels| wheels.on_ground.known()) == Some(true);

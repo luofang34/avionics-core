@@ -40,7 +40,7 @@ pub fn servo_demand(
     let axis = |attitude_deg: Option<f64>, push: Option<Push>| {
         let flown = attitude_deg.map(|attitude_deg| (attitude_deg, 1.0));
         let pushed = push.and_then(|push| {
-            let share = part(push.strength)? * part(greatest_push)?;
+            let share = push.share_of(greatest_push)?;
             Some((push.toward_deg, share))
         });
         let (attitude_deg, share) = flown.or(pushed)?;
@@ -56,9 +56,4 @@ pub fn servo_demand(
         yaw_damper: asked.yaw,
         yoke,
     }
-}
-
-/// A part of a whole. None where it is nothing or no number.
-fn part(value: f64) -> Option<f64> {
-    (value > 0.0).then(|| value.min(1.0))
 }

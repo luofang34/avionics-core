@@ -24,6 +24,20 @@ pub struct Push {
     pub strength: f64,
 }
 
+impl Push {
+    /// The share that it has of a servo, where the aircraft gives the strongest push the share
+    /// `greatest`. None where that is nothing, or one of the two is no number: it is no push then.
+    #[must_use]
+    pub fn share_of(&self, greatest: f64) -> Option<f64> {
+        Some(part(self.strength)? * part(greatest)?)
+    }
+}
+
+/// A part of a whole. None where it is nothing or no number.
+fn part(value: f64) -> Option<f64> {
+    (value > 0.0).then(|| value.min(1.0))
+}
+
 /// What the envelope protection pushes against.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct EnvelopePush {
@@ -67,3 +81,6 @@ pub struct ServoDemand {
     /// The pitch trim.
     pub trim: TrimDemand,
 }
+
+#[cfg(test)]
+mod tests;
