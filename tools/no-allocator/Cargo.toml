@@ -20,5 +20,6 @@ avionics-afcs = { path = "../../crates/avionics-afcs" }
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-plan = { path = "../../crates/avionics-plan" }
 avionics-scales = { workspace = true }
+avionics-servos = { path = "../../crates/avionics-servos" }
 avionics-systems = { path = "../../crates/avionics-systems" }
 cockpit-link = { path = "../../crates/cockpit-link" }
