@@ -15,6 +15,18 @@ const CLOSE_KT: f64 = 1.0;
 /// The turn ahead is planned again when the bank it may be flown at is another one by this,
 /// degrees.
 const REPLAN_DEG: f64 = 1.0;
+/// From so many seconds before it on the turn ahead is not planned again for a slower aircraft.
+///
+/// Whoever flies the line rolls in shortly before the turn, and displays count the last ten seconds
+/// to it. Both would go back if a gust moved it away then, and the count would leave out seconds if
+/// it came nearer. A slower aircraft flies the turn as it is drawn with less bank. A faster one
+/// would need more, so for that it is planned again up to the turn.
+///
+/// It is more than the ten seconds that are told. Those are counted with the speed over the ground,
+/// and these with the airspeed and the wind that is known, so in a gust a turn may be told that is
+/// still more than ten seconds away here. How much more it has to be depends on the gusts, and
+/// hardly on how often the turn is planned or how fast the aircraft rolls.
+const KEPT_S: f64 = 11.0;
 /// A heading leg is drawn again when the aircraft is this far off its line, nautical miles.
 const REDRAW_NM: f64 = 0.02;
 
@@ -35,14 +47,19 @@ impl Planned {
         }
     }
 
-    /// Whether `pace` is another one than was planned for, with turns that have room for
-    /// `room_kt` more.
-    pub(super) fn is_past(&self, pace: &Pace, room_kt: f64) -> bool {
-        let now = Self::for_pace(pace);
-        let faster_kt = now.kt - self.kt;
-        faster_kt > room_kt.max(CLOSE_KT)
-            || faster_kt < -ROOM_KT
-            || (now.limit_deg - self.limit_deg).abs() > REPLAN_DEG
+    /// Whether `pace` is faster than was planned for, with turns that have room for `room_kt` more.
+    fn is_too_slow_for(&self, pace: &Pace, room_kt: f64) -> bool {
+        Self::for_pace(pace).kt - self.kt > room_kt.max(CLOSE_KT)
+    }
+
+    /// Whether `pace` is slower than was planned for.
+    fn is_too_fast_for(&self, pace: &Pace) -> bool {
+        self.kt - Self::for_pace(pace).kt > ROOM_KT
+    }
+
+    /// Whether the bank it may be flown at is another one than was planned for.
+    fn is_past_limit(&self, pace: &Pace) -> bool {
+        (pace.limit_deg - self.limit_deg).abs() > REPLAN_DEG
     }
 }
 
@@ -97,6 +114,26 @@ impl Flown {
 
     const fn is_on_last_piece(&self) -> bool {
         self.piece.wrapping_add(1) == self.row.segments.len()
+    }
+
+    /// Whether the turn at the end of the leg is to be planned again: another leg follows, or the
+    /// bank it may be flown at or the speed has changed. One that is close is not planned again for
+    /// a slower aircraft.
+    pub(super) fn is_planned_for_another(&self, moving: &Moving) -> bool {
+        self.planned.is_none_or(|planned| {
+            planned.is_past_limit(&moving.pace)
+                || planned.is_too_slow_for(&moving.pace, self.row.room_kt)
+                || (planned.is_too_fast_for(&moving.pace) && !self.is_close_to_turn(moving))
+        })
+    }
+
+    /// Whether the piece that is flown ends within [`KEPT_S`].
+    fn is_close_to_turn(&self, moving: &Moving) -> bool {
+        let located = self.piece().zip(self.located(moving.at));
+        let ground_kt = moving.pace.ground_kt(moving.track_deg);
+        located.is_some_and(|(piece, located)| {
+            (piece.length_nm() - located.along_nm) * 3_600.0 < ground_kt * KEPT_S
+        })
     }
 
     /// Plans the turn at the end of the leg for the present speed, while it lies ahead.
