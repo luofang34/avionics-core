@@ -16,6 +16,7 @@ stand-in = []
 workspace = true
 
 [dependencies]
+avionics-afcs = { path = "../../crates/avionics-afcs" }
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-servos = { path = "../../crates/avionics-servos" }
 thiserror = { workspace = true }

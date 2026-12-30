@@ -39,7 +39,7 @@ and come over one by one.
 | `adapters/glass-shared` | Textures that a frame is drawn into and another program on the same computer can open. For Windows and Vulkan, with unsafe code in named files, and nothing here may depend on it |
 | `adapters/cockpit-screen` | Both ends of the way between a display unit and its screen in the cockpit: pictures one way, hands the other |
 | `adapters/cockpit-page` | The displays of a deck on a page in a browser that has given the code of the deck, and the hands on it |
-| `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer; when a deck asks, it writes the frequencies of its radios and the code and mode of its transponder, runs the command to identify, and nothing else |
+| `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer; when a deck asks, it writes the frequencies of its radios and how loud they are heard, and the code and mode of its transponder, runs the command to identify, moves the servos of its autopilot for as long as one asks for it, and nothing else |
 | `adapters/avionics-msfs` | Readings of an aircraft that Microsoft Flight Simulator flies on the same computer, and the connection with it: its own protocol in bytes, without its library |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |

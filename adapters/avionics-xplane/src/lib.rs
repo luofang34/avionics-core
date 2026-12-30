@@ -13,8 +13,12 @@
 //! use and waiting of the two radios of each kind. [`XPlane::squawk`] writes the code and the mode
 //! of the transponder, and runs the one command that has it identify the aircraft.
 //! [`XPlane::listen`] writes how loud the pilot hears a radio, and whether one to navigate by is heard.
-//! Nothing is written by itself, nothing while X-Plane is silent or shows what is past, and nothing is
-//! written twice. The other settings of the deck and its servos are to come beside them.
+//! Of these nothing is written by itself, nothing while X-Plane is silent or shows what is past, and
+//! nothing is written twice.
+//!
+//! [`XPlane::fly`] moves the servos of the autopilot, the elevator trim among them, for as long as an
+//! autopilot asks for it. They are let go of by themselves as soon as X-Plane does not fly, also while it
+//! is silent, and at the end of the program. The other settings of the deck are to come beside them.
 //!
 //! ```no_run
 //! # use std::time::Instant;
@@ -55,6 +59,7 @@ mod names;
 mod power;
 mod record;
 mod sensing;
+mod servos;
 mod squawk;
 #[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
@@ -66,7 +71,7 @@ mod wire;
 mod xplane;
 
 pub use dials::Change;
-pub use error::{LinkError, ListenError, RecordError, SquawkError, TuneError};
+pub use error::{FlyError, LinkError, ListenError, RecordError, SquawkError, TuneError};
 pub use installation::{
     DmeTuning, EngineSensors, Installation, Powerplant, Ranges, ServoSupply, Supplies, Supply,
 };

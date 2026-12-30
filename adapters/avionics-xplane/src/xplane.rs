@@ -6,16 +6,20 @@ use std::net::SocketAddr;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use avionics_afcs::demand::ServoDemand;
+use avionics_base::readings::Yoke;
 use avionics_base::step::{Event, Events, Pacer, Steps};
 use avionics_base::transponder::Squawk;
 use avionics_base::tuning::{Listen, Tune};
+use avionics_servos::Seen;
 
 use crate::dials::{Change, Dials};
-use crate::error::{LinkError, ListenError, SquawkError, TuneError};
+use crate::error::{FlyError, LinkError, ListenError, SquawkError, TuneError};
 use crate::installation::Installation;
 use crate::link::Link;
 use crate::moments::{Moments, Went};
 use crate::record::Record;
+use crate::servos::Servos;
 use crate::{hearing, squawk, tuning};
 
 /// X-Plane's time goes on with its frames alone. While it draws none, as when it loads scenery
@@ -79,6 +83,8 @@ impl Turn {
 #[derive(Debug)]
 pub struct XPlane {
     link: Link,
+    /// None where the deck moves none.
+    servos: Option<Servos>,
     dials: Dials,
     moments: Moments,
     /// What the last record of use told, and when it came.
@@ -100,6 +106,7 @@ impl XPlane {
     pub fn open(address: SocketAddr, fitted: Installation) -> Result<Self, LinkError> {
         Ok(Self {
             link: Link::open(address, fitted)?,
+            servos: (fitted.servos).map(|gains| Servos::new(gains, fitted.supplies.servos)),
             dials: Dials::default(),
             moments: Moments::default(),
             told: None,
@@ -116,6 +123,9 @@ impl XPlane {
 
     /// Waits for the next record, for [`PATIENCE`](crate::PATIENCE) at most. It is `now` as
     /// this begins.
+    ///
+    /// It lets go of the servos unless X-Plane flies, when another flight begins, and when they have not
+    /// been [flown](Self::fly) for longer than [`LATE`].
     ///
     /// # Errors
     ///
@@ -139,7 +149,48 @@ impl XPlane {
             self.is_set = false;
         }
         self.turned = Some(now);
+        if let Some(servos) = &mut self.servos {
+            let goes_on = turn.simulation == Simulation::Flies && !turn.is_new_flight;
+            if !goes_on || servos.are_forgotten(now) {
+                servos.let_go(&mut self.link);
+            }
+        }
         Ok(turn)
+    }
+
+    /// Moves the servos of the autopilot and the trim of the elevator, once, as an autopilot has
+    /// `asked` by what is `seen`, and lets go of them where it asks for nothing. It is `now` as this
+    /// begins. To be called at every step, also with a demand that asks for nothing: with its first
+    /// demand the servos take the controls over where they stand.
+    ///
+    /// The servos move the ailerons and the elevator beside the pilot, who can overcome a push of the
+    /// envelope protection. They have the ailerons and the elevator only while an attitude is flown or
+    /// a push is felt. The trim is written only while its motor runs.
+    ///
+    /// They are let go of without a call too, by [`turn_blocking`](Self::turn_blocking) and when this is
+    /// dropped, so also when a program ends by an error. One that is killed cannot do it, nor one that
+    /// aborts when it panics: X-Plane goes on holding the servos then, until another program flies them
+    /// or hears of the disconnect button.
+    ///
+    /// # Errors
+    ///
+    /// When there are no servos, X-Plane does not fly, what they [hang on](crate::Supplies::servos) has no
+    /// power, or X-Plane does not tell where they stand or does not take what is written. The servos have
+    /// been let go of then.
+    pub fn fly(
+        &mut self,
+        asked: &ServoDemand,
+        yoke: &Yoke,
+        seen: &Seen,
+        now: Instant,
+    ) -> Result<(), FlyError> {
+        let flies = self.simulation(now) == Simulation::Flies;
+        let servos = self.servos.as_mut().ok_or(FlyError::NoServos)?;
+        if !flies {
+            servos.let_go(&mut self.link);
+            return Err(FlyError::NoFlight);
+        }
+        servos.fly(asked, yoke, seen, (now, &mut self.link))
     }
 
     /// Writes the frequencies that `tune` asks for, once, to one of the radios that are
@@ -226,6 +277,9 @@ impl XPlane {
             _ => turn.clock = Some(clock),
         }
         self.is_set = true;
+        if let Some(servos) = &mut self.servos {
+            servos.hear(&record, now, &mut self.link);
+        }
         self.told = Some((simulation, now));
         turn.record = Some(record);
     }
@@ -250,5 +304,14 @@ impl XPlane {
         let silent = self.told.map(|(_, at)| at + STANDS_STILL);
         let from = self.turned.max(silent).unwrap_or(now);
         now.saturating_duration_since(from)
+    }
+}
+
+/// X-Plane would hold the servos where they are for as long as it flies.
+impl Drop for XPlane {
+    fn drop(&mut self) {
+        if let Some(servos) = &mut self.servos {
+            servos.leave(&mut self.link);
+        }
     }
 }
