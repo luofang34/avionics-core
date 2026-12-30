@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! When a descent of the plan is met again, and what ends it.
 
+mod left;
+
 use core::time::Duration;
 
 use avionics_base::time::STEP;
