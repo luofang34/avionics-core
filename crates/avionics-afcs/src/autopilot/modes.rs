@@ -105,7 +105,7 @@ pub(super) enum ArmedDescent {
     /// Where the aircraft meets the path again.
     Crossing,
     /// Not yet: the last one leads to its altitude or has led there, and the next one of the plan
-    /// is still to come.
+    /// is still to come. Once the aircraft has climbed away from there, the last one is that too.
     Next,
 }
 

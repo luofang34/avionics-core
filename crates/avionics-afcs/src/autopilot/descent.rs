@@ -18,6 +18,11 @@ const FULL_SCALE_FT: f64 = 500.0;
 /// Two altitudes of the plan that are nearer to each other than this are the same, feet.
 const SAME_ALTITUDE_FT: f64 = 1.0;
 
+/// An aircraft that is farther above the end of a descent than this has left it, feet. The path is
+/// told until its end is passed, and from this height it is out of scale there: what was just flown
+/// is met again only from where there is something of it to fly.
+const LEFT_END_FT: f64 = FULL_SCALE_FT;
+
 /// What is remembered of the descent, beside that it is flown or armed.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub(super) struct WayDown {
@@ -25,7 +30,8 @@ pub(super) struct WayDown {
     interrupted: Option<Timer>,
     /// How far the aircraft was above it a step ago, feet. None while it is not flown.
     above_ft: Option<f64>,
-    /// The end that it has led to, once the altitude there is captured.
+    /// The end that it has led to, from the capture of the altitude there until the aircraft has
+    /// climbed away from it.
     reached: Option<End>,
 }
 
@@ -176,6 +182,19 @@ impl Autopilot {
         let may_wait = is_ahead(situation) && self.is_along_descent(situation);
         let is_armed = situation.of.rules.descent.arms_next && self.has_next(situation) && may_wait;
         self.descent_armed = is_armed.then_some(ArmedDescent::Next);
+    }
+
+    /// Forgets the end that was reached once the aircraft has climbed away from it: the descent to
+    /// it is one to be flown again. A capture can begin higher than that, and what holds the
+    /// altitude brings the aircraft back to it.
+    pub(super) fn forget_end_left(&mut self, air: &AirState) {
+        let leads_there = self.vertical.captures() || self.vertical == Vertical::Altitude;
+        let led_to_ft = leads_there.then_some(self.reference.altitude_ft);
+        self.way_down.reached = self.way_down.reached.filter(|end| {
+            let is_kept =
+                led_to_ft.is_some_and(|to| (to - end.altitude_ft).abs() < SAME_ALTITUDE_FT);
+            is_kept || air.altitude_ft - end.altitude_ft <= LEFT_END_FT
+        });
     }
 
     /// The crew has changed the altitude that is captured.
