@@ -119,6 +119,7 @@ pub(crate) const FIRST: Installation = Installation {
         watches_above_ft: 500.0,
         ends_below_ft: 200.0,
         in_flight: None,
+        keeps_greatest: true,
         bank_deg: PushLimit {
             from: 45.0,
             full: 60.0,
@@ -292,6 +293,7 @@ pub(super) const SECOND: Installation = Installation {
             ground_speed_kt: 30.0,
             true_airspeed_kt: 50.0,
         }),
+        keeps_greatest: false,
         bank_deg: PushLimit {
             from: 45.0,
             full: 60.0,
