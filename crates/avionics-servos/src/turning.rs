@@ -4,6 +4,7 @@
 
 use core::time::Duration;
 
+use avionics_base::earth::wrap_180;
 use avionics_base::readings::{AirData, Airframe, Attitude, Kind, Message};
 use avionics_base::step::{Rate, Tick};
 use avionics_base::time::Time;
@@ -76,7 +77,7 @@ impl Turning {
     /// It begins where the ailerons and the elevator stand.
     pub(crate) const fn from(held: [f64; 2]) -> Self {
         Self {
-            rates: [Rate::new(); 2],
+            rates: [Rate::of_angle(), Rate::new()],
             held,
         }
     }
@@ -109,7 +110,9 @@ impl Turning {
         let servos = self.held.iter_mut().zip(&mut put).zip(most);
         for ((((is, turns), to), works), ((held, put), most)) in axes.zip(servos) {
             let ([per_s, fastest], [at_once, with_time]) = works;
-            let wanted = ((to.unwrap_or(is) - is) * per_s).clamp(-fastest, fastest);
+            // On its back the aircraft takes the shorter way round. A pitch has no other way.
+            let way = wrap_180(to.unwrap_or(is) - is);
+            let wanted = (way * per_s).clamp(-fastest, fastest);
             let off = wanted - turns.unwrap_or(0.0);
             // While nobody knows how fast it turns already, nothing adds up.
             let adds = turns.map_or(0.0, |_| share * with_time * off * passed_s);
