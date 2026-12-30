@@ -249,6 +249,7 @@ dependencies = [
 name = "avionics-simulate"
 version = "0.1.0"
 dependencies = [
+ "avionics-afcs",
  "avionics-base",
  "avionics-systems",
  "avionics-variation",
