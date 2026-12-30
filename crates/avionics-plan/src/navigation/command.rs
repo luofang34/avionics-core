@@ -70,8 +70,9 @@ pub enum PlanCommand {
         nm: f64,
     },
     /// Sets, takes away or gives back the altitude at a leg: see [`Plan::set_altitude`]. On the
-    /// leg that is flown it takes the place of one that was given with a direct course, and a point
-    /// outside the plan that is flown to can have one too.
+    /// leg that is flown it takes the place of one that was given with a direct course. A point
+    /// outside the plan that is flown to can have one too, and so can the point where the plan
+    /// begins while a direct course leads back there: it belongs to that course alone.
     SetAltitude {
         /// At which leg.
         leg: LegId,
@@ -128,7 +129,8 @@ enum Change<'a> {
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
     InsertAlong(Along),
-    /// At the leg at this place. None: at the point outside the plan.
+    /// At the leg at this place. None: at the end of the direct course alone, as the plan has none
+    /// there.
     SetAltitude(Option<usize>, CrewAltitude),
     Remove(Removal),
     Invert,
@@ -304,28 +306,44 @@ impl<const LEGS: usize> Navigation<LEGS> {
         });
     }
 
-    /// At which place of the plan this leg can have that altitude. None: it is the one outside it.
+    /// At which place of the plan this leg can have that altitude. None: the direct course that is
+    /// flown can have it, and the plan cannot, as the course leads to a point outside the plan or
+    /// back to where that begins.
     fn decide_altitude(
         &self,
         id: LegId,
         altitude: CrewAltitude,
     ) -> Result<Option<usize>, PlanRefusal> {
-        let is_flown = self.active().is_some_and(|active| active.leg.id() == id);
-        if !is_flown || self.active_place().is_some() {
+        let flown = self.active().filter(|active| active.leg.id() == id);
+        let begins_at = |place| self.plan.places(Part::Origin).contains(&place);
+        let is_alone = flown.is_some_and(|active| {
+            let place = self.active_place();
+            place.is_none_or(|place| active.direct.is_some() && begins_at(place))
+        });
+        if !is_alone {
             return self.plan.check_altitude(id, altitude).map(Some);
         }
         let is_sound = altitude.is_sound();
         is_sound.then_some(None).ok_or(PlanRefusal::NotSound)
     }
 
-    /// Sets the altitude at a leg of the plan, also while that is flown, or at the point outside
-    /// it. Its line stays. Says whether the plan has changed.
+    /// Sets the altitude at a leg of the plan, also while that is flown, or without a place that of
+    /// the direct course alone. Its line stays. Says whether the plan has changed.
     fn set_altitude(&mut self, place: Option<usize>, altitude: CrewAltitude, here: Here) -> bool {
-        let is_flown = self.active_place() == place;
+        let there = self.active_place();
+        let is_flown = place.is_none() || there == place;
+        // Where the plan begins its leg is made anew with every change of the plan, and only the
+        // course remembers there what the plan does not have.
+        let is_kept = place.is_none() && there.is_some();
         if let Some(active) = self.active.as_mut().filter(|_| is_flown) {
             active.leg.set_altitude(altitude);
             if let Some(direct) = &mut active.direct {
-                (direct.altitude, direct.before_nm) = (CrewAltitude::Published, 0.0);
+                direct.altitude = if is_kept {
+                    altitude
+                } else {
+                    CrewAltitude::Published
+                };
+                direct.before_nm = 0.0;
             }
         }
         let Some(place) = place else {
