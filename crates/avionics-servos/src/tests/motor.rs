@@ -47,7 +47,7 @@ fn the_motor_stands_still_while_it_must_not_run_by_itself() {
     flight.fly(&stands, 10.0);
     assert_eq!(flight.controls.trim, 0.0);
     assert!(flight.controls.pitch > 0.0, "the elevator is still flown");
-    let held = flight.servos.pitch_effort();
+    let [_, held] = flight.servos.efforts();
     assert!(held > 0.5, "what it holds is told: {held}");
 
     flight.fly(&runs, 1.0);
@@ -79,6 +79,7 @@ fn the_switch_runs_the_motor_with_the_autopilot_and_without() {
             let Controls { roll, pitch, trim } = flight.controls;
             assert!((trim - wanted).abs() < 1e-9, "{asked:?}: {trim}");
             assert_eq!(pitch > 0.0, follow.is_some());
+            assert_eq!(flight.servos.are_engaged(), follow.is_some());
             assert_eq!(roll, 0.0);
         }
     }

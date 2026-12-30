@@ -18,6 +18,7 @@
 #[cfg(test)]
 extern crate std;
 
+mod effort;
 mod gains;
 mod law;
 mod protection;
@@ -25,6 +26,7 @@ mod protection;
 mod tests;
 mod turning;
 
+pub use effort::Effort;
 pub use gains::{CheckedGains, Gains};
 pub use law::{Controls, Servos};
 pub use protection::Protection;

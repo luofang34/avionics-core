@@ -6,6 +6,7 @@ use avionics_afcs::demand::{Commands, ServoDemand, TrimDemand};
 use avionics_base::readings::{TrimWay, Yoke};
 use avionics_base::step::Clock;
 
+use crate::effort::Effort;
 use crate::gains::CheckedGains;
 use crate::turning::{Seen, Turning, passed};
 
@@ -28,7 +29,8 @@ pub struct Servos {
     clock: Clock,
     /// What the servos do with the ailerons and the elevator, while they are engaged.
     turning: Option<Turning>,
-    effort: f64,
+    /// What they hold of the ailerons and the elevator.
+    efforts: [Effort; 2],
     trimming: bool,
     /// Where they moved the controls in the last step.
     put: Option<Controls>,
@@ -42,7 +44,7 @@ impl Servos {
             gains,
             clock: Clock::new(),
             turning: None,
-            effort: 0.0,
+            efforts: [Effort::NONE; 2],
             trimming: false,
             put: None,
         }
@@ -82,7 +84,8 @@ impl Servos {
             return self.put;
         };
         let gains = *self.gains.get();
-        let passed_s = passed(&tick).as_secs_f64();
+        let passed = passed(&tick);
+        let passed_s = passed.as_secs_f64();
         let mut moved = controls;
         if let Some(rate) = switched {
             let trim = moved.trim + rate * gains.switch_per_s * passed_s;
@@ -96,35 +99,45 @@ impl Servos {
             let by = (&lie, seen, &tick);
             [moved.roll, moved.pitch] = turning.toward(to, by, &gains, [gains.most; 2]);
             let is_automatic = asked.trim == TrimDemand::Automatic;
-            moved.trim = self.trim(moved, is_automatic, passed_s);
+            for (effort, holds) in self.efforts.iter_mut().zip([moved.roll, moved.pitch]) {
+                effort.go_on(holds, passed, &self.gains);
+            }
+            moved.trim = self.trim(moved.trim, is_automatic, passed_s);
         } else {
-            (self.turning, self.effort, self.trimming) = (None, 0.0, false);
+            (self.turning, self.efforts, self.trimming) = (None, [Effort::NONE; 2], false);
         }
         self.put = Some(moved);
         self.put
     }
 
-    /// Runs the trim motor until the elevator servo holds nothing. While it must not run by itself
-    /// that servo goes on holding, and what it holds is still told.
-    fn trim(&mut self, moved: Controls, is_automatic: bool, passed_s: f64) -> f64 {
+    /// Runs the motor from where the `trim` stands until the elevator servo holds nothing. While it
+    /// must not run by itself that servo goes on holding, and what it holds is still told.
+    fn trim(&mut self, trim: f64, is_automatic: bool, passed_s: f64) -> f64 {
         let gains = self.gains.get();
-        self.effort += (moved.pitch - self.effort) * (passed_s / gains.steady_over_s).min(1.0);
+        let [_, elevator] = self.efforts.map(Effort::of_control);
         let [from, until] = gains.trim_between;
         let bears = if self.trimming { until } else { from };
-        self.trimming = is_automatic && self.effort.abs() > bears;
+        self.trimming = is_automatic && elevator.abs() > bears;
         let run = if self.trimming {
-            self.effort.signum() * gains.trim_per_s * passed_s
+            elevator.signum() * gains.trim_per_s * passed_s
         } else {
             0.0
         };
-        (moved.trim + run).clamp(-1.0, 1.0)
+        (trim + run).clamp(-1.0, 1.0)
     }
 
-    /// What the elevator servo holds on average, as a share of the most that it can: nose up is
-    /// positive.
+    /// They have hold of the ailerons and the elevator since the last step. The motor of the trim may
+    /// run without them.
     #[must_use]
-    pub fn pitch_effort(&self) -> f64 {
-        self.effort / self.gains.get().most
+    pub const fn are_engaged(&self) -> bool {
+        self.turning.is_some()
+    }
+
+    /// The steady effort of the roll and of the pitch servo, each as a share of the most that it can:
+    /// right and nose up are positive.
+    #[must_use]
+    pub fn efforts(&self) -> [f64; 2] {
+        self.efforts.map(|effort| effort.share(&self.gains))
     }
 }
 
