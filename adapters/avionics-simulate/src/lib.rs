@@ -28,6 +28,8 @@
 //!
 //! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
 //!
+//! [`outlook()`] answers what the satellites will give at another place and time.
+//!
 //! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
 //! they say.
 //!
@@ -59,6 +61,7 @@ mod equipment;
 mod flight;
 mod hands;
 mod lamps;
+mod outlook;
 mod powerplant;
 mod radios;
 mod ranges;
@@ -77,6 +80,7 @@ pub use demand::servo_demand;
 pub use electrics::{ElectricSignals, Electrics};
 pub use hands::{Fitted, Hands};
 pub use lamps::FittedLamp;
+pub use outlook::{NoOutlook, outlook};
 pub use powerplant::{EngineSensors, Powerplant};
 pub use radios::{NotSet, Receivers};
 pub use ranges::Ranges;
