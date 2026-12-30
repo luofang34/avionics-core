@@ -28,8 +28,8 @@
 //!
 //! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
 //!
-//! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
-//! they say.
+//! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses and of the dimmed lines
+//! to its lights, [`Electrics`] is what they say.
 //!
 //! A deck adds what belongs to its aircraft: the other signals that have names, and its standby
 //! instrument. [`Standby`] is one: for it the simulator gives how the aircraft really moves, and the

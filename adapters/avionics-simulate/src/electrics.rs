@@ -9,10 +9,12 @@ use avionics_base::readings::{Amperes, Volts};
 use sim_avionics_bay::{Signal, Untold, Wanted};
 
 /// What each is called, and its unit.
-const SIGNALS: [(&str, &str); 3] = [
+const SIGNALS: [(&str, &str); 5] = [
     ("elec.bus.avionics.voltage", "V"),
     ("elec.bus.main.voltage", "V"),
     ("elec.battery.current", "A"),
+    ("elec.lighting.radio.voltage", "V"),
+    ("elec.lighting.panel.voltage", "V"),
 ];
 
 /// The electrical system of the aircraft at one step. None of each that the aircraft does not tell of.
@@ -25,6 +27,13 @@ pub struct Electrics {
     pub main_bus: Option<Volts>,
     /// The current into the battery, negative while it is drained.
     pub into_battery: Option<Amperes>,
+    /// What comes out behind the dimmer of the lights in the radios. None in an aircraft without one,
+    /// which is not a dimmer turned down. A unit that follows a dimmer gets the share of its light from
+    /// [`by_dimmer`](avionics_systems::light::by_dimmer). Which of the two it follows, if any, is told by
+    /// the wiring of the aircraft and not here.
+    pub radio_lights: Option<Volts>,
+    /// The same behind the dimmer of the lights in the instruments and the panel.
+    pub panel_lights: Option<Volts>,
 }
 
 /// Where these signals stand among those the aircraft tells. A deck makes it once, when it is switched
@@ -46,17 +55,19 @@ impl ElectricSignals {
         }
     }
 
-    /// What they tell when the signals have `values`. A bus that is told of and has no value is dead: it
-    /// has 0 volts.
+    /// What they tell when the signals have `values`. A bus or a line to the lights that is told of and has
+    /// no value is dead: it has 0 volts.
     #[must_use]
     pub fn read(&self, values: &[Option<f64>]) -> Electrics {
         let read = |nth| self.wanted.read(values, nth);
-        let [avionics, main, _] = self.is_told;
-        let bus = |is_told: bool, nth| is_told.then(|| Volts(read(nth).unwrap_or(0.0)));
+        let [avionics, main, _, radio, panel] = self.is_told;
+        let volts = |is_told: bool, nth| is_told.then(|| Volts(read(nth).unwrap_or(0.0)));
         Electrics {
-            avionics_bus: bus(avionics, 0),
-            main_bus: bus(main, 1),
+            avionics_bus: volts(avionics, 0),
+            main_bus: volts(main, 1),
             into_battery: read(2).map(Amperes),
+            radio_lights: volts(radio, 3),
+            panel_lights: volts(panel, 4),
         }
     }
 
