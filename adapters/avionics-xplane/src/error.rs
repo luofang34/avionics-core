@@ -68,6 +68,29 @@ pub enum SquawkError {
     NoTransponder,
 }
 
+/// Why the servos are not flown. They have been let go of then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FlyError {
+    /// X-Plane tells nothing now, is paused, or shows what is past again.
+    #[error("X-Plane does not fly")]
+    NoFlight,
+    /// The aircraft has no servos that a deck moves.
+    #[error("no servos are fitted")]
+    NoServos,
+    /// What the servos hang on has no power, or X-Plane does not tell of it, as one before version 12 of
+    /// the power of its own autopilot.
+    #[error("the servos have no power that X-Plane tells of")]
+    NoPower,
+    /// X-Plane tells no number for where the servos or the trim stand.
+    #[error("X-Plane does not tell where the servos stand")]
+    NotKnown,
+    /// X-Plane goes on telling that it does not have what was written: it lacks one of the datarefs, or
+    /// somebody else moves the servos. The deck has its autopilot disconnect. It is tried again after
+    /// nothing was asked for.
+    #[error("X-Plane does not take what is written to its servos")]
+    NotTaken,
+}
+
 /// Why X-Plane cannot be heard.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {

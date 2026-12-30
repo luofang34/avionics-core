@@ -306,7 +306,9 @@ dependencies = [
 name = "avionics-xplane"
 version = "0.1.0"
 dependencies = [
+ "avionics-afcs",
  "avionics-base",
+ "avionics-servos",
  "thiserror 2.0.21",
  "tracing",
 ]

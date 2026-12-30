@@ -26,6 +26,7 @@
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
 //! | pitch trim | its own sensor | yes |
+//! | whether a servo is ready, and its effort | the servo itself | yes |
 //! | engines, tanks, batteries | engine interface 1 | yes |
 //!
 //! X-Plane's failure of a unit makes its values fail here. The attitude unit fails with either
@@ -39,6 +40,12 @@
 //! has checked its satellites, X-Plane does not tell, and so neither does the receiver here.
 //! X-Plane sends latitude and longitude with 32 bits: the place moves in steps of about a metre,
 //! and of up to two near 180 degrees of longitude.
+//!
+//! Of a servo it is told whether it is ready: whether what the servos hang on has power, by what the
+//! installation says, and whether X-Plane has failed this one or all of them. Where they hang on X-Plane's
+//! own autopilot they fail with its computer too. The failures with which the autopilot or its trim runs
+//! away are not read. The effort is what the servo is seen to hold, on average, while a deck has the
+//! servos.
 //!
 //! When the engine interface fails as a whole, all that it hears has failed.
 //!
@@ -68,6 +75,7 @@ pub(crate) use attitude::upward_m_s2;
 mod powerplant;
 mod radio;
 mod receivers;
+mod servos;
 mod transponder;
 mod utc;
 
@@ -75,8 +83,8 @@ use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Markers, Message, NavSignal,
-    Part, Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit, UnitKind,
-    Utc, Variation,
+    Part, Position, Quantity, Radio, Range, Reading, Readings, Servo, Track, Transponder, Unit,
+    UnitKind, Utc, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -84,11 +92,13 @@ use avionics_base::time::Time;
 use crate::datarefs::{self, BUSES, RADIOS};
 use crate::installation::{Installation, Supply};
 use crate::moments::{Moments, Went};
+use crate::power::{has_power, of_servos};
 use crate::record::Record;
 
 use air::{mach, pressure_altitude_ft};
 use radio::{Standing, radio_of, standing};
 use receivers::Receivers;
+use servos::Holding;
 
 const KT_PER_M_S: f64 = 3_600.0 / 1_852.0;
 const FT_PER_M: f64 = 1.0 / 0.304_8;
@@ -109,6 +119,7 @@ pub struct Sensed {
     utc: Option<Message<Utc>>,
     variation: Option<Message<Variation>>,
     airframe: Option<Message<Airframe>>,
+    servos: Vec<Message<Servo>>,
     radios: Vec<Message<Radio>>,
     signals: Vec<Message<NavSignal>>,
     dme: Option<Message<Dme>>,
@@ -131,6 +142,7 @@ impl Sensed {
             position: self.position.as_slice(),
             utc: self.utc.as_slice(),
             airframe: self.airframe,
+            servos: &self.servos,
             radios: &self.radios,
             signals: &self.signals,
             dmes: self.dme.as_slice(),
@@ -152,6 +164,7 @@ pub struct Sensors {
     installation: Installation,
     climb: Climb,
     receivers: Receivers,
+    holding: Holding,
     moments: Moments,
 }
 
@@ -163,6 +176,7 @@ impl Sensors {
             installation,
             climb: Climb::default(),
             receivers: Receivers::new(installation.letters),
+            holding: Holding::default(),
             moments: Moments::default(),
         }
     }
@@ -176,6 +190,7 @@ impl Sensors {
         if self.moments.hear(record, clock) == Went::Anew {
             self.climb = Climb::default();
             self.receivers = Receivers::new(self.installation.letters);
+            self.holding = Holding::default();
         }
         Some(self.sense_at(record, at))
     }
@@ -199,7 +214,9 @@ impl Sensors {
         let track = self.track(record);
         let position = self.position(record);
         let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
+        // It is read for the servos too.
         let trim = record.value(datarefs::PITCH_TRIM);
+        let trim = trim.filter(|_| self.installation.pitch_trim);
         let airframe = Airframe {
             on_ground: on_ground.map_or_else(Reading::no_data, Reading::told),
             pitch_trim: Range::new(-1.0, 1.0)
@@ -219,6 +236,12 @@ impl Sensors {
             let markers = receivers::markers(record, has_power(record, supplies.markers));
             message(one(UnitKind::MarkerReceiver), markers)
         });
+        let gains = self.installation.servos;
+        let servos = gains.map(|gains| {
+            let power = of_servos(record, supplies.servos);
+            self.holding.servos(record, at, &gains, power)
+        });
+        let servos = servos.unwrap_or_default();
         let Installation {
             powerplant, ranges, ..
         } = &self.installation;
@@ -231,6 +254,7 @@ impl Sensors {
             utc: receives.then(|| message(one(RECEIVER.kind), utc::utc(record))),
             variation: receives.then(|| self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
+            servos,
             radios,
             signals,
             dme,
@@ -397,18 +421,6 @@ impl Sensors {
 /// The places and the numbers of `fitted` units of a kind, of which X-Plane has `most`.
 fn numbered(fitted: usize, most: usize) -> impl Iterator<Item = (usize, u8)> {
     (0..fitted.min(most)).zip(1..)
-}
-
-/// Whether something that feeds a unit is alive. A bus of which X-Plane tells no voltage is not.
-fn has_power(record: &Record, supply: Option<Supply>) -> bool {
-    let volts = |bus: &u8| {
-        let index = usize::from(*bus).checked_sub(1)?;
-        record.number(&datarefs::Bus::Volts.of(index))
-    };
-    supply.is_none_or(|Supply { buses, least }| {
-        let mut volts = buses.iter().filter_map(volts);
-        volts.any(|volts| volts >= least.0)
-    })
 }
 
 fn message<T>((at, kind, number): (Time, UnitKind, u8), body: T) -> Message<T> {

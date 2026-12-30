@@ -6,8 +6,9 @@
 use std::ffi::CStr;
 
 use super::RADIOS;
+use crate::datarefs::servos::{OVERRIDE, PLACES};
 use crate::datarefs::transponder::{CODE, IDENTIFY, MODE};
-use crate::datarefs::{Part, Radio, listens};
+use crate::datarefs::{PITCH_TRIM, Part, Radio, listens};
 
 /// What changes something in X-Plane.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,7 +34,9 @@ impl Change {
     /// Whether a deck may ask for it.
     pub(super) fn is_let(&self) -> bool {
         match self {
-            Self::Value(path, _) => path == CODE || path == MODE || is_of_a_radio(path),
+            Self::Value(path, _) => {
+                [CODE, MODE].contains(&path.as_str()) || is_of_a_servo(path) || is_of_a_radio(path)
+            }
             Self::Command(path) => path == IDENTIFY,
         }
     }
@@ -59,4 +62,9 @@ fn is_of_a_radio(path: &str) -> bool {
         let is_heard = *radio == Radio::Nav && listens(*index) == path;
         is_heard || parts.iter().any(|part| radio.of(*part, *index) == path)
     })
+}
+
+/// Whether the dataref at `path` moves a servo of the autopilot or the pitch trim, or takes the servos.
+fn is_of_a_servo(path: &str) -> bool {
+    path == OVERRIDE || path == PITCH_TRIM || PLACES.contains(&path)
 }

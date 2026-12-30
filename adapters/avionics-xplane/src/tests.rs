@@ -12,6 +12,7 @@ mod powerplant;
 mod reading;
 mod receivers;
 mod record;
+mod servos;
 mod squawk;
 mod transponder;
 mod tuning;
@@ -21,9 +22,10 @@ mod utc;
 use std::collections::BTreeMap;
 
 use avionics_base::readings::{Knots, Quantity, Range, Reading, State};
+use avionics_servos::{CheckedGains, Gains};
 
 use crate::record::requests;
-use crate::{DmeTuning, Installation, Powerplant, Ranges, Record, Supplies};
+use crate::{DmeTuning, Installation, Powerplant, Ranges, Record, ServoSupply, Supplies};
 
 /// X-Plane's datarefs, and what is fitted, by which it is asked. It reads those that it does not
 /// have as zero.
@@ -149,7 +151,40 @@ fn installation() -> Installation {
         supplies: Supplies::UNSAID,
         powerplant: Powerplant::NONE,
         pitch_trim: false,
+        servos: None,
         least_speed_for_track: Knots(5.0),
+    }
+}
+
+/// Gains of no aircraft there is. Its full aileron would roll it some 60 degrees a second.
+fn gains() -> CheckedGains {
+    let gains = Gains {
+        at_kt: 100.0,
+        by_speed: [0.4, 2.5],
+        roll_rate: [1.2, 12.0],
+        pitch_rate: [0.8, 4.0],
+        roll: [0.02, 0.012],
+        pitch: [0.03, 0.04],
+        most: 0.6,
+        greatest_push: 0.45,
+        push_limit: 1.0,
+        steady_over_s: 1.5,
+        trim_between: [0.06, 0.015],
+        trim_per_s: 0.03,
+        switch_per_s: 0.06,
+    };
+    gains.checked().unwrap()
+}
+
+/// The same units, and servos.
+fn with_servos() -> Installation {
+    Installation {
+        servos: Some(gains()),
+        supplies: Supplies {
+            servos: Some(ServoSupply::Autopilot),
+            ..Supplies::UNSAID
+        },
+        ..installation()
     }
 }
 

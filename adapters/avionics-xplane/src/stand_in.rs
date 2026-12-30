@@ -4,8 +4,9 @@
 //! simple aircraft in it.
 
 mod change;
+mod servos;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CStr;
 use std::io::{Error, ErrorKind};
 use std::net::{SocketAddr, UdpSocket};
@@ -84,9 +85,10 @@ pub enum StandInError {
     },
 }
 
-/// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank, over a
-/// windless country at sea level's pressure. Two radios of each kind, a transponder, two buses, an
-/// engine with four cylinders, two tanks and two batteries work.
+/// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank unless its servos
+/// are held, over a windless country at sea level's pressure. Two radios of each kind, a transponder,
+/// two buses, an engine with four cylinders, two tanks and two batteries work, and the autopilot has
+/// power.
 ///
 /// It does nothing by itself: a test lets it fly, take what it was asked for, and send. So a
 /// test does not hang on the clock of the computer.
@@ -124,6 +126,9 @@ pub struct StandIn {
     pub written: Vec<(String, f32)>,
     /// The commands it was to run, in the order in which they came. They change nothing in it.
     pub commands: Vec<String>,
+    /// The datarefs that this X-Plane does not have. What is written to one is
+    /// [told](Self::written) here and changes nothing.
+    pub lacks: BTreeSet<String>,
     /// Requests it is still to lose.
     pub loses: usize,
     /// How long the flight has lasted, seconds.
@@ -142,6 +147,8 @@ pub struct StandIn {
     pub volts: [f64; 2],
     /// Its rate of turn, degrees per second.
     turn: f64,
+    /// How fast its servos roll and pitch it, degrees per second.
+    rates: [f64; 2],
     /// Its speed to the east, up and to the south, metres a second, and how fast that grows.
     speed: [f64; 3],
     gains: [f64; 3],
@@ -165,6 +172,7 @@ impl StandIn {
             from: None,
             written: Vec::new(),
             commands: Vec::new(),
+            lacks: BTreeSet::new(),
             loses: 0,
             clock_s: 40.0,
             altitude_ft: 3_000.0,
@@ -175,6 +183,7 @@ impl StandIn {
             pitch_deg: LEVEL_DEG,
             volts: [28.0; 2],
             turn: 0.0,
+            rates: [0.0; 2],
             speed: [0.0; 3],
             gains: [0.0; 3],
         };
@@ -184,6 +193,7 @@ impl StandIn {
             stand_in.set(&radio.of(Part::Standby, index), standby);
             stand_in.set(&radio.of(Part::Power, index), 1.0);
         }
+        stand_in.set(datarefs::servos::POWER, 1.0);
         stand_in.set(datarefs::transponder::CODE, 1_200.0);
         stand_in.set(datarefs::transponder::MODE, 3.0);
         for (path, value) in POWERPLANT {
@@ -214,7 +224,11 @@ impl StandIn {
     /// The dataref at `path`, zero if it has none there.
     #[must_use]
     pub fn get(&self, path: &str) -> f32 {
-        self.datarefs.get(path).copied().unwrap_or_default()
+        let value = self
+            .datarefs
+            .get(path)
+            .filter(|_| !self.lacks.contains(path));
+        value.copied().unwrap_or_default()
     }
 
     /// Gives the dataref at `path` a `value`. Those that follow from the flight, such as its
@@ -301,6 +315,7 @@ impl StandIn {
 
     /// Flies for `dt_s`.
     pub fn fly(&mut self, dt_s: f64) {
+        self.follow_the_servos(dt_s);
         let speed = TAS_KT * FEET_PER_NM / 3_600.0;
         self.turn = (FEET_PER_S2 * self.roll_deg.to_radians().tan() / speed).to_degrees();
         self.heading_deg = (self.heading_deg + self.turn * dt_s).rem_euclid(360.0);

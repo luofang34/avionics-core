@@ -51,7 +51,7 @@ check avionics-servos 'avionics-(afcs|base)' none
 check avionics-screens 'sim-glass(-(screen|view))?' '.*'
 check avionics-simulate 'avionics-(afcs|base|systems|variation)|cockpit-link' 'sim.*|world.*|flightbag.*'
 check avionics-variation avionics-base 'world-(core|geomag)'
-check avionics-xplane avionics-base none
+check avionics-xplane 'avionics-(afcs|base|servos)' none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
 check cockpit-link avionics-base none
