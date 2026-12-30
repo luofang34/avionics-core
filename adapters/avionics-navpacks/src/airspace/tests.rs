@@ -51,6 +51,7 @@ struct OwnedSpace {
     ceiling: Limit,
     is_inside: bool,
     edge_nm: f64,
+    hours: Option<String>,
 }
 
 fn collect_near(
@@ -71,6 +72,7 @@ fn collect_near(
                 ceiling: a.ceiling,
                 is_inside: a.beside.is_inside,
                 edge_nm: a.beside.edge_nm,
+                hours: a.hours.map(Into::into),
             });
             ControlFlow::Continue(())
         })
@@ -405,4 +407,25 @@ fn agl_and_surface_limits_use_actual_terrain_and_stay_unknown_without_it() {
     assert!(known_sfc[0].floor.is_worked_out());
     let unknown_sfc = collect_near(&d_spaces, query, 1.0, |_| None);
     assert_eq!(unknown_sfc[0].floor.above_sea_ft, None);
+}
+
+#[test]
+fn operating_hours_are_preserved_when_published() {
+    let mut restricted = shelf("full", "R", 0, 10_000);
+    restricted
+        .words
+        .push(("hours", "  MON-FRI 0700-1700 LOCAL  "));
+    let mut blank = shelf("full", "D", 0, 2_600);
+    blank.words.push(("airspace_key", "OTHER"));
+    blank.words.push(("name", "OTHER"));
+    blank.words.push(("hours", "   "));
+    let spaces = read(&[restricted, blank]);
+    let near = collect_near(&spaces, MIDDLE, 1.0, |_| Some(0.0));
+    let hours_of = |name: &str| {
+        near.iter()
+            .find(|s| s.name == name)
+            .and_then(|s| s.hours.as_deref())
+    };
+    assert_eq!(hours_of("TESTVILLE"), Some("MON-FRI 0700-1700 LOCAL"));
+    assert_eq!(hours_of("OTHER"), None);
 }

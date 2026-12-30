@@ -88,6 +88,7 @@ pub(super) struct Pieces {
     rings: Vec<Vec<[f64; 2]>>,
     ident: Option<String>,
     agency: Option<String>,
+    hours: Option<String>,
     published: String,
 }
 
@@ -166,6 +167,9 @@ pub(super) fn collect(shelves: &mut BTreeMap<Shelf, Pieces>, feature: &DecodedFe
     if let Some(agency) = feature.agency.as_ref().filter(|a| !a.trim().is_empty()) {
         pieces.agency = Some(agency.trim().to_owned());
     }
+    if let Some(hours) = feature.hours.as_ref().filter(|h| !h.trim().is_empty()) {
+        pieces.hours = Some(hours.trim().to_owned());
+    }
     if !feature.freqs_raw.is_empty() {
         pieces.published.clone_from(&feature.freqs_raw);
     }
@@ -209,7 +213,7 @@ pub(super) fn volumes(shelf: &Shelf, pieces: Pieces, top: Option<RawLimit>) -> V
                 ceiling: top.unwrap_or(ceiling),
                 bounds,
                 agency: pieces.agency.clone(),
-                hours: None,
+                hours: pieces.hours.clone(),
                 published: pieces.published.clone(),
                 rings,
             })
