@@ -23,7 +23,10 @@
 //!
 //! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
 //! was done with them since the step before, in the words of the link to a cockpit. [`OnYoke`] does the
-//! same for the buttons and the trim switch of the yoke. A [`FittedLamp`] is a lamp of the deck there.
+//! same for the buttons and the trim switch of the yoke, and says as a message what is held there. A
+//! [`FittedLamp`] is a lamp of the deck there.
+//!
+//! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
 //!
 //! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses, [`Electrics`] is what
 //! they say.
@@ -50,6 +53,7 @@
 //! # }
 //! ```
 
+mod demand;
 mod electrics;
 mod equipment;
 mod flight;
@@ -69,6 +73,7 @@ mod transponder;
 mod variation;
 mod yoke;
 
+pub use demand::servo_demand;
 pub use electrics::{ElectricSignals, Electrics};
 pub use hands::{Fitted, Hands};
 pub use lamps::FittedLamp;

@@ -9,6 +9,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+avionics-afcs = { path = "../../crates/avionics-afcs" }
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-systems = { path = "../../crates/avionics-systems" }
 avionics-variation = { path = "../avionics-variation" }
