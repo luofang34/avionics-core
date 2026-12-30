@@ -53,6 +53,7 @@ impl Autopilot {
                 self.test = Test::Failed;
             }
             Test::Runs(since) => {
+                // A gap in time counts whole, so a deck that falls behind has its test ended too.
                 let since = since.step(tick, true);
                 if since >= times.runs && servos.fly {
                     self.test = Test::Passed;

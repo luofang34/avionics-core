@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! An autopilot that is stepped and pressed, with what is read around it.
 
+use core::time::Duration;
+
 use avionics_base::command::carry_out;
 use avionics_base::step::Clock;
 use avionics_base::time::{STEP, Time};
@@ -37,7 +39,12 @@ impl Flight {
     /// Flies on by a step, with all that is read as it was. The turn to the selected heading is
     /// kept as a deck keeps it.
     pub(super) fn step(&mut self) {
-        self.now = self.now.after(STEP);
+        self.step_after(STEP);
+    }
+
+    /// Flies on by one step only, though so much `time` has gone by since the last one.
+    pub(super) fn step_after(&mut self, time: Duration) {
+        self.now = self.now.after(time);
         self.inputs = given::read_anew(&self.inputs, self.now);
         let tick = self.clock.tick(self.now).unwrap();
         let answer = self.autopilot.step(&tick, &self.inputs);

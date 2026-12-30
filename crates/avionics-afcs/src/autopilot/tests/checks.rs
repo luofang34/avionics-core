@@ -106,6 +106,20 @@ fn servos_that_are_late_fail_their_test_where_it_has_an_end() {
     assert_eq!(test(&flight), ServoTest::Passed);
 }
 
+/// The time that a deck has missed counts for the test, whichever way it ends.
+#[test]
+fn the_test_of_the_servos_ends_over_a_gap_in_time() {
+    let mut flight = powered_anew(FIRST);
+    flight.step_after(FIRST.alerts.test.runs);
+    assert_eq!(test(&flight), ServoTest::Passed);
+
+    let of = strict();
+    let mut flight = powered_anew(of);
+    flight.inputs.servos = given::servos(false);
+    flight.step_after(of.alerts.test.fails_after.unwrap());
+    assert_eq!(test(&flight), ServoTest::Failed);
+}
+
 /// 190-02177-03_b, section 7.6: nobody presses the disconnect button during the test, and only new
 /// power for the servos begins another one.
 #[test]
