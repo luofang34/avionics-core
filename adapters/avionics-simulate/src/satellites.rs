@@ -13,7 +13,7 @@ use sim_gnss::{SatelliteInView, Stage};
 use crate::ranges::{bearing_deg, within};
 use crate::{Ranges, instant};
 
-const M_PER_FOOT: f64 = 0.304_8;
+pub(crate) const M_PER_FOOT: f64 = 0.304_8;
 const M_S_PER_KNOT: f64 = 1_852.0 / 3_600.0;
 /// Slower than this, metres a second, the errors of the receiver make the track. Basis:
 /// assumed.
@@ -81,6 +81,11 @@ pub(crate) fn utc(number: u8, fix: &SatelliteFix) -> Message<Utc> {
 /// What receiver `number` says `at` of a satellite `in_view`. The simulator gives no instant
 /// with it: the receiver has it so at the step at which it is asked.
 pub(crate) fn satellite(at: Time, number: u8, in_view: &SatelliteInView) -> Message<Satellite> {
+    Message::measured(at, UnitKind::SatelliteReceiver, number, toward(in_view))
+}
+
+/// The same without who says it and when.
+pub(crate) fn toward(in_view: &SatelliteInView) -> Satellite {
     let (sin, cos) = in_view.azimuth_rad.sin_cos();
     let signal = in_view.cn0_db_hz.map_or(Reading::no_data(), |strength| {
         within(strength, 0.0, STRONGEST_DB_HZ)
@@ -92,13 +97,12 @@ pub(crate) fn satellite(at: Time, number: u8, in_view: &SatelliteInView) -> Mess
         Stage::Used => Reception::Used,
         Stage::Excluded => Reception::Excluded,
     };
-    let satellite = Satellite {
+    Satellite {
         satellite: in_view.prn,
         elevation: within(in_view.elevation_rad.to_degrees(), -90.0, 90.0),
         azimuth: within(bearing_deg(cos, sin), 0.0, 360.0),
         signal,
         reception: Reading::told(reception),
         is_corrected: Reading::told(in_view.corrected),
-    };
-    Message::measured(at, UnitKind::SatelliteReceiver, number, satellite)
+    }
 }

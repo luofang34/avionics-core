@@ -26,6 +26,8 @@
 //! same for the buttons and the trim switch of the yoke, and says as a message what is held there. A
 //! [`FittedLamp`] is a lamp of the deck there.
 //!
+//! [`outlook()`] answers what the satellites will give at another place and time.
+//!
 //! What an autopilot asks of its servos goes the other way, with [`servo_demand`].
 //!
 //! [`ElectricSignals`] finds the voltages by which an aircraft tells of its buses and of the dimmed lines
@@ -59,6 +61,7 @@ mod equipment;
 mod flight;
 mod hands;
 mod lamps;
+mod outlook;
 mod powerplant;
 mod radios;
 mod ranges;
@@ -77,6 +80,7 @@ pub use demand::servo_demand;
 pub use electrics::{ElectricSignals, Electrics};
 pub use hands::{Fitted, Hands};
 pub use lamps::FittedLamp;
+pub use outlook::{NoOutlook, outlook};
 pub use powerplant::{EngineSensors, Powerplant};
 pub use radios::{NotSet, Receivers};
 pub use ranges::Ranges;

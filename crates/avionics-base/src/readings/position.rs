@@ -16,9 +16,11 @@ pub struct Position {
     pub height_above_sea: Reading<Feet>,
     /// Vertical speed, up.
     pub vertical_speed: Reading<FeetPerMinute>,
-    /// How far off the place may be over the ground, as the receiver reckons.
+    /// How far off the place may be over the ground, as the receiver reckons: at most so far in 95 %
+    /// of cases. Another measure of a receiver does not belong here.
     pub accuracy: Reading<Feet>,
-    /// How far off the height may be, as the receiver reckons. There is no data without a height.
+    /// How far off the height may be, in the same measure as [`accuracy`](Self::accuracy). There is
+    /// no data without a height.
     pub height_accuracy: Reading<Feet>,
     /// Corrections for the area are in use.
     pub is_corrected: Reading<bool>,
