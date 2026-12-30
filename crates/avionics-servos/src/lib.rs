@@ -18,10 +18,12 @@
 #[cfg(test)]
 extern crate std;
 
+mod gains;
 mod law;
 mod protection;
 #[cfg(test)]
 mod tests;
 
-pub use law::{Controls, Gains, Seen, Servos};
+pub use gains::{CheckedGains, Gains};
+pub use law::{Controls, Seen, Servos};
 pub use protection::Protection;

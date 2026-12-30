@@ -6,6 +6,8 @@ use avionics_afcs::demand::{ServoDemand, TrimDemand};
 use avionics_base::readings::{AirData, Airframe, Attitude, Message, TrimWay, Yoke};
 use avionics_base::time::Time;
 
+use crate::gains::{CheckedGains, Gains};
+
 /// What the servos go by. The deck has chosen among units that measure the same, as it has for the
 /// autopilot.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,37 +35,6 @@ pub struct Controls {
     pub trim: f64,
 }
 
-/// How strongly the servos work. All of it belongs to the aircraft.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Gains {
-    /// The airspeed they are for, knots: the controls work with the square of the speed.
-    pub at_kt: f64,
-    /// Rate of roll per degree off the bank asked for, and the fastest, degrees per second.
-    pub roll_rate: [f64; 2],
-    /// The same in pitch.
-    pub pitch_rate: [f64; 2],
-    /// Share of the ailerons' travel for each degree per second off that rate, and for each
-    /// degree that adds up to.
-    pub roll: [f64; 2],
-    /// The same for the elevator.
-    pub pitch: [f64; 2],
-    /// The most the servos hold of either control.
-    pub most: f64,
-    /// The most that the strongest push of the envelope protection has of either control. A weaker
-    /// one has less.
-    pub greatest_push: f64,
-    /// What the elevator holds on average starts the trim motor above the first share and
-    /// stops it below the second.
-    pub trim_between: [f64; 2],
-    /// The speed of the trim motor while it goes by the elevator, full travels per second.
-    pub trim_per_s: f64,
-    /// Its fastest speed while the crew holds the switch.
-    pub switch_per_s: f64,
-}
-
-/// The trim motor goes by what the elevator holds on average over this long, seconds.
-const EFFORT_OVER_S: f64 = 1.5;
-
 /// The bank and the pitch in a step of the servos.
 pub(crate) struct Step {
     pub(crate) is: [f64; 2],
@@ -88,10 +59,11 @@ impl Step {
         let airspeed = air.and_then(|air| air.airspeed.valid());
         let ias_kt = airspeed.map_or(gains.at_kt, |airspeed| airspeed.0);
         let slower = gains.at_kt / ias_kt.max(1.0);
+        let [least, most] = gains.by_speed;
         Some(Self {
             is,
             before: before.unwrap_or(is),
-            share: (slower * slower).clamp(0.4, 2.5),
+            share: (slower * slower).clamp(least, most),
             dt_s,
         })
     }
@@ -126,7 +98,7 @@ impl Step {
 /// The pitch and roll servos and the motor of the pitch trim.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Servos {
-    gains: Gains,
+    gains: CheckedGains,
     /// What the servos hold of the ailerons and the elevator, while they are engaged.
     held: Option<[f64; 2]>,
     /// The bank and the pitch a step ago.
@@ -138,7 +110,7 @@ pub struct Servos {
 impl Servos {
     /// Servos that hold nothing yet.
     #[must_use]
-    pub const fn new(gains: Gains) -> Self {
+    pub const fn new(gains: CheckedGains) -> Self {
         Self {
             gains,
             held: None,
@@ -161,9 +133,9 @@ impl Servos {
         (seen, controls): (&Seen, Controls),
         dt_s: f64,
     ) -> Option<Controls> {
-        let gains = self.gains;
+        let gains = *self.gains.get();
         if !asked.power || yoke.disconnect.known() == Some(true) {
-            *self = Self::new(gains);
+            *self = Self::new(self.gains);
             return None;
         }
         let mut moved = controls;
@@ -182,7 +154,7 @@ impl Servos {
         let before = self.held.map(|_| self.before);
         let step = Step::of(seen, before, &gains, dt_s);
         let Some((step, follow)) = step.zip(asked.follow) else {
-            *self = Self::new(gains);
+            *self = Self::new(self.gains);
             return switched.map(|_| moved);
         };
         let mut held = self.held.unwrap_or([controls.roll, controls.pitch]);
@@ -197,12 +169,13 @@ impl Servos {
     /// Runs the trim motor until the elevator servo holds nothing. While it must not run by itself
     /// that servo goes on holding, and what it holds is still told.
     fn trim(&mut self, moved: Controls, is_automatic: bool, dt_s: f64) -> f64 {
-        self.effort += (moved.pitch - self.effort) * (dt_s / EFFORT_OVER_S).min(1.0);
-        let [from, until] = self.gains.trim_between;
+        let gains = self.gains.get();
+        self.effort += (moved.pitch - self.effort) * (dt_s / gains.steady_over_s).min(1.0);
+        let [from, until] = gains.trim_between;
         let bears = if self.trimming { until } else { from };
         self.trimming = is_automatic && self.effort.abs() > bears;
         let run = if self.trimming {
-            self.effort.signum() * self.gains.trim_per_s * dt_s
+            self.effort.signum() * gains.trim_per_s * dt_s
         } else {
             0.0
         };
@@ -213,6 +186,6 @@ impl Servos {
     /// positive.
     #[must_use]
     pub fn pitch_effort(&self) -> f64 {
-        self.effort / self.gains.most
+        self.effort / self.gains.get().most
     }
 }

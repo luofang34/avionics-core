@@ -3,13 +3,15 @@
 //! What the servos do whichever simulator they are in. How they fly an aircraft is tested where
 //! there is one.
 
+mod gains;
+
 use avionics_afcs::demand::{Commands, EnvelopePush, Push, ServoDemand, TrimDemand};
 use avionics_base::readings::{
     Airframe, Attitude, Degrees, Message, Range, Reading, TrimWay, UnitKind, Yoke,
 };
 use avionics_base::time::Time;
 
-use crate::{Controls, Gains, Protection, Seen, Servos};
+use crate::{CheckedGains, Controls, Gains, Protection, Seen, Servos};
 
 const NOW: Time = Time::from_micros(5_000_000);
 const NO_HANDS: Yoke = Yoke {
@@ -22,16 +24,22 @@ const NO_HANDS: Yoke = Yoke {
 /// Those of no aircraft there is. Its full aileron would roll it some 60 degrees a second.
 const GAINS: Gains = Gains {
     at_kt: 100.0,
+    by_speed: [0.4, 2.5],
     roll_rate: [1.2, 12.0],
     pitch_rate: [0.8, 4.0],
     roll: [0.02, 0.012],
     pitch: [0.03, 0.04],
     most: 0.6,
     greatest_push: 0.45,
+    steady_over_s: 1.5,
     trim_between: [0.06, 0.015],
     trim_per_s: 0.03,
     switch_per_s: 0.06,
 };
+
+fn gains() -> CheckedGains {
+    GAINS.checked().unwrap()
+}
 
 fn degrees(value: f64) -> Reading<Degrees> {
     Reading::measured(value, Range::new(-180.0, 180.0).unwrap())
@@ -104,7 +112,7 @@ fn bank(toward_deg: f64, strength: f64) -> EnvelopePush {
 
 #[test]
 fn right_and_nose_up_are_positive() {
-    let mut servos = Servos::new(GAINS);
+    let mut servos = Servos::new(gains());
     let at = (&level(), Controls::default());
     let moved = servos
         .drive(&asked(10.0, 5.0), &NO_HANDS, at, 0.02)
@@ -116,7 +124,7 @@ fn right_and_nose_up_are_positive() {
         (TrimWay::NoseUp, 0.5, 0.015),
     ] {
         let asked = by_hand(way, rate);
-        let trimmed = Servos::new(GAINS).drive(&asked, &NO_HANDS, at, 0.5);
+        let trimmed = Servos::new(gains()).drive(&asked, &NO_HANDS, at, 0.5);
         let trimmed = trimmed.unwrap();
         assert!((trimmed.trim - expected).abs() < 1e-12, "{trimmed:?}");
         assert_eq!([trimmed.roll, trimmed.pitch], [0.0; 2]);
@@ -132,7 +140,8 @@ fn the_gains_given_are_those_it_works_with() {
     };
     let at = (&level(), Controls::default());
     let put = |roll_deg| {
-        let moved = Servos::new(weak).drive(&asked(roll_deg, 0.0), &NO_HANDS, at, 0.02);
+        let moved =
+            Servos::new(weak.checked().unwrap()).drive(&asked(roll_deg, 0.0), &NO_HANDS, at, 0.02);
         moved.unwrap().roll
     };
     assert!((put(2.0) - 0.024).abs() < 1e-12);
@@ -141,7 +150,7 @@ fn the_gains_given_are_those_it_works_with() {
 
 #[test]
 fn without_an_attitude_the_pilot_has_the_controls() {
-    let mut servos = Servos::new(GAINS);
+    let mut servos = Servos::new(gains());
     let blind = (&blind(), Controls::default());
     let moved = servos.drive(&asked(10.0, 5.0), &NO_HANDS, blind, 0.02);
     assert_eq!(moved, None);
@@ -155,24 +164,24 @@ fn nobody_is_moved_without_power_or_while_the_button_is_held() {
     };
     let at = (&level(), Controls::default());
     for asked in [asked(10.0, 5.0), by_hand(TrimWay::NoseUp, 1.0)] {
-        let mut servos = Servos::new(GAINS);
+        let mut servos = Servos::new(gains());
         assert!(servos.drive(&asked, &NO_HANDS, at, 0.02).is_some());
         assert_eq!(servos.drive(&asked, &held, at, 0.02), None);
-        assert_eq!(servos, Servos::new(GAINS), "they hold nothing any more");
+        assert_eq!(servos, Servos::new(gains()), "they hold nothing any more");
         assert!(servos.drive(&asked, &NO_HANDS, at, 0.02).is_some());
         let without = ServoDemand {
             power: false,
             ..asked
         };
         assert_eq!(servos.drive(&without, &NO_HANDS, at, 0.02), None);
-        assert_eq!(servos, Servos::new(GAINS));
+        assert_eq!(servos, Servos::new(gains()));
     }
 }
 
 #[test]
 fn protection_takes_its_share_of_a_control_and_no_more() {
     let banked = lies(60.0, 3.0);
-    let mut protection = Protection::new(GAINS);
+    let mut protection = Protection::new(gains());
     let mut after = |strength, seconds: f64| {
         let mut adds = [0.0; 2];
         for _ in 0..(seconds / 0.02) as usize {
@@ -212,7 +221,7 @@ fn nothing_is_pushed_on_the_ground() {
         airframe,
         ..level()
     };
-    let mut protection = Protection::new(GAINS);
+    let mut protection = Protection::new(gains());
     assert_eq!(protection.push(&asked, &on(stands(true)), 0.02), None);
     for flies in [stands(false), None] {
         let [aileron, elevator] = protection.push(&asked, &on(flies), 0.02).unwrap();
@@ -225,7 +234,7 @@ fn nothing_is_pushed_on_the_ground() {
 /// A bank that is pushed back comes ever nearer to where the push ends, with less and less of it.
 #[test]
 fn a_push_that_nobody_feels_is_none() {
-    let mut protection = Protection::new(GAINS);
+    let mut protection = Protection::new(gains());
     let mut push = |strength| protection.push(&bank(-40.0, strength), &level(), 0.02);
     assert!(push(0.01).is_some());
     assert_eq!(push(0.001), None);
@@ -235,7 +244,7 @@ fn a_push_that_nobody_feels_is_none() {
 /// The strength of a push has one meaning, whichever servos push.
 #[test]
 fn a_push_of_no_strength_there_is_moves_nothing() {
-    let mut protection = Protection::new(GAINS);
+    let mut protection = Protection::new(gains());
     let mut push = |strength| protection.push(&bank(-40.0, strength), &level(), 0.02);
     for odd in [0.0, -1.0, f64::NAN, f64::NEG_INFINITY] {
         assert_eq!(push(odd), None, "{odd}");
@@ -250,7 +259,7 @@ fn the_aircraft_says_how_much_the_strongest_push_takes() {
         greatest_push: 0.1,
         ..GAINS
     };
-    let mut protection = Protection::new(gains);
+    let mut protection = Protection::new(gains.checked().unwrap());
     for _ in 0..2 {
         let push = bank(-40.0, 1.0);
         let adds = (0..500).map(|_| protection.push(&push, &level(), 0.02).unwrap());
@@ -277,7 +286,7 @@ fn the_motor_stands_still_while_it_must_not_run_by_itself() {
         trim: TrimDemand::Off,
         ..runs
     };
-    let mut servos = Servos::new(GAINS);
+    let mut servos = Servos::new(gains());
     let mut controls = Controls::default();
     flown(&mut servos, &stands, &mut controls, 10.0);
     assert_eq!(controls.trim, 0.0);
@@ -305,7 +314,7 @@ fn the_switch_runs_the_motor_with_the_autopilot_and_without() {
                 ..ServoDemand::default()
             };
             let mut controls = Controls::default();
-            flown(&mut Servos::new(GAINS), &asked, &mut controls, 1.0);
+            flown(&mut Servos::new(gains()), &asked, &mut controls, 1.0);
             let off = controls.trim - wanted;
             assert!(off.abs() < 1e-9, "{follow:?} {trim:?}: {controls:?}");
         }

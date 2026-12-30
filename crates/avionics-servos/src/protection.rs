@@ -4,7 +4,8 @@
 
 use avionics_afcs::demand::{EnvelopePush, Push};
 
-use crate::law::{Gains, Seen, Step};
+use crate::gains::CheckedGains;
+use crate::law::{Seen, Step};
 
 /// A smaller share of a control than this nobody feels. The autopilot ends a push only inside the
 /// limit, which a bank that its weakest push brings there comes ever nearer to and may never
@@ -15,7 +16,7 @@ const LEAST: f64 = 0.001;
 /// each control that grows with how far the limit is exceeded, and the hand keeps the rest.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Protection {
-    gains: Gains,
+    gains: CheckedGains,
     /// The bank and the pitch a step ago, while they push.
     before: Option<[f64; 2]>,
     /// What has added up with time.
@@ -25,7 +26,7 @@ pub struct Protection {
 impl Protection {
     /// Servos that do not push yet.
     #[must_use]
-    pub const fn new(gains: Gains) -> Self {
+    pub const fn new(gains: CheckedGains) -> Self {
         Self {
             gains,
             before: None,
@@ -38,9 +39,10 @@ impl Protection {
     /// no push that could be felt, and never on the ground: where the ground is lower in the
     /// database than it is, an aircraft that is parked is taken for one that flies too slowly.
     pub fn push(&mut self, asked: &EnvelopePush, seen: &Seen, dt_s: f64) -> Option<[f64; 2]> {
-        let step = Step::of(seen, self.before, &self.gains, dt_s);
+        let gains = *self.gains.get();
+        let step = Step::of(seen, self.before, &gains, dt_s);
         let asked = [asked.roll, asked.pitch];
-        let share = |push: Push| push.share_of(self.gains.greatest_push);
+        let share = |push: Push| push.share_of(gains.greatest_push);
         let most = asked.map(|push| push.and_then(share).unwrap_or(0.0));
         let is_felt = most.iter().any(|share| *share >= LEAST);
         let wheels = seen.airframe.map(|airframe| airframe.read_at(seen.now));
@@ -53,6 +55,6 @@ impl Protection {
         let [is_roll, is_pitch] = step.is;
         let to = [roll.unwrap_or(is_roll), pitch.unwrap_or(is_pitch)];
         self.before = Some(step.is);
-        Some(step.toward(to, &self.gains, &mut self.held, most))
+        Some(step.toward(to, &gains, &mut self.held, most))
     }
 }
