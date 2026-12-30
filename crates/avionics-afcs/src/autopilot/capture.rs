@@ -12,7 +12,7 @@ use super::laws::{AirState, BANK_PER_DEG, ROLL_RATE_DPS, SLOWEST_KT, State};
 use super::reversion::course_of;
 use super::{Autopilot, Situation};
 use crate::inputs::Guide;
-use crate::installation::TurnBank;
+use crate::installation::{CourseCapture, TurnBank};
 use crate::modes::{FRONT_COURSE_WITHIN_DEG, HOLDS_WITHIN_FT, Lateral, Vertical};
 
 /// Half of full scale: one dot.
@@ -58,12 +58,15 @@ impl Autopilot {
         (given && guidance.has_glidepath()).then_some((Lateral::Gps, Vertical::Glidepath))
     }
 
-    /// Captures the armed lateral mode when its course is near: within a dot, or where the
-    /// turn onto it has to begin.
+    /// Captures the armed lateral mode when its course is near: within a dot, or where the turn
+    /// onto it has to begin, if the installation has it captured there.
     pub(super) fn capture_lateral(&mut self, situation: &Situation<'_>, state: &State) {
         let Some(armed) = self.lateral_armed else {
             return;
         };
+        if self.waits_for_arc(armed, situation) {
+            return;
+        }
         let Some(shown) = situation.course else {
             return;
         };
@@ -71,22 +74,14 @@ impl Autopilot {
             return;
         }
         let mode = match (armed, shown.guide) {
-            (Lateral::Gps, Guide::Gps) | (Lateral::Vor, Guide::Vor) => armed,
+            (Lateral::Gps, Guide::Gps) | (Lateral::Vor | Lateral::VorApproach, Guide::Vor) => armed,
             (Lateral::Localizer | Lateral::BackCourse, Guide::Localizer) => {
-                let Some(course) = localizer_course(state, shown.course_deg) else {
-                    return;
-                };
-                // With a glide slope armed only the front course can be meant.
-                if self.path_armed == Some(Vertical::Glideslope) {
-                    self.lateral_armed = Some(Lateral::Localizer);
-                    if course == Lateral::BackCourse {
-                        return;
-                    }
-                } else {
-                    // The side that is flown already has nothing left to wait for.
-                    self.lateral_armed = (course != self.lateral).then_some(course);
+                let ahead = localizer_course(state, shown.course_deg);
+                let by_key = situation.of.fitted.back_course_key;
+                match self.localizer_to_capture(armed, ahead, by_key) {
+                    Some(course) => course,
+                    None => return,
                 }
-                course
             }
             _ => return,
         };
@@ -97,13 +92,39 @@ impl Autopilot {
             Lateral::BackCourse => shown.course_deg + 180.0,
             _ => shown.course_deg,
         };
+        let is_ahead = situation.of.rules.course_capture == CourseCapture::Ahead;
         let turn = situation.of.banks.onto_course;
         let turn_room = shown
             .beside_nm
+            .filter(|_| is_ahead)
             .is_some_and(|beside| beside.abs() < turn_width_nm(state, course_deg, turn));
         if within_a_dot(situation) || turn_room {
             self.capture_as_lateral(mode);
         }
+    }
+
+    /// The course of the localizer to capture, where `armed` waits for it and the heading leads onto
+    /// the course `ahead`. None while it has to wait. `by_key` says that the back course has a key
+    /// of its own, so that what is armed is what is meant. Otherwise the heading tells it.
+    fn localizer_to_capture(
+        &mut self,
+        armed: Lateral,
+        ahead: Option<Lateral>,
+        by_key: bool,
+    ) -> Option<Lateral> {
+        if by_key {
+            let leads = armed == Lateral::BackCourse || ahead == Some(armed);
+            return leads.then_some(armed);
+        }
+        let course = ahead?;
+        // With a glide slope armed only the front course can be meant.
+        if self.path_armed == Some(Vertical::Glideslope) {
+            self.lateral_armed = Some(Lateral::Localizer);
+            return (course != Lateral::BackCourse).then_some(course);
+        }
+        // The side that is flown already has nothing left to wait for.
+        self.lateral_armed = (course != self.lateral).then_some(course);
+        Some(course)
     }
 
     /// Captures the armed glide slope, glidepath or descent when it is reached. The path of

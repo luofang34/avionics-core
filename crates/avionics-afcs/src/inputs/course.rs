@@ -37,8 +37,8 @@ pub struct Course {
     /// flies: on the back course of a localizer it is the left hand of the pilot.
     ///
     /// None while nothing is received and while the plan has no line here. Without it a mode that
-    /// follows a receiver is lost. [`Lateral::Vor`] is armed again and waits for its station. A
-    /// localizer that is only armed is lost too, unless it still
+    /// follows a receiver is lost. [`Lateral::Vor`] and [`Lateral::VorApproach`] are armed again and
+    /// wait for their station. A localizer that is only armed is lost too, unless it still
     /// [lies ahead](super::Plan::is_localizer_ahead).
     pub needle: Option<f64>,
     /// How far the aircraft is to the right of the course, as seen along

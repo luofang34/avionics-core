@@ -5,11 +5,10 @@
 use avionics_base::step::Timer;
 use libm::round;
 
-use super::capture::within_a_dot;
 use super::laws::State;
 use super::modes::{ArmedDescent, held_bank, moved};
 use super::{Autopilot, Disconnect, Situation, Test};
-use crate::inputs::{Controller, Guide};
+use crate::inputs::Controller;
 use crate::installation::{AirspeedOnGround, Fitted, Range};
 use crate::keys::{Key, Refusal};
 use crate::modes::{Lateral, Vertical};
@@ -79,6 +78,7 @@ impl Autopilot {
         if !key.is_fitted(&situation.of.fitted, situation.on_ground) {
             return Err(Refusal::NotFitted);
         }
+        let was = self.lateral;
         match key {
             Key::Autopilot if self.engaged => self.disengage(),
             Key::Autopilot => self.engage(situation, &state)?,
@@ -91,7 +91,8 @@ impl Autopilot {
             Key::TakeoffGoAround => self.takeoff_go_around(situation, &state),
             Key::Heading => self.toggle_lateral(Lateral::Heading, situation, &state)?,
             Key::Track => self.toggle_lateral(Lateral::Track, situation, &state)?,
-            Key::Navigation | Key::BackCourse => self.navigate(situation, &state)?,
+            Key::Navigation => self.navigate(situation, &state)?,
+            Key::BackCourse => self.fly_back_course(situation, &state)?,
             Key::Approach => self.approach(situation, &state)?,
             Key::Altitude => self.toggle_vertical(Vertical::Altitude, &state),
             Key::VerticalSpeed => self.toggle_vertical(Vertical::VerticalSpeed, &state),
@@ -110,17 +111,11 @@ impl Autopilot {
             Key::Bank(clicks) => self.turn_bank(clicks)?,
             Key::Protection(_) | Key::Disconnect | Key::Acknowledge | Key::Silence => {}
         }
+        self.leave_arc(was, situation);
         self.end_go_around(situation, &state);
         self.arm_altitude(situation, &state);
         self.forget_approach_left();
         Ok(())
-    }
-
-    /// The course that the approach key has chosen is that key's only as long as it is flown or
-    /// armed.
-    pub(super) fn forget_approach_left(&mut self) {
-        let on = |course: &Lateral| self.lateral == *course || self.lateral_armed == Some(*course);
-        self.approach_course = self.approach_course.filter(on);
     }
 
     pub(super) fn engage(
@@ -235,134 +230,6 @@ impl Autopilot {
             mode
         };
         self.select_vertical(chosen, state);
-    }
-
-    /// Leaves the paths whose course the crew has just given up. The pitch is held then; it
-    /// flashes, as nobody asked for it.
-    fn leave_paths(&mut self, situation: &Situation<'_>, state: &State) {
-        if !self.on_its_course(situation) {
-            self.select_vertical(Vertical::Pitch, state);
-            self.flashing.vertical = Some(Timer::new());
-        }
-        self.drop_stray(situation);
-    }
-
-    /// Gives up the glide slope or glidepath of the approach, flown or armed.
-    fn leave_approach_path(&mut self, state: &State) {
-        self.path_armed = None;
-        if self.vertical.is_approach_path() {
-            self.select_vertical(Vertical::Pitch, state);
-        }
-    }
-
-    fn navigate(&mut self, situation: &Situation<'_>, state: &State) -> Result<(), Refusal> {
-        // The first press gives up the path of the approach and keeps its course.
-        if self.on_approach_path() {
-            self.leave_approach_path(state);
-            return Ok(());
-        }
-        // The next one takes off the course: first the one armed, then the one flown.
-        if self.lateral_armed.take().is_none() {
-            if self.lateral.navigates() {
-                self.select_lateral(Lateral::Roll, state);
-            } else {
-                return self.arm_course(situation, state);
-            }
-        }
-        self.leave_paths(situation, state);
-        Ok(())
-    }
-
-    /// Arms the course of the selected source, or flies it where it is near.
-    fn arm_course(&mut self, situation: &Situation<'_>, state: &State) -> Result<(), Refusal> {
-        if situation.guide() != Some(Guide::Gps) {
-            situation.may_receive()?;
-        }
-        let mode = Self::lateral_for_source(situation, state).ok_or(Refusal::NoGuidance)?;
-        self.turn_on(state);
-        self.flashing.lost_lateral = None;
-        self.lateral_armed = Some(mode);
-        self.approach_course = None;
-        self.capture_at_key(situation, state);
-        Ok(())
-    }
-
-    /// Flies the course just armed where it is less than a dot away.
-    fn capture_at_key(&mut self, situation: &Situation<'_>, state: &State) {
-        if within_a_dot(situation) {
-            self.capture_lateral(situation, state);
-            self.flashing.lateral = None;
-        }
-    }
-
-    fn approach(&mut self, situation: &Situation<'_>, state: &State) -> Result<(), Refusal> {
-        if self.on_approach_path() {
-            // The course flown until the localizer is met is not part of the approach.
-            let on_the_way = self.lateral_armed == Some(Lateral::Localizer);
-            self.lateral_armed = None;
-            self.leave_approach_path(state);
-            if self.lateral.navigates() && !on_the_way {
-                self.select_lateral(Lateral::Roll, state);
-            }
-            self.leave_paths(situation, state);
-            return Ok(());
-        }
-        let Some((lateral, path)) = Self::approach_path(situation) else {
-            return self.approach_by_course(situation, state);
-        };
-        if !situation.is_guided() {
-            return Err(Refusal::NoGuidance);
-        }
-        if lateral == Lateral::Localizer {
-            situation.may_receive()?;
-        } else if state.ground_speed_kt.is_none() {
-            return Err(Refusal::NoPosition);
-        }
-        if state.air.is_none() {
-            return Err(Refusal::NoAirData);
-        }
-        self.flashing.lost_lateral = None;
-        self.flashing.lost_vertical = None;
-        self.turn_on(state);
-        self.approach_course = None;
-        // Armed first: the path tells which way its localizer is meant.
-        self.path_armed = Some(path);
-        if self.lateral != lateral {
-            self.lateral_armed = Some(lateral);
-            self.capture_at_key(situation, state);
-        }
-        // The localizer may have been captured at once, and no descent goes along it.
-        self.leave_paths(situation, state);
-        Ok(())
-    }
-
-    /// Flies an approach without a path by its course, and leaves it at the next press. A course
-    /// that another key has chosen is flown already, and stays.
-    fn approach_by_course(
-        &mut self,
-        situation: &Situation<'_>,
-        state: &State,
-    ) -> Result<(), Refusal> {
-        if let Some(course) = self.approach_course.take() {
-            if self.lateral_armed == Some(course) {
-                self.lateral_armed = None;
-            } else {
-                self.select_lateral(Lateral::Roll, state);
-            }
-            self.leave_paths(situation, state);
-            return Ok(());
-        }
-        if self.lateral.navigates() || self.lateral_armed.is_some() {
-            return Err(Refusal::NoPath);
-        }
-        self.arm_course(situation, state)?;
-        self.approach_course = self.lateral_armed.or(Some(self.lateral));
-        Ok(())
-    }
-
-    /// The glide slope or glidepath of an approach is being flown or waited for.
-    const fn on_approach_path(&self) -> bool {
-        self.path_armed.is_some() || self.vertical.is_approach_path()
     }
 
     fn takeoff_go_around(&mut self, situation: &Situation<'_>, state: &State) {

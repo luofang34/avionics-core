@@ -24,25 +24,9 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// The back course by a key of its own ([`back_course_key`](super::Fitted::back_course_key)).
-    BackCourseKey,
-    /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
-    VorApproach,
-    /// A course that is captured near it only
-    /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
-    CourseNearOnly,
     /// A radial that is not armed again when its signal is lost
     /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
     RadialEndsWithSignal,
-    /// An approach that ends when the controller leads to the final course
-    /// ([`approach_ends_with_vectors`](super::Rules::approach_ends_with_vectors)).
-    ApproachEndsWithVectors,
-    /// An arc that is flown to its end before a course is captured
-    /// ([`is_flown_out`](super::ArcRules::is_flown_out)).
-    ArcFlownOut,
-    /// An arc that is not taken up again once the crew has left it
-    /// ([`ends_when_left`](super::ArcRules::ends_when_left)).
-    ArcOnceLeft,
     /// One of the [rules for a descent](super::DescentRules) of the plan.
     Descent(MissingDescentRule),
     /// An airspeed that never leads away from the selected altitude

@@ -115,10 +115,10 @@ pub struct Rules {
     /// armed again, for the station can come back. Where
     /// [another one is tuned](crate::keys::Event::StationTuned) it is armed again either way.
     pub radial_ends_with_signal: bool,
-    /// What the approach key has chosen gives way to
+    /// What the approach key has chosen, and what is flown, gives way to
     /// [`Lateral::Roll`](crate::modes::Lateral::Roll) with the wings level when the crew chooses
-    /// [`Event::VectorsToFinal`](crate::keys::Event::VectorsToFinal). Otherwise nothing follows
-    /// from that.
+    /// [`Event::VectorsToFinal`](crate::keys::Event::VectorsToFinal). What is only armed goes on
+    /// waiting. Otherwise nothing follows from that event.
     pub approach_ends_with_vectors: bool,
     /// An arc of the plan.
     pub arc: ArcRules,
@@ -213,23 +213,13 @@ impl Rules {
         ]
     }
 
-    pub(super) fn missing(&self) -> [Asked; 12] {
+    pub(super) fn missing(&self) -> [Asked; 8] {
         let descent = self.descent;
         [
-            (
-                self.course_capture == CourseCapture::Near,
-                MissingRule::CourseNearOnly,
-            ),
             (
                 self.radial_ends_with_signal,
                 MissingRule::RadialEndsWithSignal,
             ),
-            (
-                self.approach_ends_with_vectors,
-                MissingRule::ApproachEndsWithVectors,
-            ),
-            (self.arc.is_flown_out, MissingRule::ArcFlownOut),
-            (self.arc.ends_when_left, MissingRule::ArcOnceLeft),
             (
                 descent.met_again.after.is_some(),
                 MissingRule::Descent(MissingDescentRule::AfterTime),

@@ -56,7 +56,8 @@ impl Autopilot {
             Event::SourceChosen { from_plan } => self.source_chosen(from_plan, &situation),
             Event::StationTuned => self.station_tuned(&situation),
             Event::Glide(glide) if situation.of.fitted.glide => self.glide(glide, &situation),
-            Event::Glide(_) | Event::VectorsToFinal => {}
+            Event::VectorsToFinal => self.vectors_begin(&situation),
+            Event::Glide(_) => {}
         }
         if let Some(state) = situation.state() {
             self.end_go_around(&situation, &state);

@@ -23,6 +23,7 @@ const ROLL_DPS: f64 = 20.0;
 /// An aircraft that turns steeply toward a heading and onto a course, and banks little along one.
 fn steep() -> Installation {
     let mut of = FIRST;
+    of.fitted.vor_approach = true;
     of.banks.to_heading = TurnBank::Most(STEEP_DEG);
     of.banks.onto_course = TurnBank::Most(STEEP_DEG);
     of.banks.along_course = TurnBank::Most(SHALLOW_DEG);
@@ -38,6 +39,14 @@ struct Line {
     through: [f64; 2],
     /// Full scale of the needle, nautical miles.
     full_nm: f64,
+}
+
+/// The key for the course of a line.
+const fn key_of(lateral: Lateral) -> Key {
+    match lateral {
+        Lateral::VorApproach => Key::Approach,
+        _ => Key::Navigation,
+    }
 }
 
 /// An aircraft in still air that banks as the director asks.
@@ -61,7 +70,7 @@ impl Line {
     /// What is read `beside_nm` to the right of it.
     fn read(&self, beside_nm: f64) -> Inputs {
         let mut inputs = match self.lateral {
-            Lateral::Vor => given::on_radial(),
+            Lateral::Vor | Lateral::VorApproach => given::on_radial(),
             Lateral::Localizer | Lateral::BackCourse => given::by_localizer(0.0, 0.6),
             _ => given::along_plan(0.0),
         };
@@ -145,10 +154,11 @@ fn is_near(is_deg: f64, wanted_deg: f64) -> bool {
 }
 
 /// Lines to the east, two and a half miles ahead of the aircraft, for each mode that follows one.
-fn lines() -> [Line; 4] {
+fn lines() -> [Line; 5] {
     let modes = [
         Lateral::Gps,
         Lateral::Vor,
+        Lateral::VorApproach,
         Lateral::Localizer,
         Lateral::BackCourse,
     ];
@@ -172,7 +182,7 @@ fn a_course_is_turned_onto_steeply_and_followed_with_little_bank() {
     for line in lines() {
         let told = line.lateral;
         let mut flown = Flown::toward(line, steep());
-        flown.flight.press(Key::Navigation).unwrap();
+        flown.flight.press(key_of(told)).unwrap();
         assert!(is_near(flown.steepest_deg(240), STEEP_DEG), "{told:?}");
         assert!(flown.is_on(), "{told:?}: {} nm", flown.beside_nm());
         flown.at[1] -= 0.8;
@@ -196,7 +206,7 @@ fn the_turn_is_not_over_before_it_has_begun() {
         flown.true_deg = line.true_deg - 45.0;
         flown.at = [0.0, 0.5];
         flown.go_on();
-        flown.flight.press(Key::Navigation).unwrap();
+        flown.flight.press(key_of(line.lateral)).unwrap();
         let steepest_deg = flown.steepest_deg(240);
         assert!(steepest_deg > SHALLOW_DEG, "{steepest_deg}");
         assert!(flown.is_on(), "{:?}", line.lateral);
@@ -224,6 +234,34 @@ fn the_turn_onto_a_course_begins_where_its_bank_needs_it() {
         assert!(flown.is_on(), "{bank_deg}: {} nm", flown.beside_nm());
         assert!(across_nm < 0.05, "{bank_deg}: {across_nm} nm");
     }
+}
+
+/// 190-02177-03_b, section 7.4: a radial is followed with more sensitivity on an approach. So an
+/// aircraft beside it comes back sooner, and does not swing across.
+#[test]
+fn a_radial_is_followed_more_closely_on_an_approach() {
+    let [slow, quick] = [Lateral::Vor, Lateral::VorApproach].map(|lateral| {
+        let line = Line {
+            lateral,
+            ..lines()[1]
+        };
+        let mut flown = Flown::toward(line, steep());
+        flown.flight.press(key_of(lateral)).unwrap();
+        flown.steepest_deg(240);
+        assert!(flown.is_on(), "{lateral:?}: {} nm", flown.beside_nm());
+        flown.at[1] -= 0.2;
+        let (mut steps_back, mut across_nm) = (None, 0.0_f64);
+        for step in 0..120 * 50 {
+            flown.go_on();
+            if flown.beside_nm() < 0.02 {
+                steps_back = steps_back.or(Some(step));
+            }
+            across_nm = across_nm.max(-flown.beside_nm());
+        }
+        assert!(across_nm < 0.01, "{lateral:?}: {across_nm} nm");
+        steps_back.unwrap()
+    });
+    assert!(quick * 5 < slow * 4, "{quick} of {slow} steps");
 }
 
 #[test]

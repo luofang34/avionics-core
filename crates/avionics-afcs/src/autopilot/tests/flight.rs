@@ -13,10 +13,11 @@ use super::given::{self, NOW, cruise, servos};
 use crate::answer::Causes;
 use crate::inputs::{Given, Inputs};
 use crate::installation::Installation;
-use crate::keys::{Key, Refusal};
+use crate::keys::{Event, Key, Refusal};
 use crate::shown::Shown;
 
 /// An autopilot in level flight, and its time.
+#[derive(Clone)]
 pub(super) struct Flight {
     pub(super) autopilot: Autopilot,
     clock: Clock,
@@ -58,6 +59,14 @@ impl Flight {
             inputs: &self.inputs,
         };
         carry_out(&mut self.autopilot, &key, &given).map(|_| ())
+    }
+
+    pub(super) fn tell(&mut self, event: Event) {
+        let given = Given {
+            now: self.now,
+            inputs: &self.inputs,
+        };
+        let _answer = self.autopilot.tell(event, &given);
     }
 
     pub(super) fn shown(&self) -> Shown {

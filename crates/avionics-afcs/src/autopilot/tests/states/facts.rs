@@ -77,6 +77,10 @@ pub(super) enum Fitted {
     TakeoffMode,
     /// It flies the go-around itself.
     FliesGoAround,
+    /// A mode of its own for an approach along a radial.
+    RadialApproach,
+    /// A key for the back course, so that no other key means that.
+    BackCourseKey,
 }
 
 /// The facts of a world, each as a bit of its own.
