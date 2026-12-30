@@ -294,6 +294,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-terrain"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "libm",
+ "serde",
+]
+
+[[package]]
 name = "avionics-traffic"
 version = "0.1.0"
 dependencies = [
