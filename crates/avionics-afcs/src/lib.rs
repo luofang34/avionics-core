@@ -3,12 +3,9 @@
 //! The autopilot with its flight director, the envelope protection and the yaw damper: what a
 //! deck and it say to each other.
 //!
-//! **Nothing here flies yet.** These are the types alone. The part that goes on with every
-//! [`Tick`](avionics_base::step::Tick) is not in this crate yet, nor are the bank and the turn
-//! that follow a plan. When they come, no type here changes its meaning.
-//!
 //! A deck chooses among the units, works out what no unit measures, and puts all of it into
-//! [`inputs::Inputs`]. It passes the [keys](keys::Key) on and tells of [events](keys::Event), does
+//! [`inputs::Inputs`], which the [`Autopilot`](autopilot::Autopilot) reads at each step of the
+//! clock. It passes the [keys](keys::Key) on and tells of [events](keys::Event), does
 //! what an [`Answer`](answer::Answer) asks for, gives the
 //! [demand](demand::ServoDemand) to its servos and draws what is [`Shown`](shown::Shown). What
 //! differs from aircraft to aircraft stands in one
@@ -28,6 +25,7 @@
 extern crate std;
 
 pub mod answer;
+pub mod autopilot;
 pub mod demand;
 pub mod inputs;
 pub mod installation;

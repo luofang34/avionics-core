@@ -66,13 +66,16 @@ pub struct Inputs {
     ///
     /// The autopilot makes no key of them: at the message with which the disconnect button or the
     /// one for a go-around is held first, the deck gives the
-    /// [key](crate::keys::Key::Disconnect). From here the autopilot takes what lasts: no servo has
-    /// power while the first one is held, steering by hand goes on for as long as its button is,
-    /// and the trim runs as its switch says. A button or a switch of which nothing is known counts
-    /// as let go.
+    /// [key](crate::keys::Key::Disconnect). The key comes first and then the step: a step that finds
+    /// the button held disconnects too, and a key after it ends the alert at once.
+    ///
+    /// From here the autopilot takes what lasts: no servo has power while the first one is held,
+    /// steering by hand goes on for as long as its button is, and the trim runs as its switch says.
+    /// A button or a switch of which nothing is known counts as let go.
     pub yoke: Option<Message<Yoke>>,
     /// The height above the ground. Without it the envelope protection watches at every height, but
-    /// leaves a low airspeed alone and never levels the aircraft.
+    /// leaves a low airspeed alone. It levels the aircraft then only where
+    /// [no height](crate::installation::LevelRule::heights) limits that.
     pub above_ground: Option<Message<AboveGround>>,
     /// The magnetic variation, by which a course of the plan and the track over the ground become
     /// magnetic. Without it [`Lateral::Gps`] is lost, and with the track what is lost without that.
@@ -188,6 +191,8 @@ pub struct Selected {
     pub heading_deg: f64,
     /// The turn that is left to it, to the right above zero, as the last
     /// [answer](crate::answer::Answer::heading_turn_deg) gave it and with what the crew has turned
-    /// since. It goes beyond half a circle where the crew has turned the knob that far.
+    /// since. It goes beyond half a circle where the crew has turned the knob that far. Where the
+    /// aircraft has turned so far under another mode, the answer gives the shorter turn the other
+    /// way.
     pub heading_turn_deg: f64,
 }

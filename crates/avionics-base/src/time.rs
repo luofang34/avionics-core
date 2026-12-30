@@ -4,11 +4,15 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 /// How far one step of the avionics goes.
 pub const STEP: Duration = Duration::from_millis(20);
 
 /// An instant: whole microseconds since the start of the run. It goes on when power fails.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
+)]
 pub struct Time(u64);
 
 impl Time {

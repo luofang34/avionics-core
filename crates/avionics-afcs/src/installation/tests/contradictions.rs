@@ -15,7 +15,7 @@ pub(super) type Change = fn(&mut Installation);
 /// The deck, what is changed in it, and the two names that then do not fit.
 pub(super) type Contradiction = (Installation, Change, [&'static str; 2]);
 
-pub(super) static CONTRADICTIONS: [Contradiction; 47] = [
+pub(super) static CONTRADICTIONS: [Contradiction; 48] = [
     (
         FIRST,
         |of| of.ranges.pitch_deg.least = 20.0,
@@ -265,6 +265,11 @@ pub(super) static CONTRADICTIONS: [Contradiction; 47] = [
         FIRST,
         |of| stability(of).level.within = Duration::from_secs(9),
         ["stability.level.after", "stability.level.within"],
+    ),
+    (
+        FIRST,
+        |of| stability(of).level.within = Duration::from_secs(21),
+        ["stability.level.within", "what is remembered"],
     ),
     (
         FIRST,

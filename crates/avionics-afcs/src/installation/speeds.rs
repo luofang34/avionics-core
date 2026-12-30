@@ -4,12 +4,14 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, MissingRule, Named, Pair};
 use crate::modes::VerticalModes;
 use crate::shown::SetBack;
 
 /// By what the autopilot knows that it is too slow.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum SlowSign {
     /// The airspeed is down to this one, in knots.
     Airspeed(f64),
@@ -18,7 +20,7 @@ pub enum SlowSign {
 }
 
 /// When it is fast enough again.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum SlowEnd {
     /// The airspeed is up to this one, in knots. The nose is held down for it.
     Airspeed(f64),
@@ -28,7 +30,7 @@ pub enum SlowEnd {
 
 /// What happens when the autopilot flies too slow. It is for the autopilot alone: a pilot who
 /// flies by hand is left to it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SlowRule {
     /// The airspeed at which the crew is told.
     pub told_at_kt: f64,
@@ -44,7 +46,7 @@ pub struct SlowRule {
 }
 
 /// Modes in which a low airspeed is more dangerous, for they do not give the height away.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CriticalModes {
     /// Those of the pitch.
     pub modes: VerticalModes,
@@ -53,7 +55,7 @@ pub struct CriticalModes {
 }
 
 /// The slowest airspeed that the autopilot flies at.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SlowLimit {
     /// What happens in every mode that is not [critical](Self::critical).
     pub rule: SlowRule,
@@ -62,7 +64,7 @@ pub struct SlowLimit {
 }
 
 /// The fastest airspeed that is flown at.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct FastLimit {
     /// The airspeed at which the nose goes up.
     pub from_kt: f64,
@@ -75,7 +77,7 @@ pub struct FastLimit {
 }
 
 /// The slowest and the fastest airspeed that is flown at.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SpeedLimits {
     /// The slowest. None in an aircraft whose autopilot does nothing about it.
     pub slow: Option<SlowLimit>,

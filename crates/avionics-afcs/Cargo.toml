@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "avionics-afcs"
-description = "What a flight deck and its autopilot say to each other: what the autopilot reads, its keys, what it answers, what it asks of the servos, what a deck shows of it, and how one aircraft differs from another, without an operating system"
+description = "The autopilot of a flight deck with its flight director, the envelope protection and the yaw damper: what it reads, its keys, what it asks of the servos, what a deck shows of it, and how one aircraft differs from another, without an operating system"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -34,6 +34,7 @@ arithmetic_side_effects = "deny"
 
 [dependencies]
 avionics-base = { path = "../avionics-base" }
+libm = { workspace = true }
 serde = { version = "1", default-features = false, features = ["derive"] }
 
 [dev-dependencies]

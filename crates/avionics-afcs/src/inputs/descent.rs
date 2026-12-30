@@ -23,13 +23,19 @@ pub struct DescentPath {
     /// Which end it leads to. The deck gives another number when it is another place, and the same
     /// one while only the altitude there is changed. So the next altitude of the plan can be told
     /// from one that the crew has changed.
+    ///
+    /// Nothing follows from it yet.
     pub end: u32,
     /// The altitude where it ends, by the setting of the altimeter.
     pub target_ft: f64,
     /// It leads to an altitude that the crew has chosen to descend to at once, and not to the
     /// next one in the plan.
+    ///
+    /// Nothing follows from it yet.
     pub is_direct: bool,
     /// Behind its end the plan has another altitude to descend to.
+    ///
+    /// Nothing follows from it yet.
     pub goes_on: bool,
     /// How far the aircraft is above the path. None until the deck begins to show that, a little
     /// before the descent begins. A descent that is flown is lost without it, and armed again.

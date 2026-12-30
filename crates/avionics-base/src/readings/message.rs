@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! What is said at once, by one unit and at one time.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Kind, Reading, State};
 use crate::time::Time;
 
 /// The kinds of units that measure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum UnitKind {
     /// Gyroscopes and accelerometers.
     Attitude,
@@ -47,7 +49,7 @@ pub enum UnitKind {
 }
 
 /// What a servo moves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Axis {
     /// The ailerons.
     Roll,
@@ -60,7 +62,7 @@ pub enum Axis {
 }
 
 /// A unit of the aircraft.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Unit {
     /// What it measures.
     pub kind: UnitKind,
