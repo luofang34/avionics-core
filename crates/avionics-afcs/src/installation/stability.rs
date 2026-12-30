@@ -10,7 +10,7 @@ use super::{Named, Pair};
 use crate::autopilot::LONGEST_WINDOW;
 
 /// A limit and the push at it. The push grows from nothing at `until` to its greatest at `full`,
-/// but begins only at `from`, and once it is at its greatest it stays so back to `from`.
+/// but begins only at `from`. [`Stability::keeps_greatest`] says how it falls again.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PushLimit {
     /// Where the push begins.
@@ -100,6 +100,14 @@ pub struct Stability {
     pub ends_below_ft: f64,
     /// The speeds it needs. None: the height is enough.
     pub in_flight: Option<InFlight>,
+    /// How a push that is at its greatest goes on while the value comes back.
+    ///
+    /// True: it stays at its greatest back to `from`, and falls only from there to `until`
+    /// (190-02472-00 Rev. G, section 8.10, and 190-01115-00 Rev. Q, on its electronic stability and
+    /// protection). False: it falls with the value all the way (190-02177-03_b, section 8.11,
+    /// figures 8-75 and 8-77). Both say it of the bank and the pitch. That an airspeed is pushed
+    /// back in the same way is assumed.
+    pub keeps_greatest: bool,
     /// The bank, either way.
     pub bank_deg: PushLimit,
     /// The pitch, nose up.
