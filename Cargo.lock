@@ -198,8 +198,14 @@ name = "avionics-navpacks"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "flate2",
  "flightbag-airports",
  "flightbag-core",
+ "i_overlay",
+ "libm",
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
  "sha2 0.11.1",
  "thiserror 2.0.21",
  "tracing",

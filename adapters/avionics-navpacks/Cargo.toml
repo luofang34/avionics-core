@@ -12,11 +12,17 @@ publish.workspace = true
 avionics-base = { path = "../../crates/avionics-base" }
 flightbag-airports = { workspace = true }
 flightbag-core = { workspace = true }
+i_overlay = "4.5.2"
+libm = { workspace = true }
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip"] }
 sha2 = { version = "0.11.1", default-features = false }
 thiserror = { version = "2", default-features = false }
 
 [dev-dependencies]
 avionics-base = { path = "../../crates/avionics-base", features = ["demo"] }
+flate2 = "1.1.10"
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 

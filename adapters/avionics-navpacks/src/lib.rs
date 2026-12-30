@@ -39,14 +39,23 @@ extern crate alloc;
 extern crate std;
 
 mod airports;
+mod airspace;
+mod archive;
 mod dates;
+mod grid;
+mod mvt;
+mod obstacles;
 mod packs;
 mod procedures;
 mod search;
 mod sums;
+mod terrain;
 mod waypoints;
 
 pub use airports::Airports;
+pub use airspace::{AirspaceError, Airspaces};
+pub use obstacles::{ObstacleError, Obstacles};
 pub use packs::Packs;
 pub use procedures::{ApproachName, LegProblem, ProcedureError, Procedures, SatelliteChannel};
+pub use terrain::{BELOW_ALL_LAND_FT, TerrainHeights, ellipsoidal_to_msl_ft, is_ground};
 pub use waypoints::{Listed, Waypoints};
