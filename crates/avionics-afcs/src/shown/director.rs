@@ -76,6 +76,19 @@ pub enum Reference {
     Airspeed(f64),
 }
 
+impl Reference {
+    /// Its number, in the unit that belongs to it.
+    #[must_use]
+    pub const fn number(self) -> f64 {
+        match self {
+            Self::Pitch(deg) => deg,
+            Self::Altitude(ft) => ft,
+            Self::VerticalSpeed(fpm) => fpm,
+            Self::Airspeed(kt) => kt,
+        }
+    }
+}
+
 /// What the crew is pointed to for a while. How long ago it began tells a deck whether it is in
 /// the light or the dark half of its flash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! How fast the switch on the yoke runs the pitch trim.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Named, Pair};
 
 /// How fast the trim runs at one airspeed.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TrimPoint {
     /// The airspeed.
     pub airspeed_kt: f64,
@@ -15,7 +17,7 @@ pub struct TrimPoint {
 
 /// How fast the switch on the yoke runs the pitch trim. What the fastest is belongs to the
 /// aircraft.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum TrimRate {
     /// As fast as it can.
     Full,

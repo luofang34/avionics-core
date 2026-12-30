@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Fang Luo
 //! What the equipment of the aircraft says of itself.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Amperes, Degrees, Fact, Kilohertz, Kind, Percent, Reading, Share, State, Told, Volts};
 use crate::cause::FaultKind;
 use crate::transponder::{Code, Mode, Working};
@@ -20,7 +22,7 @@ pub struct TrimSwitch {
 }
 
 /// Which way the pitch trim is to run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TrimWay {
     /// The nose goes up.
     NoseUp,

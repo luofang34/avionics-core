@@ -72,15 +72,22 @@ pub enum Key {
 /// What a deck tells of when it happens. None of it can be refused.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Event {
-    /// The selected source is another one, whoever has changed it. What is read already has the
-    /// new one.
+    /// What is followed is another source: the crew has chosen it, or the deck goes on along the
+    /// plan of another navigator, as it may for a glide without the engine. What is read already
+    /// has the new one.
+    ///
+    /// It is not told when the source changes itself to the localizer of an approach:
+    /// [`has_changed_to_localizer`](crate::inputs::Plan::has_changed_to_localizer) says that, and
+    /// [`Lateral::Gps`](crate::modes::Lateral::Gps) goes on until the localizer is captured. This
+    /// event would end it.
     SourceChosen {
         /// The one before was the flight plan.
         from_plan: bool,
     },
     /// The receiver whose course is followed is tuned to another station.
     StationTuned,
-    /// The crew has chosen to be led to the final course by the controller.
+    /// The crew has chosen to be led to the final course by the controller. What follows from it
+    /// says [`approach_ends_with_vectors`](crate::installation::Rules::approach_ends_with_vectors).
     VectorsToFinal,
     /// A glide without the engine goes on another way.
     Glide(Glide),

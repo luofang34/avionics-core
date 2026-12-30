@@ -34,7 +34,7 @@ pub struct EnvelopePush {
 }
 
 /// What the motor of the pitch trim is to do.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub enum TrimDemand {
     /// Nothing: nobody asks for it, or it must not run.
     #[default]
@@ -52,7 +52,7 @@ pub enum TrimDemand {
 
 /// What the servos are to do until the next step. The default asks for nothing and leaves them
 /// without power.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct ServoDemand {
     /// They may have power. While the crew holds the disconnect button they have none, whatever
     /// else stands here.

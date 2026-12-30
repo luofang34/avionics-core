@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! How steeply the director banks.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, MissingRule, Named, Pair};
 
 /// The steepest bank of a turn. It is never more than [`BankLimits::greatest_deg`].
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum TurnBank {
     /// That of a turn of three degrees a second, which grows with the true airspeed.
     StandardRate,
@@ -14,7 +16,7 @@ pub enum TurnBank {
 }
 
 /// The bank that is kept when a mode begins that keeps it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RollHold {
     /// Less than this is no bank to keep, and the wings go level.
     pub from_deg: f64,
@@ -23,7 +25,7 @@ pub struct RollHold {
 }
 
 /// How steeply the director banks.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BankLimits {
     /// The steepest bank that it ever asks for.
     pub greatest_deg: f64,

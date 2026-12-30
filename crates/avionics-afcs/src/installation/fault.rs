@@ -20,7 +20,8 @@ pub enum Fault {
 }
 
 /// What an installation can ask for and the autopilot does not do yet. A rule that is written
-/// goes from this list.
+/// goes from this list, and what it reads and shows from the one at the
+/// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
     /// The back course by a key of its own ([`back_course_key`](super::Fitted::back_course_key)).
@@ -28,7 +29,10 @@ pub enum MissingRule {
     /// An approach along a radial ([`vor_approach`](super::Fitted::vor_approach)).
     VorApproach,
     /// Steering by hand with the autopilot engaged
-    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)).
+    /// ([`steering_by_hand`](super::Fitted::steering_by_hand)). To it belong that the button keeps
+    /// the envelope protection back while it is held, with the autopilot off too, and that a
+    /// selected altitude which is reached meanwhile is held: letting go gives no new reference
+    /// then.
     SteeringByHand,
     /// The present airspeed for the airspeed key on the ground
     /// ([`AirspeedOnGround::Present`](super::AirspeedOnGround::Present)).
@@ -38,22 +42,25 @@ pub enum MissingRule {
     /// A course that is captured near it only
     /// ([`CourseCapture::Near`](super::CourseCapture::Near)).
     CourseNearOnly,
+    /// A radial that is not armed again when its signal is lost
+    /// ([`radial_ends_with_signal`](super::Rules::radial_ends_with_signal)).
+    RadialEndsWithSignal,
+    /// An approach that ends when the controller leads to the final course
+    /// ([`approach_ends_with_vectors`](super::Rules::approach_ends_with_vectors)).
+    ApproachEndsWithVectors,
     /// An arc that is flown to its end before a course is captured
     /// ([`is_flown_out`](super::ArcRules::is_flown_out)).
     ArcFlownOut,
     /// An arc that is not taken up again once the crew has left it
     /// ([`ends_when_left`](super::ArcRules::ends_when_left)).
     ArcOnceLeft,
-    /// A time before an interrupted descent is met again
-    /// ([`DescentMet::after`](super::DescentMet::after)).
-    DescentAfterTime,
-    /// A descent that a jump of its deviation ends ([`jump_ft`](super::DescentRules::jump_ft)).
-    DescentLostByJump,
-    /// A descent that a display ends which goes dark
-    /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
-    DescentLostWithDisplay,
-    /// A go-around that a key for one axis ends for both
-    /// ([`is_one_mode`](super::GoAround::is_one_mode)).
+    /// One of the [rules for a descent](super::DescentRules) of the plan.
+    Descent(MissingDescentRule),
+    /// An airspeed that never leads away from the selected altitude
+    /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
+    AirspeedNeverAway,
+    /// A go-around that ends for both axes by a key for one of them, by the wheel or by the button
+    /// to steer by hand ([`is_one_mode`](super::GoAround::is_one_mode)).
     GoAroundAsOne,
     /// An autopilot that disconnects when the display with the flight instruments goes dark
     /// ([`disconnects_with_flight_display`](super::Rules::disconnects_with_flight_display)).
@@ -92,6 +99,28 @@ pub enum MissingRule {
     /// A trim that runs slower or faster by the airspeed
     /// ([`TrimRate::ByAirspeed`](super::TrimRate::ByAirspeed)).
     TrimRateByAirspeed,
+}
+
+/// What an installation can ask for of a descent of the plan and the autopilot does not do yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MissingDescentRule {
+    /// A time before an interrupted descent is met again
+    /// ([`DescentMet::after`](super::DescentMet::after)).
+    AfterTime,
+    /// A descent that a jump of its deviation ends ([`jump_ft`](super::DescentRules::jump_ft)).
+    LostByJump,
+    /// A descent that a display ends which goes dark
+    /// ([`ends_with_display`](super::DescentRules::ends_with_display)).
+    LostWithDisplay,
+    /// A next descent of the plan that is armed by itself where one ends
+    /// ([`arms_next`](super::DescentRules::arms_next)).
+    NextArmed,
+    /// A descent whose altitude is changed while it is captured
+    /// ([`ends_when_changed`](super::DescentRules::ends_when_changed)).
+    Changed,
+    /// A descent that is armed while something bars it that can pass
+    /// ([`is_armed_while_barred`](super::DescentRules::is_armed_while_barred)).
+    ArmedWhileBarred,
 }
 
 impl core::fmt::Display for Fault {

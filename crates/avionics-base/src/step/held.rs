@@ -4,12 +4,14 @@
 
 use core::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use super::Tick;
 use crate::time::Time;
 
 /// How long a condition has held without a break. After a gap it begins anew: nobody saw it
 /// hold in between.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Held {
     since: Option<Time>,
 }
@@ -34,7 +36,7 @@ impl Held {
 }
 
 /// Time that is counted. It goes on by the true difference, over a gap too.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Timer {
     elapsed: Duration,
 }

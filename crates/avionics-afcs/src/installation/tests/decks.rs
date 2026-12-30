@@ -9,7 +9,7 @@ use crate::modes::{Vertical, VerticalModes};
 use crate::shown::SetBack;
 
 /// A deck whose rules are all written.
-pub(super) const FIRST: Installation = Installation {
+pub(crate) const FIRST: Installation = Installation {
     fitted: Fitted {
         level_key: true,
         track_mode: true,
@@ -60,6 +60,8 @@ pub(super) const FIRST: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Ahead,
+        radial_ends_with_signal: false,
+        approach_ends_with_vectors: false,
         arc: ArcRules {
             is_flown_out: false,
             ends_when_left: false,
@@ -73,7 +75,11 @@ pub(super) const FIRST: Installation = Installation {
             jump_ft: None,
             lost_when_fast_ft: Some(200.0),
             ends_with_display: false,
+            arms_next: false,
+            ends_when_changed: false,
+            is_armed_while_barred: false,
         },
+        airspeed_never_leads_away: false,
         go_around: GoAround {
             pitch_deg: 7.0,
             stays_engaged: true,
@@ -215,6 +221,8 @@ pub(super) const SECOND: Installation = Installation {
     },
     rules: Rules {
         course_capture: CourseCapture::Near,
+        radial_ends_with_signal: true,
+        approach_ends_with_vectors: true,
         arc: ArcRules {
             is_flown_out: true,
             ends_when_left: true,
@@ -228,7 +236,11 @@ pub(super) const SECOND: Installation = Installation {
             jump_ft: Some(200.0),
             lost_when_fast_ft: Some(200.0),
             ends_with_display: true,
+            arms_next: true,
+            ends_when_changed: true,
+            is_armed_while_barred: true,
         },
+        airspeed_never_leads_away: true,
         go_around: GoAround {
             pitch_deg: 7.0,
             stays_engaged: true,

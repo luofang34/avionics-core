@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! What the vertical modes can keep.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Asked, MissingRule, Named, Pair};
 
 /// What can be kept, and how far a click moves it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Range {
     /// The least.
     pub least: f64,
@@ -27,7 +29,7 @@ impl Range {
 }
 
 /// How the wheel moves an altitude that is kept.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct WheelAltitude {
     /// What a click moves it by, feet.
     pub step_ft: f64,
@@ -36,7 +38,7 @@ pub struct WheelAltitude {
 }
 
 /// The airspeed that its key takes while the aircraft stands on the ground.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AirspeedOnGround {
     /// This one, to climb at.
     Fixed(f64),
@@ -45,7 +47,7 @@ pub enum AirspeedOnGround {
 }
 
 /// What the vertical modes can keep.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Ranges {
     /// The pitch. The director asks for none beyond it.
     pub pitch_deg: Range,
