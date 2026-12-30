@@ -30,6 +30,7 @@ pub use error::ProcedureError;
 pub use legs::LegProblem;
 use legs::{PublishedLeg, PublishedLegs, Route};
 use localizers::Localizers;
+pub use title::ApproachName;
 
 const COVERAGE: &str = "Procedures, US";
 

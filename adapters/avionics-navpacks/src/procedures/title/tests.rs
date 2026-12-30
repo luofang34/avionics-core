@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 use avionics_base::navdata::ApproachGuidance::{Ils, Lnav, Localizer, Ndb, Visual, Vor};
 
-use super::approach;
+use super::ApproachName;
 
 #[test]
 fn an_approach_is_called_as_a_pilot_knows_it() {
@@ -30,7 +30,7 @@ fn an_approach_is_called_as_a_pilot_knows_it() {
         ("?", b' ', "APPROACH", None, Visual),
         ("", b' ', "APPROACH", None, Visual),
     ] {
-        let name = approach(ident, route_type);
+        let name = ApproachName::of(ident, route_type);
         assert_eq!(name.title, title);
         assert_eq!(name.runway.as_deref(), runway, "{ident}");
         assert_eq!(name.guidance, guidance, "{ident}");

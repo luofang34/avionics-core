@@ -16,7 +16,7 @@ use alloc::vec::Vec;
 use avionics_base::navdata::{ApproachGuidance, ProcedureHead, ProcedureKind};
 
 use super::legs::{Branch, ProcedureName, PublishedLegs};
-use super::{COMMON_PHASE, ENROUTE_PHASE, RUNWAY_PHASE, title};
+use super::{ApproachName, COMMON_PHASE, ENROUTE_PHASE, RUNWAY_PHASE};
 
 /// What stands between the identifier of a procedure and its runway in a key.
 const RUNWAY_MARK: &str = ".RW";
@@ -138,7 +138,7 @@ fn approach<'a>(
     let last = branches
         .iter()
         .find(|branch| branch.phase == COMMON_PHASE)?;
-    let called = title::approach(name.ident(), last.route_type);
+    let called = ApproachName::of(name.ident(), last.route_type);
     Some(Head {
         key: name.ident().to_owned(),
         title: called.title,

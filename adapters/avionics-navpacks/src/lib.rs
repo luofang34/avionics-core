@@ -48,5 +48,5 @@ mod waypoints;
 
 pub use airports::Airports;
 pub use packs::Packs;
-pub use procedures::{LegProblem, ProcedureError, Procedures, SatelliteChannel};
+pub use procedures::{ApproachName, LegProblem, ProcedureError, Procedures, SatelliteChannel};
 pub use waypoints::{Listed, Waypoints};
