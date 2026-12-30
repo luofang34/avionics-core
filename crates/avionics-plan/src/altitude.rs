@@ -3,6 +3,7 @@
 //! The altitude at the end of a leg, as the crew wants it.
 
 use avionics_base::navdata::AltitudeLimit;
+use serde::{Deserialize, Serialize};
 
 /// A flight level is told in three figures.
 const HIGHEST_LEVEL: u16 = 999;
@@ -62,7 +63,8 @@ pub(crate) fn is_sound(limit: AltitudeLimit) -> bool {
 
 /// The altitude of the crew at a point of a plan that is kept, in little room: to about a hundredth
 /// of a foot. Two altitudes that are the same are kept as one.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(from = "Bounds", into = "Bounds")]
 pub struct StoredAltitude {
     /// Not lower than this, feet. Minus infinity: as low as wanted.
     low: f32,
@@ -70,6 +72,38 @@ pub struct StoredAltitude {
     high: f32,
     /// Both are by the standard pressure.
     is_level: bool,
+}
+
+/// The same in a file, where not every form can write what is infinite.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Bounds {
+    /// Not lower than this, feet, if there is such a bound.
+    low: Option<f32>,
+    /// Not higher than this.
+    high: Option<f32>,
+    is_level: bool,
+}
+
+impl From<StoredAltitude> for Bounds {
+    fn from(kept: StoredAltitude) -> Self {
+        let is_bound = |ft: &f32| ft.is_finite();
+        Self {
+            low: Some(kept.low).filter(is_bound),
+            high: Some(kept.high).filter(is_bound),
+            is_level: kept.is_level,
+        }
+    }
+}
+
+impl From<Bounds> for StoredAltitude {
+    /// Whether that is an altitude at all, [`Plan::restore`](crate::Plan::restore) asks.
+    fn from(bounds: Bounds) -> Self {
+        Self {
+            low: bounds.low.unwrap_or(Self::NONE.low),
+            high: bounds.high.unwrap_or(Self::NONE.high),
+            is_level: bounds.is_level,
+        }
+    }
 }
 
 impl StoredAltitude {
@@ -106,6 +140,12 @@ impl StoredAltitude {
                 ..Self::NONE
             },
         }
+    }
+
+    /// A crew can have said this.
+    pub(crate) fn is_sound(self) -> bool {
+        let crew = self.crew();
+        crew.is_sound() && Self::from(crew) == self
     }
 
     /// What the crew says of the altitude there, once the plan is taken out again.
