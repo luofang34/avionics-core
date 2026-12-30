@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The pitch and roll servos and the motor of the pitch trim.
 
-use avionics_afcs::demand::{ServoDemand, TrimDemand};
+use avionics_afcs::demand::{Commands, ServoDemand, TrimDemand};
 use avionics_base::readings::{TrimWay, Yoke};
 use avionics_base::step::Clock;
 
@@ -55,6 +55,9 @@ impl Servos {
     /// the avionics: a [rate](avionics_base::step::Rate) is known only then. At an instant that is
     /// no later than the last one the controls stay where they were put.
     ///
+    /// What is no number asks for nothing, and controls of which nobody knows where they stand are
+    /// not moved.
+    ///
     /// The disconnect button on the `yoke` takes the power from both for as long as it is held,
     /// whatever is asked. While nothing is known of it, it counts as let go.
     pub fn drive(
@@ -65,15 +68,13 @@ impl Servos {
         controls: Controls,
     ) -> Option<Controls> {
         let has_power = asked.power && yoke.disconnect.known() != Some(true);
-        let follow = asked.follow.zip(seen.lies());
-        let switched = match asked.trim {
-            TrimDemand::ByHand { way, rate } => Some(match way {
-                TrimWay::NoseUp => rate,
-                TrimWay::NoseDown => -rate,
-            }),
-            TrimDemand::Off | TrimDemand::Automatic => None,
-        };
-        if !has_power || (follow.is_none() && switched.is_none()) {
+        let is_known = [controls.roll, controls.pitch, controls.trim]
+            .iter()
+            .all(|control| control.is_finite());
+        let is_asked = |of: &Commands| of.roll_deg.is_finite() && of.pitch_deg.is_finite();
+        let follow = asked.follow.filter(is_asked).zip(seen.lies());
+        let switched = by_hand(asked.trim);
+        if !(has_power && is_known) || (follow.is_none() && switched.is_none()) {
             *self = Self::new(self.gains);
             return None;
         }
@@ -125,4 +126,17 @@ impl Servos {
     pub fn pitch_effort(&self) -> f64 {
         self.effort / self.gains.get().most
     }
+}
+
+/// How fast the crew has the motor run, as a share of its fastest: nose up is positive. None where
+/// nobody asks for it, or for no speed.
+fn by_hand(trim: TrimDemand) -> Option<f64> {
+    let TrimDemand::ByHand { way, rate } = trim else {
+        return None;
+    };
+    let rate = (rate > 0.0).then(|| rate.min(1.0))?;
+    Some(match way {
+        TrimWay::NoseUp => rate,
+        TrimWay::NoseDown => -rate,
+    })
 }

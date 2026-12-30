@@ -40,13 +40,15 @@ impl Protection {
     /// What is to be added to the ailerons and the elevator, right and nose up positive, as the
     /// autopilot has `asked` by what is `seen`. Gives nothing while there is no push that could be
     /// felt, and never on the ground: where the ground is lower in the database than it is, an
-    /// aircraft that is parked is taken for one that flies too slowly.
+    /// aircraft that is parked is taken for one that flies too slowly. A push toward no number is
+    /// none.
     ///
     /// It is to be called at every step of the clock, as [`Servos::drive`](crate::Servos::drive)
     /// is. At an instant that is no later than the last one the push stays as it was.
     pub fn push(&mut self, asked: &EnvelopePush, seen: &Seen) -> Option<[f64; 2]> {
         let gains = *self.gains.get();
-        let asked = [asked.roll, asked.pitch];
+        let is_somewhere = |push: &Push| push.toward_deg.is_finite();
+        let asked = [asked.roll, asked.pitch].map(|push| push.filter(is_somewhere));
         let share = |push: Push| push.share_of(gains.greatest_push);
         let most = asked.map(|push| push.and_then(share).unwrap_or(0.0));
         let is_felt = most.iter().any(|share| *share >= LEAST);
