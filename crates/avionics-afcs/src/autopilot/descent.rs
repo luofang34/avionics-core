@@ -32,12 +32,13 @@ pub(super) struct WayDown {
     above_ft: Option<f64>,
     /// The end that it has led to, from the capture of the altitude there until the aircraft has
     /// climbed away from it.
-    reached: Option<End>,
+    reached: Option<DescentEnd>,
 }
 
-/// An end of a descent.
+/// An end of a descent. A leg has an `End` too, and a check of all that a deck sends tells types
+/// apart by their names.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-struct End {
+struct DescentEnd {
     /// Its number in the plan.
     number: u32,
     altitude_ft: f64,
@@ -175,7 +176,7 @@ impl Autopilot {
     /// The capture of the altitude at the end of the descent begins, and the descent is over. The
     /// next one of the plan is armed where the installation says so.
     pub(super) fn reach_end(&mut self, situation: &Situation<'_>) {
-        self.way_down.reached = situation.descent_path().map(|path| End {
+        self.way_down.reached = situation.descent_path().map(|path| DescentEnd {
             number: path.end,
             altitude_ft: path.target_ft,
         });
