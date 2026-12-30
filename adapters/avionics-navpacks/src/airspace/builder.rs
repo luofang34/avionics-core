@@ -189,12 +189,21 @@ pub(super) fn volumes(shelf: &Shelf, pieces: Pieces, top: Option<RawLimit>) -> V
     joined
         .into_iter()
         .filter_map(|shape| {
-            let mut ring: Vec<LatLon> = shape.into_iter().next()?.into_iter().map(place).collect();
-            if outline::area_nm2(&ring) < CRUMB_NM2 {
+            let mut rings_iter = shape.into_iter();
+            let mut outer: Vec<LatLon> = rings_iter.next()?.into_iter().map(place).collect();
+            if outline::area_nm2(&outer) < CRUMB_NM2 {
                 return None;
             }
-            outline::orient_ring(&mut ring, false);
-            let rings = vec![ring];
+            outline::orient_ring(&mut outer, false);
+            let mut rings = vec![outer];
+            for hole in rings_iter {
+                let mut ring: Vec<LatLon> = hole.into_iter().map(place).collect();
+                if outline::area_nm2(&ring) < CRUMB_NM2 {
+                    continue;
+                }
+                outline::orient_ring(&mut ring, true);
+                rings.push(ring);
+            }
             let bounds = Bounds::of_rings(&rings)?;
             Some(Volume {
                 name: shelf.name.clone(),

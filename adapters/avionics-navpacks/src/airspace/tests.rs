@@ -322,3 +322,44 @@ fn an_airspace_has_the_frequencies_of_who_controls_it() {
     assert_eq!(offered[2].3, ["Sector: LOW"]);
     assert!(freqs_of("OTHER").is_empty());
 }
+
+#[test]
+fn a_hole_in_an_airspace_is_outside_and_kept_in_its_outline() {
+    let mut donut = shelf("full", "B", 1_500, 7_000);
+    donut.hole = Some([40.8, -76.1, 41.0, -75.9]);
+    let airspaces = read(&[donut]);
+
+    // MIDDLE (40.9, -76.0) sits inside the hole: 6 NM from the hole's north/south edges.
+    let at_hole = collect_near(&airspaces, MIDDLE, 10.0, |_| Some(0.0));
+    assert_eq!(at_hole.len(), 1);
+    assert!(
+        !at_hole[0].is_inside,
+        "inside a hole must not count as inside"
+    );
+    assert!(
+        at_hole[0].edge_nm > 2.0 && at_hole[0].edge_nm < 7.0,
+        "{}",
+        at_hole[0].edge_nm
+    );
+
+    // In the solid ring west of the hole: inside the airspace.
+    let in_ring = collect_near(&airspaces, LatLon::new(40.9, -76.25), 10.0, |_| Some(0.0));
+    assert_eq!(in_ring.len(), 1);
+    assert!(in_ring[0].is_inside);
+
+    // Outline yields both outer ring (CCW: positive signed area) and hole ring (CW: negative).
+    let rings = outline_of(&airspaces, at_hole[0].id, 0.0);
+    assert_eq!(rings.len(), 2, "expected outer ring plus hole: {rings:?}");
+    let signed_area2 = |ring: &[LatLon]| -> f64 {
+        let len = ring.len();
+        (0..len)
+            .map(|i| {
+                let a = ring[i];
+                let b = ring[(i + 1) % len];
+                a.lon_deg * b.lat_deg - b.lon_deg * a.lat_deg
+            })
+            .sum()
+    };
+    assert!(signed_area2(&rings[0]) > 0.0, "outer ring must be CCW");
+    assert!(signed_area2(&rings[1]) < 0.0, "hole ring must be CW");
+}
