@@ -16,48 +16,57 @@ use alloc::string::String;
 use avionics_base::navdata::ApproachGuidance;
 
 /// The name of an approach.
+///
+/// [`Procedures`](crate::Procedures) calls its approaches so already. This is for those who have
+/// the identifiers from another file and want to call them alike.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct ApproachName {
-    pub(super) title: String,
-    pub(super) runway: Option<String>,
-    /// The guidance as far as the kind of approach tells it.
-    pub(super) guidance: ApproachGuidance,
+pub struct ApproachName {
+    /// What a pilot calls it, `RNAV Z 22L`.
+    pub title: String,
+    /// The runway it leads to, `22L`. None: it is for no one runway.
+    pub runway: Option<String>,
+    /// What guides along it, as far as its kind tells.
+    pub guidance: ApproachGuidance,
 }
 
-/// The name of the approach `ident`, whose final segment is of the kind `route_type`.
-pub(super) fn approach(ident: &str, route_type: u8) -> ApproachName {
-    let (word, guidance) = word(route_type);
-    let mut letters = ident.chars();
-    letters.next();
-    let rest = letters.as_str();
-    let digits = rest.chars().take_while(char::is_ascii_digit).count();
-    let (number, tail) = rest.split_at_checked(digits).unwrap_or((rest, ""));
-    let (title, runway) = match digits {
-        1 | 2 => {
-            let after = tail.strip_prefix(['L', 'R', 'C']).unwrap_or(tail);
-            let side = tail.strip_suffix(after).unwrap_or_default();
-            let runway = format!("{number}{side}");
-            let title = match after.trim_start_matches('-') {
-                "" => format!("{word} {runway}"),
-                variant => format!("{word} {variant} {runway}"),
-            };
-            (title, Some(runway))
+impl ApproachName {
+    /// The name of the approach `ident`, whose final segment is of the kind `route_type`: the
+    /// letter that ARINC 424 has for it, `R` for `R22LZ`.
+    #[must_use]
+    pub fn of(ident: &str, route_type: u8) -> Self {
+        let (word, guidance) = word(route_type);
+        let mut letters = ident.chars();
+        letters.next();
+        let rest = letters.as_str();
+        let digits = rest.chars().take_while(char::is_ascii_digit).count();
+        let (number, tail) = rest.split_at_checked(digits).unwrap_or((rest, ""));
+        let (title, runway) = match digits {
+            1 | 2 => {
+                let after = tail.strip_prefix(['L', 'R', 'C']).unwrap_or(tail);
+                let side = tail.strip_suffix(after).unwrap_or_default();
+                let runway = format!("{number}{side}");
+                let title = match after.trim_start_matches('-') {
+                    "" => format!("{word} {runway}"),
+                    variant => format!("{word} {variant} {runway}"),
+                };
+                (title, Some(runway))
+            }
+            3 => (format!("COPTER {word} {number}\u{b0}"), None),
+            _ => {
+                // Behind the three letters of the word, `VOR-A` or `RNVA`.
+                let variant = rest.get(2..).unwrap_or_default().trim_start_matches('-');
+                let title = match variant {
+                    "" => word.to_owned(),
+                    variant => format!("{word}-{variant}"),
+                };
+                (title, None)
+            }
+        };
+        Self {
+            title,
+            runway,
+            guidance,
         }
-        3 => (format!("COPTER {word} {number}\u{b0}"), None),
-        _ => {
-            // Behind the three letters of the word, `VOR-A` or `RNVA`.
-            let variant = rest.get(2..).unwrap_or_default().trim_start_matches('-');
-            let title = match variant {
-                "" => word.to_owned(),
-                variant => format!("{word}-{variant}"),
-            };
-            (title, None)
-        }
-    };
-    ApproachName {
-        title,
-        runway,
-        guidance,
     }
 }
 
