@@ -47,6 +47,7 @@ check avionics-navpacks avionics-base 'flightbag-(core|airports)|world-.*'
 check avionics-plan avionics-base none
 check avionics-record avionics-base none
 check avionics-scales none none
+check avionics-servos 'avionics-(afcs|base)' none
 check avionics-screens 'sim-glass(-(screen|view))?' '.*'
 check avionics-simulate 'avionics-(afcs|base|systems|variation)|cockpit-link' 'sim.*|world.*|flightbag.*'
 check avionics-variation avionics-base 'world-(core|geomag)'
@@ -67,7 +68,7 @@ check sim-glass-screen sim-glass 'indicate-.*'
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
 check frame-picture 'sim-glass|sim-glass-view' '.*'
-check no-allocator 'avionics-(afcs|base|plan|scales|systems)|cockpit-link' none
+check no-allocator 'avionics-(afcs|base|plan|scales|servos|systems)|cockpit-link' none
 check rows none none
 check source-rules rows none
 

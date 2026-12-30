@@ -11,6 +11,7 @@ use avionics_afcs as _;
 use avionics_base as _;
 use avionics_plan as _;
 use avionics_scales as _;
+use avionics_servos as _;
 use avionics_systems as _;
 use cockpit_link as _;
 

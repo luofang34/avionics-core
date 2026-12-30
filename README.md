@@ -18,6 +18,7 @@ and come over one by one.
 | `crates/avionics-plan` | The flight plan: its two ends, its procedures and its legs in the order they are flown, with courses and distances |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |
 | `crates/glass-instruments` | Parts of the flight instruments that decks share: ticks, rolling figures, tapes, the compass card and the turn, the cross over a lost value |
+| `crates/avionics-servos` | The servos of an autopilot for a simulator that does not fly an attitude by itself: what the autopilot asks of them, flown with the ailerons, the elevator and its trim by the gains of the aircraft, and the push of the envelope protection |
 | `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers, the time in flight, the keys below a display, the lamps on a unit and how light it is, and what the crew selects to fly by |
 | `crates/cockpit-link` | The messages between a display unit and its screen in the cockpit of a simulator, as bytes; the names of the keys and knobs of a cockpit |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
@@ -47,8 +48,8 @@ and come over one by one.
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
-`avionics-afcs`, `avionics-base`, `avionics-plan`, `avionics-scales`, `avionics-systems` and `cockpit-link`
-need neither an operating system nor an allocator, and `tools/no-allocator` holds that.
+`avionics-afcs`, `avionics-base`, `avionics-plan`, `avionics-scales`, `avionics-servos`, `avionics-systems` and
+`cockpit-link` need neither an operating system nor an allocator, and `tools/no-allocator` holds that.
 
 ## Maps of open data
 

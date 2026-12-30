@@ -248,6 +248,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-servos"
+version = "0.1.0"
+dependencies = [
+ "avionics-afcs",
+ "avionics-base",
+]
+
+[[package]]
 name = "avionics-simulate"
 version = "0.1.0"
 dependencies = [
@@ -3058,6 +3066,7 @@ dependencies = [
  "avionics-base",
  "avionics-plan",
  "avionics-scales",
+ "avionics-servos",
  "avionics-systems",
  "cockpit-link",
 ]

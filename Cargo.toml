@@ -26,6 +26,7 @@ members = [
     "crates/avionics-base",
     "crates/avionics-plan",
     "crates/avionics-scales",
+    "crates/avionics-servos",
     "crates/avionics-systems",
     "crates/cockpit-link",
     "crates/glass-instruments",
