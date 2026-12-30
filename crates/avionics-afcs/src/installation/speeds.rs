@@ -129,11 +129,6 @@ impl SlowRule {
             (ends_before, [names.ends, names.begins]),
         ]
     }
-
-    /// The crew is told before the nose goes down.
-    fn tells_before(self) -> bool {
-        self.told_ahead.is_some() || self.begins != SlowSign::Airspeed(self.told_at_kt)
-    }
 }
 
 impl SpeedLimits {
@@ -175,29 +170,10 @@ impl SpeedLimits {
         ])
     }
 
-    pub(super) fn missing(&self) -> [Asked; 4] {
-        let rules = self.rules();
-        let any = |asks: fn(SlowRule) -> bool| {
-            let mut rules = rules.into_iter().flatten();
-            rules.any(|(rule, _)| asks(rule))
-        };
-        let by_warning = any(|rule| rule.begins == SlowSign::StallWarning);
-        let [_, critical] = rules;
-        let fast = self.fast;
-        [
-            (
-                any(|rule| rule.sets_back.is_some()),
-                MissingRule::ModesSetBack,
-            ),
-            (any(SlowRule::tells_before), MissingRule::SlowToldBefore),
-            (
-                by_warning || critical.is_some(),
-                MissingRule::SlowInSomeModes,
-            ),
-            (
-                fast.by_hand || fast.modes != VerticalModes::ALL,
-                MissingRule::FastInSomeModes,
-            ),
-        ]
+    pub(super) fn missing(&self) -> [Asked; 1] {
+        let [most, critical] = self.rules();
+        let by_warning = most.is_some_and(|(rule, _)| rule.begins == SlowSign::StallWarning);
+        let differs = by_warning || critical.is_some();
+        [(differs, MissingRule::SlowInSomeModes)]
     }
 }

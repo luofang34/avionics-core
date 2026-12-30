@@ -12,7 +12,7 @@ use crate::shown::Reference;
 /// climbs so fast, in feet a minute, and flies at this airspeed in knots with its nose so far up.
 fn kept(key: Key, [vs_fpm, airspeed_kt, pitch_deg]: [f64; 3], clicks: i32) -> [Reference; 2] {
     let mut flight = Flight::of(FIRST);
-    given::airs(&mut flight.inputs, [3_000.0, vs_fpm], airspeed_kt);
+    given::airs(&mut flight.inputs, [3_000.0, vs_fpm], [airspeed_kt, 0.0]);
     given::noses(&mut flight.inputs, pitch_deg);
     [key, Key::Wheel(clicks)].map(|key| {
         flight.press(key).unwrap();

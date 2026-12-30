@@ -22,7 +22,7 @@ const PATH_CAPTURE: f64 = 0.12;
 /// Slower than this the aircraft flies level as far as a capture goes, feet per minute.
 const LEVEL_FPM: f64 = 200.0;
 /// Within this the aircraft is at an altitude, feet.
-const THERE_FT: f64 = 20.0;
+pub(super) const THERE_FT: f64 = 20.0;
 /// A mode that began at an altitude has left it, once so far away, feet. Assumed: farther than a
 /// gust takes the aircraft back again.
 const LEFT_FT: f64 = 30.0;

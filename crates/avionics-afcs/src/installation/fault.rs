@@ -24,17 +24,6 @@ pub enum Fault {
 /// [autopilot](crate::autopilot::Autopilot#what-it-does-not-do-yet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MissingRule {
-    /// An airspeed that never leads away from the selected altitude
-    /// ([`airspeed_never_leads_away`](super::Rules::airspeed_never_leads_away)).
-    AirspeedNeverAway,
-    /// A fast limit for some modes only, or for a pilot who flies by hand too
-    /// ([`FastLimit`](super::FastLimit)).
-    FastInSomeModes,
-    /// Modes that a low airspeed sets back to armed ([`sets_back`](super::SlowRule::sets_back)).
-    ModesSetBack,
-    /// A crew that is told of a low airspeed before the nose goes down
-    /// ([`SlowRule`](super::SlowRule)).
-    SlowToldBefore,
     /// Other rules for a low airspeed in some modes, or a stall warning in its place
     /// ([`SlowLimit`](super::SlowLimit)).
     SlowInSomeModes,

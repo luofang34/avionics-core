@@ -13,6 +13,7 @@ use crate::demand::Commands;
 use crate::inputs::{Given, Steering};
 use crate::installation::{BankLimits, CheckedInstallation, SteepestAttitude};
 use crate::modes::{Lateral, Vertical};
+use crate::shown::SetBack;
 
 /// Bank per degree of heading or track error.
 pub(super) const BANK_PER_DEG: f64 = 1.2;
@@ -195,7 +196,7 @@ impl Laws {
     }
 
     /// Pitch that climbs at `vs_fpm`.
-    fn pitch_for_climb(&self, air: &AirState, vs_fpm: f64) -> f64 {
+    pub(super) fn pitch_for_climb(&self, air: &AirState, vs_fpm: f64) -> f64 {
         self.incidence_deg.unwrap_or(0.0) + air.climb_deg(vs_fpm)
     }
 
@@ -243,10 +244,10 @@ impl Laws {
         bank.clamp(-limit_deg, limit_deg)
     }
 
-    /// Goes on from `commands`, with what was found out of the localizer until now. What the
-    /// aircraft does in the hands of the crew says nothing of that, nor whether it is on its course.
-    fn go_on_from(&mut self, commands: Commands, known: Option<Beam>) {
-        self.last = Some(commands);
+    /// Goes on with what was found out of the localizer until now. What the aircraft does in the
+    /// hands of the crew, or with its wings level, says nothing of that, nor whether it is on its
+    /// course.
+    fn keep_known(&mut self, known: Option<Beam>) {
         self.settled = None;
         if let (Some(beam), Some(known)) = (&mut self.beam, known)
             && beam.course_deg == known.course_deg
@@ -284,6 +285,11 @@ impl Autopilot {
         let roll = self.roll(situation, state, heading_turn_deg, dt_s);
         let pitch = self.pitch(situation, state);
         let pitch = self.within_speeds(pitch, situation, state.air.as_ref());
+        let is_level = self.set_back() == Some(SetBack::Both);
+        if is_level || situation.servos.is_steered {
+            self.laws.keep_known(known);
+        }
+        let roll = if is_level { 0.0 } else { roll };
         let greatest_deg = situation.of.banks.greatest_deg;
         let pitches = situation.of.ranges.pitch_deg;
         let asked = Commands {
@@ -295,7 +301,7 @@ impl Autopilot {
             return commands;
         }
         let commands = self.beside_hand(commands, state);
-        self.laws.go_on_from(commands, known);
+        self.laws.last = Some(commands);
         commands
     }
 
@@ -373,9 +379,11 @@ impl Autopilot {
                 toward_height(reference.altitude_ft, air.vs_fpm.abs().max(HOLD_LIMIT_FPM))
             }
             Vertical::VerticalSpeed => climb(reference.vs_fpm),
-            Vertical::Airspeed | Vertical::Glide => {
-                self.laws.pitch_for_speed(air, reference.ias_kt)
+            Vertical::Airspeed => {
+                let pitch = self.laws.pitch_for_speed(air, reference.ias_kt);
+                self.not_away(pitch, situation, air)
             }
+            Vertical::Glide => self.laws.pitch_for_speed(air, reference.ias_kt),
             Vertical::Descent => situation
                 .descent_path()
                 .map_or(reference.pitch_deg, |path| {

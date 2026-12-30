@@ -13,7 +13,7 @@ use crate::inputs::Controller;
 use crate::modes::{Lateral, Vertical};
 use crate::shown::{
     Armed, Director, FailedServos, Protection, Reference, ServoTest, ServosShown, Shown,
-    SpeedLimit, SpeedShown, TrimShown,
+    SpeedLimit, TrimShown,
 };
 
 /// What was read last, as far as the deck is told of it.
@@ -96,11 +96,7 @@ impl Autopilot {
             is_yaw_damped: self.yaw_damper,
             yaw_undamped: disconnected(&self.yaw_disconnect),
             servos: self.servos_shown(),
-            speed: SpeedShown {
-                nears_slowest: false,
-                beyond: self.limit,
-                acts: self.limit.is_some(),
-            },
+            speed: self.speed,
             protection: Protection {
                 is_on: self.protection.is_on,
                 watches: seen.watches,
@@ -145,7 +141,7 @@ impl Autopilot {
                 descent: self.descent_armed.is_some(),
                 path: self.path_armed,
             },
-            set_back: None,
+            set_back: self.set_back(),
             kept_bank_deg: (self.lateral == Lateral::Roll).then_some(kept.roll_deg),
             reference: match self.vertical {
                 Vertical::Pitch => Some(Reference::Pitch(kept.pitch_deg)),
@@ -193,10 +189,11 @@ impl Autopilot {
                 .lost_vertical
                 .as_ref()
                 .map(|_| Of::VerticalModeLost),
-            self.limit.map(|limit| match limit {
-                SpeedLimit::Slowest => Of::TooSlow,
-                SpeedLimit::Fastest => Of::TooFast,
-            }),
+            match self.speed.beyond {
+                Some(SpeedLimit::Slowest) => Some(Of::TooSlow),
+                Some(SpeedLimit::Fastest) => Some(Of::TooFast),
+                None => self.speed.nears_slowest.then_some(Of::NearsSlowest),
+            },
             self.protection.levels.then_some(Of::LevelsByItself),
             self.trim_switch.is_stuck.then_some(Of::TrimSwitchStuck),
             seen.has_system_failed.then_some(Of::SystemFailed),
