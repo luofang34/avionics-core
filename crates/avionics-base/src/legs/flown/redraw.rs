@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::memory::Full;
 
-use super::super::pace::ROOM_KT;
-use super::{Flown, Leg, Moving, Pace, Pair, Path};
+use super::super::pace::{ROOM_KT, turn_bank_deg};
+use super::{Flown, Leg, Moving, Pace, Pair, Path, Row};
 
 /// A turn that is drawn without room for more speed is planned again when the aircraft is faster by
 /// this, knots.
@@ -20,13 +20,17 @@ const REPLAN_DEG: f64 = 1.0;
 /// Whoever flies the line rolls in shortly before the turn, and displays count the last ten seconds
 /// to it. Both would go back if a gust moved it away then, and the count would leave out seconds if
 /// it came nearer. A slower aircraft flies the turn as it is drawn with less bank. A faster one
-/// would need more, so for that it is planned again up to the turn.
+/// would need more, so for that it is planned again up to the turn, unless the new one takes more
+/// bank still.
 ///
 /// It is more than the ten seconds that are told. Those are counted with the speed over the ground,
 /// and these with the airspeed and the wind that is known, so in a gust a turn may be told that is
 /// still more than ten seconds away here. How much more it has to be depends on the gusts, and
 /// hardly on how often the turn is planned or how fast the aircraft rolls.
 const KEPT_S: f64 = 11.0;
+/// A turn that is so close is kept for a faster aircraft that has no room for another one, until it
+/// takes this much more bank than it is planned with, degrees.
+const KEPT_OVER_DEG: f64 = 1.5;
 /// A heading leg is drawn again when the aircraft is this far off its line, nautical miles.
 const REDRAW_NM: f64 = 0.02;
 
@@ -142,10 +146,38 @@ impl Flown {
             self.row
                 .recut(self.piece, located.along_nm, pair, &moving.pace)
         });
-        if let Some(row) = row {
-            self.row = row?;
-            self.planned = Some(Planned::for_pace(&moving.pace));
+        let Some(row) = row.transpose()? else {
+            return Ok(());
+        };
+        if self.is_kept_for_a_faster(&row, moving) {
+            return Ok(());
         }
+        self.row = row;
+        self.planned = Some(Planned::for_pace(&moving.pace));
         Ok(())
+    }
+
+    /// Whether the turn stays as it is drawn though the aircraft is faster: it is close, and takes
+    /// no more bank than the one in `row` would.
+    ///
+    /// At a short leg there is room for the usual turn up to some speed, and above it only for the
+    /// steep one. A turn at the same corner begins later only where it is tighter, so one that
+    /// would move away always takes more bank than the one that stays, which needs no other limit.
+    /// Where there is no room for the steep one either, the drawn one may take [`KEPT_OVER_DEG`]
+    /// more than it is planned with.
+    fn is_kept_for_a_faster(&self, row: &Row, moving: &Moving) -> bool {
+        let radius_nm = |row: &Row| row.next.turning.as_ref()?.radius_nm().map(f64::abs);
+        let Some((planned, drawn_nm)) = self.planned.zip(radius_nm(&self.row)) else {
+            return false;
+        };
+        let is_gentle = radius_nm(row).map_or_else(
+            || {
+                let bank_deg = |kt| turn_bank_deg(kt, drawn_nm);
+                let now = Planned::for_pace(&moving.pace);
+                bank_deg(now.kt) - bank_deg(planned.kt + self.row.room_kt) <= KEPT_OVER_DEG
+            },
+            |other_nm| drawn_nm >= other_nm,
+        );
+        is_gentle && !planned.is_past_limit(&moving.pace) && self.is_close_to_turn(moving)
     }
 }
