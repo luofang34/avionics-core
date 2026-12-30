@@ -126,3 +126,74 @@ pub(crate) fn undated(coverage: &str) -> Edition<'_> {
         ..Edition::default()
     }
 }
+
+/// Parses three numeric parts separated by `between`.
+fn numbers(text: &str, between: char) -> Option<[u16; 3]> {
+    let mut parts = text.split(between).map(str::parse::<u16>);
+    match [parts.next(), parts.next(), parts.next(), parts.next()] {
+        [Some(Ok(first)), Some(Ok(second)), Some(Ok(third)), None] => Some([first, second, third]),
+        _ => None,
+    }
+}
+
+/// Noon UTC in seconds from 1970 of a day written `MM/DD/YY`.
+fn noon_of(month_day_year: &str) -> Option<i64> {
+    let [month, day, year] = numbers(month_day_year, '/')?;
+    let full_year = 2_000_u16.checked_add(year)?;
+    let is_valid = (1..=12).contains(&month) && (1..=31).contains(&day);
+    is_valid.then(|| days([full_year, month, day]) * DAY_S + DAY_S / 2)
+}
+
+/// Converts a day written `YYYY/MM/DD` into `MM/DD/YY`.
+pub(crate) fn month_first(year_first: &str) -> String {
+    let mut parts = year_first.splitn(3, '/');
+    match [parts.next(), parts.next(), parts.next()] {
+        [Some(year), Some(month), Some(day)] => {
+            format!("{month}/{day}/{}", year.get(2..).unwrap_or_default())
+        }
+        _ => String::new(),
+    }
+}
+
+impl Dates {
+    /// Those of a database issued on `month_day_year` (`MM/DD/YY`) that is good for `days_good`
+    /// days.
+    pub(crate) fn good_for(month_day_year: &str, days_good: i64) -> Option<Self> {
+        let noon = noon_of(month_day_year)?;
+        let until = noon.checked_add(days_good.checked_mul(DAY_S)?)?;
+        Some(Self {
+            cycle: String::new(),
+            effective: written(noon),
+            expires: written(until),
+            span_utc_s: (noon, until),
+        })
+    }
+
+    /// Those of a database issued for a cycle and dated `month_day_year` (`MM/DD/YY`), where
+    /// `beside` names the cycle of the set it came with.
+    pub(crate) fn of_issue(month_day_year: &str, beside: Option<&str>) -> Option<Self> {
+        let set_cycle = beside.and_then(|code| {
+            let year = code.get(..2)?.parse::<u16>().ok()?;
+            let ordinal = code.get(2..)?.parse::<u16>().ok()?;
+            Self::of_cycle([year, ordinal])
+        });
+        let Some(noon) = noon_of(month_day_year) else {
+            return set_cycle;
+        };
+        let own = AiracCycle::active_at_unix_seconds(noon);
+        let (begins, _) = own.effective_unix_seconds();
+        let ahead = noon - begins >= DAY_S;
+        let chosen = match set_cycle {
+            Some(ref set) if ahead && set.span_utc_s.0 > begins => set.clone(),
+            _ => {
+                let [y, m, d] = civil(begins.div_euclid(DAY_S)).map(u16::try_from);
+                Self::beginning([y.ok()?, m.ok()?, d.ok()?])?
+            }
+        };
+        Some(Self {
+            effective: written(noon),
+            span_utc_s: (noon, chosen.span_utc_s.1),
+            ..chosen
+        })
+    }
+}

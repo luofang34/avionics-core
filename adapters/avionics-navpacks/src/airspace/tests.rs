@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::ops::ControlFlow;
+
+use avionics_base::earth::LatLon;
+use avionics_base::navdata::{
+    AirspaceClass, AirspaceId, FrequencyUse, Limit, NavDb, NavDbError, PublishedLimit,
+};
+
+use super::fixtures::{Shelf, airspace_archive};
+use super::{AirspaceError, Airspaces};
+
+/// At this level a tile ends at 75.9375 degrees west and at 40.98 degrees north, so all of
+/// these are cut into pieces.
+const CORNERS: [f64; 4] = [40.6, -76.4, 41.2, -75.6];
+const MIDDLE: LatLon = LatLon::new(40.9, -76.0);
+
+fn shelf(part: &'static str, class: &'static str, floor: i32, top: i32) -> Shelf {
+    Shelf {
+        corners: CORNERS,
+        hole: None,
+        words: vec![
+            ("airspace_key", "TST"),
+            ("ident", "TST"),
+            ("name", "TESTVILLE"),
+            ("class", class),
+            ("local_type", class),
+            ("part", part),
+            ("lower_datum", if floor == 0 { "sfc" } else { "msl" }),
+            ("upper_datum", "msl"),
+        ],
+        numbers: vec![("lower_ft", floor), ("upper_ft", top)],
+    }
+}
+
+fn read(shelves: &[Shelf]) -> Airspaces {
+    Airspaces::read(&airspace_archive(shelves)).expect("the fixture is an archive")
+}
+
+struct OwnedSpace {
+    id: AirspaceId,
+    name: String,
+    ident: Option<String>,
+    class: AirspaceClass,
+    floor: Limit,
+    ceiling: Limit,
+    is_inside: bool,
+    edge_nm: f64,
+}
+
+fn collect_near(
+    spaces: &Airspaces,
+    at: LatLon,
+    radius_nm: f64,
+    ground_ft: impl Fn(LatLon) -> Option<f64>,
+) -> Vec<OwnedSpace> {
+    let mut out = Vec::new();
+    spaces
+        .airspaces_near(at, radius_nm, ground_ft, usize::MAX, &mut |a| {
+            out.push(OwnedSpace {
+                id: a.id,
+                name: a.name.into(),
+                ident: a.ident.map(Into::into),
+                class: a.class,
+                floor: a.floor,
+                ceiling: a.ceiling,
+                is_inside: a.beside.is_inside,
+                edge_nm: a.beside.edge_nm,
+            });
+            ControlFlow::Continue(())
+        })
+        .expect("airspaces query");
+    out
+}
+
+fn outline_of(spaces: &Airspaces, id: AirspaceId, coarse_nm: f64) -> Vec<Vec<LatLon>> {
+    let mut rings = Vec::new();
+    spaces
+        .airspace_outline(id, coarse_nm, &mut |ring| {
+            rings.push(ring.to_vec());
+            ControlFlow::Continue(())
+        })
+        .expect("outline query");
+    rings
+}
+
+#[test]
+fn the_pieces_of_an_airspace_are_joined_to_one_outline() {
+    let airspaces = read(&[shelf("full", "D", 0, 2_600)]);
+    assert_eq!(airspaces.len(), 1);
+    assert_eq!(airspaces.cycle(), "2611");
+    let near = collect_near(&airspaces, MIDDLE, 1.0, |_| Some(0.0));
+    assert_eq!(near[0].name, "TESTVILLE");
+    assert_eq!(near[0].ident.as_deref(), Some("TST"));
+    assert_eq!(near[0].class, AirspaceClass::D);
+    assert!(near[0].is_inside);
+    assert_eq!(near[0].floor.published, PublishedLimit::Surface);
+    assert_eq!(near[0].ceiling.published, PublishedLimit::AboveSea(2_600.0));
+    assert_eq!(near[0].ceiling.above_sea_ft, Some(2_600.0));
+    assert!(!near[0].ceiling.is_worked_out());
+    let rings = outline_of(&airspaces, near[0].id, 0.0);
+    assert_eq!(rings.len(), 1);
+    assert_eq!(rings[0].len(), 4, "{rings:?}");
+    let [south, west, north, east] = CORNERS;
+    for corner in &rings[0] {
+        let off = |at: f64, edges: [f64; 2]| {
+            edges
+                .map(|edge| (at - edge).abs())
+                .into_iter()
+                .fold(1.0, f64::min)
+        };
+        assert!(off(corner.lat_deg, [south, north]) < 1e-3, "{corner:?}");
+        assert!(off(corner.lon_deg, [west, east]) < 1e-3, "{corner:?}");
+    }
+}
+
+#[test]
+fn a_stepped_airspace_is_one_volume_for_each_floor() {
+    let with_top = |mut shelf: Shelf| {
+        shelf.numbers.push(("sector_upper_ft", 7_000));
+        shelf.words.push(("sector_upper_datum", "msl"));
+        shelf
+    };
+    let steps = || {
+        [
+            shelf("walls", "B", 0, 1_500),
+            shelf("floor", "B", 1_500, 3_000),
+            shelf("walls", "B", 1_500, 3_000),
+            shelf("floor", "B", 3_000, 7_000),
+            shelf("roof", "B", 3_000, 7_000),
+        ]
+    };
+    let heights = |airspaces: &Airspaces| {
+        let near = collect_near(airspaces, MIDDLE, 1.0, |_| Some(0.0));
+        let mut out: Vec<_> = near
+            .iter()
+            .map(|a| (a.floor.above_sea_ft, a.ceiling.above_sea_ft))
+            .collect();
+        out.sort_by(|a, b| a.0.unwrap_or(0.0).total_cmp(&b.0.unwrap_or(0.0)));
+        out
+    };
+    let expected = [
+        (Some(0.0), Some(7_000.0)),
+        (Some(1_500.0), Some(7_000.0)),
+        (Some(3_000.0), Some(7_000.0)),
+    ];
+    assert_eq!(heights(&read(&steps().map(with_top))), expected);
+    assert_eq!(heights(&read(&steps())), expected);
+}
+
+#[test]
+fn special_use_areas_keep_their_kind() {
+    let kinds = [
+        ("P", AirspaceClass::Prohibited),
+        ("R", AirspaceClass::Restricted),
+        ("W", AirspaceClass::Warning),
+        ("A", AirspaceClass::Alert),
+        ("MOA", AirspaceClass::Military),
+        ("NSA", AirspaceClass::Other),
+    ];
+    for (code, class) in kinds {
+        let near = collect_near(&read(&[shelf("full", code, 0, 9_000)]), MIDDLE, 1.0, |_| {
+            Some(0.0)
+        });
+        assert_eq!(near[0].class, class, "{code}");
+    }
+}
+
+#[test]
+fn the_areas_beside_the_archive_are_airspaces_like_the_others() {
+    let square = "[[40.8,-76.1],[40.8,-75.9],[41.0,-75.9],[41.0,-76.1],[40.8,-76.1]]";
+    let area = |name: &str, kind: &str, floor: &str, ceiling: &str| {
+        format!(r#"["{name}","{kind}",{floor},{ceiling},{square}]"#)
+    };
+    let areas = [
+        area("TEST TRSA", "TRSA", r#"[2500,"MSL"]"#, r#"[7500,"MSL"]"#),
+        area("TEST MODE C", "MODE-C", r#"[0,"SFC"]"#, r#"[10000,"MSL"]"#),
+        area("TEST ADIZ", "ADIZ", r#"[0,"SFC"]"#, "null"),
+        area("TEST RULES", "SATA", r#"[500,"SFC"]"#, r#"[3000,"MSL"]"#),
+    ];
+    let file = format!(
+        r#"{{"effective":"2026/12/23","areas":[{}]}}"#,
+        areas.join(",")
+    );
+    let mut spaces = read(&[shelf("full", "D", 0, 2_600)]);
+    assert_eq!(spaces.add_areas(file.as_bytes()).unwrap(), "2026/12/23");
+    let near = collect_near(&spaces, MIDDLE, 1.0, |_| Some(300.0));
+    let known: Vec<_> = near
+        .iter()
+        .map(|a| {
+            (
+                a.name.as_str(),
+                a.class,
+                a.floor.above_sea_ft,
+                a.ceiling.above_sea_ft,
+            )
+        })
+        .collect();
+    assert_eq!(known.len(), 5);
+    assert!(known.contains(&("TESTVILLE", AirspaceClass::D, Some(0.0), Some(2_600.0))));
+    assert!(known.contains(&(
+        "TEST TRSA",
+        AirspaceClass::RadarService,
+        Some(2_500.0),
+        Some(7_500.0)
+    )));
+    assert!(known.contains(&(
+        "TEST MODE C",
+        AirspaceClass::ModeCVeil,
+        Some(0.0),
+        Some(10_000.0)
+    )));
+    assert!(known.contains(&("TEST ADIZ", AirspaceClass::Identification, Some(0.0), None)));
+    assert!(known.contains(&(
+        "TEST RULES",
+        AirspaceClass::Other,
+        Some(800.0),
+        Some(3_000.0)
+    )));
+    let refused = spaces.add_areas(b"{\"areas\":[]}");
+    assert!(matches!(refused, Err(AirspaceError::Damaged { .. })));
+}
+
+#[test]
+fn an_airspace_is_near_from_its_edge_not_its_middle() {
+    let airspaces = read(&[shelf("full", "C", 0, 4_000)]);
+    // Its south edge is 40.6 north: six nautical miles from here.
+    let south = LatLon::new(40.5, -76.0);
+    assert!(collect_near(&airspaces, south, 5.5, |_| Some(0.0)).is_empty());
+    let found = collect_near(&airspaces, south, 6.5, |_| Some(0.0));
+    assert_eq!(found.len(), 1);
+    assert!(!found[0].is_inside);
+    assert!((found[0].edge_nm - 6.0).abs() < 0.2, "{}", found[0].edge_nm);
+    let ahead = airspaces
+        .airspace_ahead_nm(found[0].id, south, 0.0, 20.0)
+        .expect("ahead query")
+        .expect("should hit");
+    assert!((ahead - 6.0).abs() < 0.2, "{ahead}");
+    assert_eq!(
+        airspaces.airspace_ahead_nm(found[0].id, MIDDLE, 0.0, 20.0),
+        Ok(None)
+    );
+}
+
+#[test]
+fn an_id_of_another_edition_is_refused() {
+    let airspaces = read(&[shelf("full", "D", 0, 2_600)]);
+    let stale = AirspaceId {
+        edition: airspaces.edition_id().wrapping_add(99),
+        number: 0,
+    };
+    assert_eq!(
+        airspaces.airspace_ahead_nm(stale, MIDDLE, 0.0, 10.0),
+        Err(NavDbError::OtherEdition)
+    );
+    assert_eq!(
+        airspaces.airspace_outline(stale, 0.0, &mut |_| ControlFlow::Continue(())),
+        Err(NavDbError::OtherEdition)
+    );
+    assert_eq!(
+        airspaces.airspace_frequencies(stale, 10, &mut |_| ControlFlow::Continue(())),
+        Err(NavDbError::OtherEdition)
+    );
+}
+
+#[test]
+fn a_damaged_archive_is_refused() {
+    let archive = airspace_archive(&[shelf("full", "D", 0, 2_600)]);
+    let half = &archive[..archive.len() / 2];
+    let mut scrambled = archive.clone();
+    scrambled[130..150].fill(0xff);
+    for bytes in [&[][..], half, &scrambled] {
+        let refused = Airspaces::read(bytes);
+        assert!(matches!(refused, Err(AirspaceError::Damaged { .. })));
+    }
+}
+
+#[test]
+fn an_airspace_has_the_frequencies_of_who_controls_it() {
+    let mut tower = shelf("full", "D", 0, 2_600);
+    let published = "123.95|ATIS|WILMINGTON|;126.00|TWR|WILMINGTON|;\
+                     118.35|APCH|PHILADELPHIA|LOW;285.60|APCH|PHILADELPHIA|;?|TWR|X|";
+    tower.words.push(("freqs", published));
+    let mut silent = shelf("full", "D", 0, 2_600);
+    silent.words.push(("airspace_key", "OTHER"));
+    silent.words.push(("name", "OTHER"));
+    let airspaces = read(&[tower, silent]);
+    let near = collect_near(&airspaces, MIDDLE, 1.0, |_| Some(0.0));
+    let freqs_of = |name: &str| {
+        let space = near.iter().find(|s| s.name == name).unwrap();
+        let mut out = Vec::new();
+        airspaces
+            .airspace_frequencies(space.id, usize::MAX, &mut |f| {
+                out.push((
+                    String::from(f.service),
+                    f.khz,
+                    f.usable,
+                    f.notes.iter().map(|n| String::from(*n)).collect::<Vec<_>>(),
+                ));
+                ControlFlow::Continue(())
+            })
+            .expect("frequencies query");
+        out
+    };
+    let offered = freqs_of("TESTVILLE");
+    let called: Vec<_> = offered.iter().map(|f| (f.0.as_str(), f.1)).collect();
+    assert_eq!(
+        called,
+        [
+            ("WILMINGTON ATIS", 123_950),
+            ("WILMINGTON Tower", 126_000),
+            ("PHILADELPHIA Approach", 118_350),
+        ]
+    );
+    assert_eq!(offered[0].2, FrequencyUse::ReceiveOnly);
+    assert_eq!(offered[1].2, FrequencyUse::TalkAndListen);
+    assert_eq!(offered[2].3, ["Sector: LOW"]);
+    assert!(freqs_of("OTHER").is_empty());
+}
