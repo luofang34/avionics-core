@@ -23,7 +23,9 @@ mod law;
 mod protection;
 #[cfg(test)]
 mod tests;
+mod turning;
 
 pub use gains::{CheckedGains, Gains};
-pub use law::{Controls, Seen, Servos};
+pub use law::{Controls, Servos};
 pub use protection::Protection;
+pub use turning::Seen;
