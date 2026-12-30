@@ -141,6 +141,7 @@ impl Autopilot {
             self.capture_as_vertical(path);
             return;
         }
+        self.forget_end_left(situation, air);
         if self.meets_descent(situation, air) {
             self.descent_armed = None;
             self.altitude_armed = None;
