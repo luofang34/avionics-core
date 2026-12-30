@@ -127,13 +127,15 @@ impl Flown {
         self.planned.is_none_or(|planned| {
             planned.is_past_limit(&moving.pace)
                 || planned.is_too_slow_for(&moving.pace, self.row.room_kt)
-                || (planned.is_too_fast_for(&moving.pace) && !self.is_close_to_turn(moving))
+                || (planned.is_too_fast_for(&moving.pace)
+                    && !self.is_close_to_turn(&self.row, moving))
         })
     }
 
-    /// Whether the piece that is flown ends within [`KEPT_S`].
-    fn is_close_to_turn(&self, moving: &Moving) -> bool {
-        let located = self.piece().zip(self.located(moving.at));
+    /// Whether the piece that is flown ends within [`KEPT_S`] where the leg is drawn as in `row`.
+    fn is_close_to_turn(&self, row: &Row, moving: &Moving) -> bool {
+        let piece = row.segments.get(self.piece);
+        let located = piece.zip(self.located(moving.at));
         let ground_kt = moving.pace.ground_kt(moving.track_deg);
         located.is_some_and(|(piece, located)| {
             (piece.length_nm() - located.along_nm) * 3_600.0 < ground_kt * KEPT_S
@@ -149,12 +151,27 @@ impl Flown {
         let Some(row) = row.transpose()? else {
             return Ok(());
         };
-        if self.is_kept_for_a_faster(&row, moving) {
+        if self.is_kept_for_a_slower(&row, moving) || self.is_kept_for_a_faster(&row, moving) {
             return Ok(());
         }
         self.row = row;
         self.planned = Some(Planned::for_pace(&moving.pace));
         Ok(())
+    }
+
+    /// Whether the turn stays as it is drawn though the aircraft is slower, because the one in `row`
+    /// would be close at once.
+    ///
+    /// A slower aircraft may have room for the usual turn in the place of the steep one. That begins
+    /// seconds earlier, and would come as a surprise. Where no turn is drawn, because the aircraft
+    /// was too fast for any, a late one is better than to fly past the corner.
+    fn is_kept_for_a_slower(&self, row: &Row, moving: &Moving) -> bool {
+        let is_slower = |planned: Planned| {
+            planned.is_too_fast_for(&moving.pace) && !planned.is_past_limit(&moving.pace)
+        };
+        self.row.next.turning.is_some()
+            && self.planned.is_some_and(is_slower)
+            && self.is_close_to_turn(row, moving)
     }
 
     /// Whether the turn stays as it is drawn though the aircraft is faster: it is close, and takes
@@ -178,6 +195,8 @@ impl Flown {
             },
             |other_nm| drawn_nm >= other_nm,
         );
-        is_gentle && !planned.is_past_limit(&moving.pace) && self.is_close_to_turn(moving)
+        is_gentle
+            && !planned.is_past_limit(&moving.pace)
+            && self.is_close_to_turn(&self.row, moving)
     }
 }

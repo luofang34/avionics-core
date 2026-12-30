@@ -296,6 +296,29 @@ fn the_count_goes_on_where_the_room_for_the_usual_turn_comes_and_goes() {
     }
 }
 
+/// Fast enough for the steep turn when it is planned, and in a lull slow enough for the usual one,
+/// which begins six to nine seconds earlier. The steep one is still farther away than what is
+/// counted, and the usual one is not.
+#[test]
+fn the_count_does_not_begin_late_where_a_lull_makes_room_for_the_usual_turn() {
+    let flights = [
+        (CORNERS[3], 120.0, [3.0, 22.0, 47.0]),
+        (CORNERS[4], 114.0, [10.0, 34.0, 54.0]),
+    ];
+    for (corner, airspeed_kt, phases) in flights {
+        let corner = Corner {
+            airspeed_kt,
+            ..corner
+        };
+        for phase in phases {
+            let seen = round(corner, Change::Gusts(5.0, phase));
+            let missed = (seen.counted_back, seen.left_out);
+            assert_eq!(missed, (0, 0), "{corner:?} {phase}: {seen:?}");
+            assert!(seen.bank_deg <= corner.bank_deg, "{corner:?} {phase}");
+        }
+    }
+}
+
 /// A turn that is moved away is drawn for the lull, and asks for more bank after it.
 #[test]
 fn a_turn_asks_for_no_more_bank_in_gusts_than_it_is_planned_with() {
@@ -307,8 +330,13 @@ fn a_turn_asks_for_no_more_bank_in_gusts_than_it_is_planned_with() {
 
 /// Coming to the turn with little time left.
 fn shortly_before(corner: Corner) -> Approaching {
+    coming_to(corner, KEPT_S - 4.0)
+}
+
+/// So many seconds before the turn, or before the corner where no turn is drawn.
+fn coming_to(corner: Corner, end_s: f64) -> Approaching {
     let mut flight = Approaching::new(corner);
-    let is_far = |left_s| left_s > KEPT_S - 4.0;
+    let is_far = |left_s| left_s > end_s;
     while flight.left_s(&flight.known()).is_some_and(is_far) {
         flight.step(&flight.known());
         flight.steer();
@@ -342,6 +370,49 @@ fn a_turn_that_loses_its_room_stays_until_the_steep_one_takes_less_bank() {
         assert!(is_same || now_nm > drawn_nm, "{more_kt}: {now_nm}");
         let bank_deg = turn_bank_deg(ground_kt + more_kt, now_nm);
         assert!(bank_deg < TURNING.steep_deg + 0.01, "{more_kt}: {bank_deg}");
+    }
+}
+
+/// At 146 kt over the ground there is room for the steep turn alone, and at 140 kt for the usual
+/// one, which begins seven seconds earlier.
+#[test]
+fn a_steep_turn_stays_where_the_usual_one_would_begin_at_once() {
+    let corner = Corner {
+        airspeed_kt: 116.0,
+        ..CORNERS[4]
+    };
+    for (left_s, stays) in [(12.0, true), (16.0, true), (20.0, false)] {
+        let mut flight = coming_to(corner, left_s);
+        let mut moving = flight.known();
+        let drawn_nm = flight.radius_nm();
+        moving.pace.airspeed_kt -= 6.0;
+        flight.step(&moving);
+        let now_nm = flight.radius_nm();
+        let is_same = (now_nm - drawn_nm).abs() < 1e-9;
+        assert_eq!(is_same, stays, "{left_s}: {drawn_nm} {now_nm}");
+        assert!(is_same || now_nm > drawn_nm + 0.2, "{left_s}: {now_nm}");
+    }
+}
+
+/// At 178 kt over the ground there is no room for any turn, and at 172 kt for the steep one, which
+/// begins nineteen seconds before the corner. Without it the aircraft would fly past the corner.
+#[test]
+fn a_turn_that_has_room_again_is_flown_however_late_it_comes() {
+    let corner = Corner {
+        airspeed_kt: 148.0,
+        ..CORNERS[4]
+    };
+    for from_corner_s in [40.0, 28.0, 22.0] {
+        let mut flight = coming_to(corner, from_corner_s);
+        assert_eq!(flight.flown.row().next.turning, None, "{from_corner_s}");
+        flight.aircraft.airspeed_kt -= 6.0;
+        let mut bank_deg = 0.0_f64;
+        while flight.flown.leg() == 0 {
+            flight.step(&flight.known());
+            bank_deg = flight.steer().map_or(bank_deg, |now| bank_deg.max(now));
+        }
+        let is_steep = (bank_deg - corner.bank_deg).abs() < 1.0;
+        assert!(is_steep, "{from_corner_s}: {bank_deg}");
     }
 }
 

@@ -4,12 +4,13 @@
 
 use avionics_base::memory::{Full, Ident, Name};
 use avionics_base::navdata::{ApproachGuidance, ProcedureHead, ProcedureKind};
+use serde::{Deserialize, Serialize};
 
 /// The name of a procedure or of a transition. Basis: assumed. A longer one is refused.
 pub type ProcedureName = Name<32>;
 
 /// A terminal procedure that is in a plan. Its legs are those of its part.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct LoadedProcedure {
     /// The airport it belongs to.
     pub airport: Ident,
