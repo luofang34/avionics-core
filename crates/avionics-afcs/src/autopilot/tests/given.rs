@@ -65,6 +65,22 @@ pub(in crate::autopilot::tests) fn servos(are_ready: bool) -> Servos {
     }
 }
 
+/// The servos work, and those of the roll and of the pitch have to hold so much.
+pub(in crate::autopilot::tests) fn efforts(roll: f64, pitch: f64) -> Servos {
+    let servo = |axis, effort| {
+        let body = Servo {
+            is_ready: Reading::told(true),
+            effort: reads(effort),
+        };
+        says(UnitKind::Servo(axis), body)
+    };
+    Servos {
+        roll: servo(Axis::Roll, roll),
+        pitch: servo(Axis::Pitch, pitch),
+        ..servos(true)
+    }
+}
+
 pub(in crate::autopilot::tests) fn wheels(on_ground: bool) -> Option<Message<Airframe>> {
     let body = Airframe {
         on_ground: Reading::told(on_ground),
