@@ -146,6 +146,68 @@ fn pushes_nose(flight: &mut Flight, nose_deg: f64, airspeed_kt: f64) -> Option<f
     push.map(|push| push.strength)
 }
 
+/// The aircraft banked by `bank_deg`. How hard it is pushed back then.
+fn pushes_bank(flight: &mut Flight, bank_deg: f64) -> Option<f64> {
+    given::banks(&mut flight.inputs, bank_deg);
+    flight.step();
+    let push = flight.autopilot.demand().push.roll;
+    push.map(|push| push.strength)
+}
+
+/// 190-02472-00 Rev. G, section 8.10, has a push at its greatest stay so until the bank or the
+/// pitch is back within its limit; in 190-02177-03_b, section 8.11, figures 8-75 and 8-77, it falls
+/// with them. That it does the same at an airspeed is assumed.
+#[test]
+fn a_push_at_its_greatest_stays_so_or_falls_with_what_it_pushes_back() {
+    type Flown = fn(&mut Flight, f64) -> Option<f64>;
+    let rules = FIRST.stability.unwrap();
+    let SlowPush::Airspeed { limit_kt: slow, .. } = rules.slow else {
+        panic!("the first deck goes by the airspeed");
+    };
+    let limits: [(&str, PushLimit, Flown); 6] = [
+        ("right", rules.bank_deg, pushes_bank),
+        ("left", rules.bank_deg.mirrored(), pushes_bank),
+        ("up", rules.nose_up_deg, |flight, nose_deg| {
+            pushes_nose(flight, nose_deg, 90.0)
+        }),
+        ("down", rules.nose_down_deg, |flight, nose_deg| {
+            pushes_nose(flight, nose_deg, 90.0)
+        }),
+        ("fast", rules.fast_kt, |flight, airspeed_kt| {
+            pushes_nose(flight, 2.0, airspeed_kt)
+        }),
+        ("slow", slow, |flight, airspeed_kt| {
+            pushes_nose(flight, 2.0, airspeed_kt)
+        }),
+    ];
+    for (name, limit, fly) in limits {
+        for keeps_greatest in [true, false] {
+            let mut flight = Flight::of(with(|rules| rules.keeps_greatest = keeps_greatest));
+            // Where it is on the way from where the push ends to where it is greatest. It begins in
+            // the middle.
+            for (way, share) in [
+                (0.4, None),
+                (1.1, Some(1.0)),
+                (0.8, Some(if keeps_greatest { 1.0 } else { 0.8 })),
+                (0.6, Some(if keeps_greatest { 1.0 } else { 0.6 })),
+                (0.4, Some(0.4)),
+                (0.8, Some(0.8)),
+                (0.0, None),
+                (0.4, None),
+            ] {
+                let value = limit.until + way * (limit.full - limit.until);
+                let strength = fly(&mut flight, value);
+                let case = (name, keeps_greatest, way, strength);
+                assert_eq!(strength.is_some(), share.is_some(), "{case:?}");
+                let off = strength
+                    .zip(share)
+                    .map(|(strength, share)| strength - share);
+                assert!(off.is_none_or(|off| off.abs() < 1e-9), "{case:?}");
+            }
+        }
+    }
+}
+
 /// Near its own limit, but not over it, the airspeed keeps no push that the pitch has begun, nor
 /// the pitch one of the airspeed.
 #[test]

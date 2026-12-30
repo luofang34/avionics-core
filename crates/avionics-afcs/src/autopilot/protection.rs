@@ -79,8 +79,8 @@ impl Guard {
 
     /// How hard the nose is pushed down for a low airspeed at `tick`, if it is.
     fn slow(&mut self, tick: &Tick, situation: &Situation<'_>, air: &AirState) -> Option<f64> {
-        let rule = situation.of.stability?.slow;
-        let (is_slow, after) = match rule {
+        let rules = situation.of.stability?;
+        let (is_slow, after) = match rules.slow {
             SlowPush::Airspeed { limit_kt, after } => (air.ias_kt < limit_kt.from, after),
             SlowPush::StallWarning { after, .. } => (situation.is_stalling, after),
         };
@@ -93,8 +93,10 @@ impl Guard {
         if is_landing || !(begins || was.is_some()) {
             return None;
         }
-        match rule {
-            SlowPush::Airspeed { limit_kt, .. } => strength_below(air.ias_kt, limit_kt, was),
+        match rules.slow {
+            SlowPush::Airspeed { limit_kt, .. } => {
+                strength_below(&rules, air.ias_kt, limit_kt, was)
+            }
             SlowPush::StallWarning { strength, .. } => is_slow.then_some(strength),
         }
     }
@@ -126,7 +128,7 @@ impl Guard {
 }
 
 /// How hard `value` is pushed back at `limit`, if it is. `was` is how hard it was until now.
-fn strength_at(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
+fn strength_at(rules: &Stability, value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
     let begins = if was.is_some() {
         limit.until
     } else {
@@ -135,15 +137,21 @@ fn strength_at(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
     if value <= begins {
         return None;
     }
-    if value > limit.from && was.is_some_and(|was| was >= 1.0) {
+    let was_greatest = was.is_some_and(|was| was >= 1.0);
+    if rules.keeps_greatest && was_greatest && value > limit.from {
         return Some(1.0);
     }
     Some(((value - limit.until) / (limit.full - limit.until)).clamp(0.0, 1.0))
 }
 
 /// The same at one that grows downward.
-fn strength_below(value: f64, limit: PushLimit, was: Option<f64>) -> Option<f64> {
-    strength_at(-value, limit.mirrored(), was)
+fn strength_below(
+    rules: &Stability,
+    value: f64,
+    limit: PushLimit,
+    was: Option<f64>,
+) -> Option<f64> {
+    strength_at(rules, -value, limit.mirrored(), was)
 }
 
 impl Autopilot {
@@ -219,7 +227,7 @@ fn flies(rules: &Stability, state: &State) -> bool {
 
 fn push_roll(rules: &Stability, state: &State, was: Option<Push>) -> Option<Push> {
     let was = was.map(|push| push.strength);
-    let strength = strength_at(state.roll_deg.abs(), rules.bank_deg, was)?;
+    let strength = strength_at(rules, state.roll_deg.abs(), rules.bank_deg, was)?;
     Some(Push {
         toward_deg: rules.bank_deg.until * state.roll_deg.signum(),
         strength,
@@ -242,10 +250,10 @@ impl NosePushes {
     /// The next ones, with that for a low airspeed.
     fn go_on(&self, rules: &Stability, state: &State, air: &AirState, slow: Option<f64>) -> Self {
         let pushes = Self {
-            high: strength_at(state.pitch_deg, rules.nose_up_deg, self.high),
+            high: strength_at(rules, state.pitch_deg, rules.nose_up_deg, self.high),
             slow,
-            low: strength_below(state.pitch_deg, rules.nose_down_deg, self.low),
-            fast: strength_at(air.ias_kt, rules.fast_kt, self.fast),
+            low: strength_below(rules, state.pitch_deg, rules.nose_down_deg, self.low),
+            fast: strength_at(rules, air.ias_kt, rules.fast_kt, self.fast),
         };
         // Nothing is pushed when it is both, which no pitch would mend.
         let is_both = pushes.down().is_some() && pushes.up().is_some();
