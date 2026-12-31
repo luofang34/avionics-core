@@ -55,7 +55,8 @@ impl Folders {
     /// simulator fills, so that a panel shows the navaids that its simulator has. After it come
     /// the cycles that were built on this computer and are in force, see
     /// [`cycles_in_force_blocking`]. One of those that corrects the user's own goes before it: a
-    /// cycle is published again when it was wrong.
+    /// cycle is published again when it was wrong. Finally, `Flightbag/dist` in the user's home is
+    /// appended as a fallback when it is a directory and not already listed.
     #[must_use]
     pub fn places_blocking(&self, utc_s: i64) -> Vec<PathBuf> {
         let of_simulator = || Some(self.of_programs.as_ref()?.join("Simulate/navdata"));
@@ -77,7 +78,16 @@ impl Folders {
         let (corrections, others): (Vec<_>, Vec<_>) = built.into_iter().partition(is_correction);
         let corrections = corrections.into_iter().map(|cycle| cycle.folder);
         let others = others.into_iter().map(|cycle| cycle.folder);
-        corrections.chain(own).chain(others).collect()
+        let mut places: Vec<PathBuf> = corrections.chain(own).chain(others).collect();
+        if let Some(dist) = self
+            .home
+            .as_ref()
+            .map(|home| home.join("Flightbag/dist"))
+            .filter(|dir| dir.is_dir() && !places.contains(dir))
+        {
+            places.push(dist);
+        }
+        places
     }
 }
 

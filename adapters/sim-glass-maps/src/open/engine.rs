@@ -11,7 +11,7 @@ use sim_maplibre::{CockpitDeviceTier, HostGpu, SharedMapRuntime};
 use sim_render::HeadlessGpu;
 
 use super::{
-    painter::{Drawn, Draws, Ground, Lost, Progress},
+    painter::{Drawn, Draws, Ground, GroundView, Lost, Progress},
     tiles::Supply,
 };
 use crate::{GlassMaps, Pacing, camera::picture_size};
@@ -49,11 +49,16 @@ fn lost(error: &dyn std::error::Error) -> Lost {
     Lost(words)
 }
 
-/// `view` with the ground that its map needs until the next picture.
+/// `view` with the ground that its map needs until the next picture. A conformal view uses the
+/// exact screen rectangle so its picture aligns pixel for pixel without reprojection.
 fn with_margin(view: &MapView) -> MapView {
+    let rect = match view.content {
+        MapContent::TopDown(_) => view.rect.inset(-MARGIN),
+        MapContent::Conformal(_) | MapContent::Chart(_) => view.rect,
+    };
     MapView {
         id: view.id.clone(),
-        rect: view.rect.inset(-MARGIN),
+        rect,
         content: view.content,
     }
 }
@@ -140,8 +145,12 @@ impl Display {
         self.handed_on.retain(|(known, _)| is_asked(known));
         let mut grounds = Vec::new();
         for MapView { id, rect, content } in views {
-            let MapContent::TopDown(view) = content else {
-                continue;
+            let ground_view = match content {
+                MapContent::TopDown(view) => GroundView::TopDown(*view),
+                MapContent::Conformal(view) => GroundView::Conformal {
+                    whole: self.maps.shows_ground_from(view.lat_deg, view.lon_deg),
+                },
+                MapContent::Chart(_) => continue,
             };
             let drew_at = self.maps.engine_drew_at(id);
             let before = self.handed_on.iter().find(|(known, _)| known == id);
@@ -154,7 +163,7 @@ impl Display {
             };
             grounds.push(Ground {
                 id: id.clone(),
-                view: *view,
+                view: ground_view,
                 rect: *rect,
                 size: picture_size(*rect, scale),
                 rgba: rgba.map_err(|error| lost(&error))?,

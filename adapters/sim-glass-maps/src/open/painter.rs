@@ -32,13 +32,22 @@ const RESTART: (Duration, Duration) = (Duration::from_secs(1), Duration::from_se
 /// How long the program waits at its end for a map that is being drawn.
 const END: Duration = Duration::from_secs(2);
 
+/// What a finished picture of the ground shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum GroundView {
+    /// A map from above, with its projection and detail.
+    TopDown(TopDownView),
+    /// The ground ahead, with whether the eye sees whole terrain.
+    Conformal { whole: bool },
+}
+
 /// A finished picture of the ground.
 #[derive(Debug)]
 pub(crate) struct Ground {
     pub(crate) id: String,
-    /// What it shows, and the projection it was drawn for.
-    pub(super) view: TopDownView,
-    /// What of the screen it covers in that projection. It reaches past the map on all sides.
+    /// What it shows, and how it was drawn.
+    pub(super) view: GroundView,
+    /// What of the screen it covers. For a map from above it reaches past the map on all sides.
     pub(super) rect: Rect,
     /// Its pixels, across and down.
     pub(super) size: [u32; 2],

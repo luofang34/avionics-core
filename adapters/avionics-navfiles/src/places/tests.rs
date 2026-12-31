@@ -87,37 +87,45 @@ fn folders(root: &Path) -> (Folders, PathBuf, PathBuf) {
 fn the_users_own_folder_comes_first_whatever_its_cycle() {
     let root = tempfile::tempdir().unwrap();
     let (folders, own, built) = folders(root.path());
+    let dist = root.path().join("home/Flightbag/dist");
     let now = cycle(&built, "now", CYCLES[1], FAA);
     // Nobody can tell its cycle, then it is an old one.
     assert_eq!(
         folders.places_blocking(BEGIN[1]),
-        [own.clone(), now.clone()]
+        [own.clone(), now.clone(), dist.clone()]
     );
     cycle(&own, ".", CYCLES[0], FAA);
-    assert_eq!(folders.places_blocking(BEGIN[1]), [own, now.clone()]);
+    assert_eq!(
+        folders.places_blocking(BEGIN[1]),
+        [own, now.clone(), dist.clone()]
+    );
     let named = made(root.path().join("named"));
     let other = Folders {
         named: Some(named.clone()),
         ..folders.clone()
     };
-    assert_eq!(other.places_blocking(BEGIN[1]), [named, now.clone()]);
+    assert_eq!(
+        other.places_blocking(BEGIN[1]),
+        [named, now.clone(), dist.clone()]
+    );
     let gone = Folders {
         named: Some(root.path().join("gone")),
         ..folders
     };
-    assert_eq!(gone.places_blocking(BEGIN[1]), [now]);
+    assert_eq!(gone.places_blocking(BEGIN[1]), [now, dist]);
 }
 
 #[test]
 fn a_correction_of_the_users_own_cycle_comes_before_it() {
     let root = tempfile::tempdir().unwrap();
     let (folders, own, built) = folders(root.path());
+    let dist = root.path().join("home/Flightbag/dist");
     cycle(&own, ".", CYCLES[1], ("faa_nasr", 1));
     let published = cycle(&built, "a", CYCLES[1], ("faa_nasr", 0));
     let corrected = cycle(&built, "b", CYCLES[1], ("faa_nasr", 2));
     let abroad = cycle(&built, "c", CYCLES[1], ("nav_canada", 5));
     let places = folders.places_blocking(BEGIN[1]);
-    assert_eq!(places, [corrected, own, published, abroad]);
+    assert_eq!(places, [corrected, own, published, abroad, dist]);
 }
 
 #[test]
@@ -130,4 +138,33 @@ fn a_computer_without_any_of_them_has_no_place() {
         home: Some(root.path().to_owned()),
     };
     assert!(nothing.places_blocking(BEGIN[1]).is_empty());
+}
+
+#[test]
+fn flightbag_dist_is_the_last_fallback_without_duplicates() {
+    let root = tempfile::tempdir().unwrap();
+    let (folders, own, built) = folders(root.path());
+    let now = cycle(&built, "now", CYCLES[1], FAA);
+    let dist = made(root.path().join("home/Flightbag/dist"));
+    assert_eq!(
+        folders.places_blocking(BEGIN[1]),
+        [own.clone(), now.clone(), dist.clone()]
+    );
+    // When named directly it is not listed a second time at the end.
+    let named_dist = Folders {
+        named: Some(dist.clone()),
+        ..folders.clone()
+    };
+    assert_eq!(named_dist.places_blocking(BEGIN[1]), [dist.clone(), now]);
+    // When nothing else exists, the fallback alone is returned.
+    let only_dist = Folders {
+        named: None,
+        of_programs: None,
+        home: Some(root.path().join("home")),
+    };
+    std::fs::remove_dir_all(&built).unwrap();
+    assert_eq!(only_dist.places_blocking(BEGIN[1]), [dist]);
+    // A missing dist directory is omitted.
+    std::fs::remove_dir_all(root.path().join("home/Flightbag/dist")).unwrap();
+    assert!(only_dist.places_blocking(BEGIN[1]).is_empty());
 }

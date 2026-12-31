@@ -49,12 +49,14 @@ fn map(lat_deg: f64) -> MapView {
 /// Black ground for every one of `views`.
 fn drawn(views: &[MapView], progress: Progress) -> Drawn {
     let grounds = views.iter().filter_map(|view| {
-        let MapContent::TopDown(content) = view.content else {
-            return None;
+        let view_kind = match view.content {
+            MapContent::TopDown(content) => GroundView::TopDown(content),
+            MapContent::Conformal(_) => GroundView::Conformal { whole: true },
+            MapContent::Chart(_) => return None,
         };
         Some(Ground {
             id: view.id.clone(),
-            view: content,
+            view: view_kind,
             rect: view.rect,
             size: [8, 8],
             rgba: vec![0; 256],
@@ -70,7 +72,10 @@ fn drawn(views: &[MapView], progress: Progress) -> Drawn {
 /// The latitude that the ground there is was drawn for.
 fn latitude(finished: &Finished) -> Option<f64> {
     let ground = finished.grounds.first()?;
-    Some(ground.view.projection.lat_deg)
+    match ground.view {
+        GroundView::TopDown(view) => Some(view.projection.lat_deg),
+        GroundView::Conformal { .. } => None,
+    }
 }
 
 pub(in crate::open) fn until(what: &str, mut done: impl FnMut() -> bool) {
