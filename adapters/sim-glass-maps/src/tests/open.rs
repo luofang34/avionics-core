@@ -33,6 +33,7 @@ use crate::{
     palette,
 };
 
+mod conformal;
 mod date_line;
 mod refined;
 mod signs;

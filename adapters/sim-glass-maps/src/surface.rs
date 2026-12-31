@@ -296,6 +296,7 @@ impl Map {
                         entities: &[],
                     })
                     .map_err(engine)?;
+                self.engine_drew_at = Some(now);
                 let here = [ahead.lat_deg, ahead.lon_deg];
                 let finest = common.sources.endpoints.dem_maxzoom;
                 let is_there = |tile| {

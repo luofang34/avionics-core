@@ -17,8 +17,8 @@ use sim_render::{
 use super::{
     CreditPlace, OpenGround, OpenMapError,
     credit::{Letterer, Plate},
-    laying::{Laid, Layer, has_place, upload},
-    painter::{Finished, Ground, Progress},
+    laying::{Laid, Layer, has_conformal, has_place, upload},
+    painter::{Finished, Ground, GroundView, Progress},
 };
 use crate::camera::picture_size;
 
@@ -92,11 +92,11 @@ pub struct OpenMapCamera {
     renewed_at: Option<Instant>,
 }
 
-/// The maps of `frame`, if all of them are from above and of open data.
+/// The maps of `frame`, if all of them are of open data (from above or ahead).
 fn open_maps(frame: &UnitFrame) -> Result<Vec<MapView>, OpenMapError> {
     let open = |view: &MapView| match view.content {
-        MapContent::TopDown(_) => Ok(view.clone()),
-        MapContent::Chart(_) | MapContent::Conformal(_) => Err(OpenMapError::NotOpen {
+        MapContent::TopDown(_) | MapContent::Conformal(_) => Ok(view.clone()),
+        MapContent::Chart(_) => Err(OpenMapError::NotOpen {
             id: view.id.clone(),
         }),
     };
@@ -107,7 +107,8 @@ fn open_maps(frame: &UnitFrame) -> Result<Vec<MapView>, OpenMapError> {
 fn is_somewhere(view: &MapView) -> bool {
     match &view.content {
         MapContent::TopDown(content) => has_place(&content.projection, view.rect),
-        MapContent::Chart(_) | MapContent::Conformal(_) => false,
+        MapContent::Conformal(content) => has_conformal(content, view.rect),
+        MapContent::Chart(_) => false,
     }
 }
 
@@ -116,6 +117,16 @@ const fn state(progress: Option<Progress>) -> GroundState {
         Some(Progress::Whole) => GroundState::Whole,
         Some(Progress::Coming) => GroundState::Coming,
         Some(Progress::Lacking(_)) | None => GroundState::Lacking,
+    }
+}
+
+const fn conformal_state(progress: Option<Progress>, whole: bool) -> GroundState {
+    match (progress, whole) {
+        (Some(Progress::Whole), true) => GroundState::Whole,
+        (Some(Progress::Whole | Progress::Coming), false) | (Some(Progress::Coming), true) => {
+            GroundState::Coming
+        }
+        (Some(Progress::Lacking(_)) | None, _) => GroundState::Lacking,
     }
 }
 
@@ -171,8 +182,8 @@ impl OpenMapCamera {
     /// The picture of `frame` with the ground that is finished, once the graphics device has drawn
     /// it. Each map has its credit where `places` says.
     ///
-    /// A frame with a chart or the ground ahead is refused before anything is drawn. If the ground
-    /// or its credit cannot be drawn, the picture is the same frame without them, and says
+    /// A frame with a published chart is refused before anything is drawn. If the ground or its
+    /// credit cannot be drawn, the picture is the same frame without them, and says
     /// [`GroundState::Failed`]. Errors of the device do not reach the host's own handler; those
     /// that are not of the ground become this one's.
     ///
@@ -319,16 +330,43 @@ impl OpenMapCamera {
     ) -> (Vec<(String, GroundState)>, Vec<OnGround<'a>>) {
         let mut laid = Vec::new();
         let states = maps.iter().filter_map(|asked| {
-            let MapContent::TopDown(now) = asked.content else {
-                return None;
+            let (there, ground_state) = match asked.content {
+                MapContent::TopDown(now) => {
+                    // A ground that shows other things than the deck asks for now would mislead.
+                    let found = finished
+                        .grounds
+                        .iter()
+                        .find_map(|ground| match ground.view {
+                            GroundView::TopDown(drawn)
+                                if ground.id == asked.id && drawn.detail == now.detail =>
+                            {
+                                let then = (&drawn.projection, ground.rect);
+                                Some((ground, Laid::new((&now.projection, asked.rect), then)?))
+                            }
+                            _ => None,
+                        });
+                    (found, state(finished.progress))
+                }
+                MapContent::Conformal(now) => {
+                    let valid = has_conformal(&now, asked.rect);
+                    let found = valid.then_some(()).and_then(|()| {
+                        finished
+                            .grounds
+                            .iter()
+                            .find_map(|ground| match ground.view {
+                                GroundView::Conformal { whole } if ground.id == asked.id => {
+                                    Some((ground, Laid::IDENTITY, whole))
+                                }
+                                _ => None,
+                            })
+                    });
+                    let reported = found.as_ref().map_or(GroundState::Absent, |(_, _, whole)| {
+                        conformal_state(finished.progress, *whole)
+                    });
+                    (found.map(|(ground, place, _)| (ground, place)), reported)
+                }
+                MapContent::Chart(_) => return None,
             };
-            // A ground that shows other things than the deck asks for now would mislead.
-            let is_this =
-                |ground: &&Arc<Ground>| ground.id == asked.id && ground.view.detail == now.detail;
-            let there = finished.grounds.iter().find(is_this).and_then(|ground| {
-                let then = (&ground.view.projection, ground.rect);
-                Some((ground, Laid::new((&now.projection, asked.rect), then)?))
-            });
             let state = match (there, self.letterer.place(asked, places)) {
                 (None, _) => GroundState::Absent,
                 (Some(_), None) => GroundState::NoCredit,
@@ -339,7 +377,7 @@ impl OpenMapCamera {
                         laid: place,
                         plate,
                     });
-                    state(finished.progress)
+                    ground_state
                 }
             };
             Some((asked.id.clone(), state))

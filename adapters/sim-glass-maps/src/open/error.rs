@@ -9,8 +9,8 @@ use sim_glass_view::GlassViewError;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum OpenMapError {
-    /// The frame has a map that is not one from above of open data: a published chart, or the
-    /// ground ahead. No part of the frame is drawn then.
+    /// The frame has a map that is not of open data: a published chart. No part of the frame is
+    /// drawn then.
     #[error("no picture is made of a frame with map {id:?} in it, which is not of open data")]
     NotOpen {
         /// The name of the first such map.

@@ -6,7 +6,7 @@
 //! from above differ by a turn, a size and a shift, and with them each place of the ground comes
 //! to lie where the projection of now puts it. What the old picture does not reach stays black.
 
-use sim_glass::{MapProjection, Rect};
+use sim_glass::{ConformalView, MapProjection, Rect};
 use sim_glass_view::GlassViewError;
 
 /// The format of a map's picture: sRGB-encoded colour that nobody decodes.
@@ -20,6 +20,23 @@ pub(super) fn has_place(looks: &MapProjection, rect: Rect) -> bool {
     place.map(f64::is_finite) == [true; 4] && is_there(looks.rect) && is_there(rect)
 }
 
+/// Whether every number of a conformal view within `rect` is finite and usable.
+pub(super) fn has_conformal(view: &ConformalView, rect: Rect) -> bool {
+    let scalars = [
+        view.lat_deg,
+        view.lon_deg,
+        view.height_msl_m,
+        view.heading_true_deg,
+        view.pitch_deg,
+        view.bank_deg,
+        view.pixels_per_degree,
+        view.boresight[0],
+        view.boresight[1],
+    ];
+    let is_rect = [rect.x, rect.y, rect.w, rect.h].map(f32::is_finite) == [true; 4];
+    scalars.into_iter().all(f64::is_finite) && view.pixels_per_degree > 0.0 && is_rect
+}
+
 /// Where in the picture of the ground each point of a map is.
 ///
 /// Both are given in fractions of their sides: the point `[x, y]` of the map is at the sums of
@@ -28,6 +45,8 @@ pub(super) fn has_place(looks: &MapProjection, rect: Rect) -> bool {
 pub(super) struct Laid([[f32; 3]; 2]);
 
 impl Laid {
+    /// Leaves a conformal picture unshifted and unrotated, pixel for pixel over its view.
+    pub(super) const IDENTITY: Self = Self([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]);
     /// For a map that shows `now` within `rect`, over a picture of `drawn` within `ground`.
     ///
     /// There is none if a number of it is not finite: where the ground is cannot be said then.

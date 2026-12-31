@@ -101,7 +101,7 @@ fn ground(view: &MapView) -> Ground {
     });
     Ground {
         id: view.id.clone(),
-        view: content,
+        view: GroundView::TopDown(content),
         rect,
         size,
         rgba: rgba.collect(),
@@ -320,58 +320,136 @@ fn a_projection_that_is_not_a_number_shows_no_ground() {
     }
 }
 
+fn conformal(lat_deg: f64, pitch_deg: f64, pixels_per_degree: f64) -> MapView {
+    MapView {
+        id: "map".to_owned(),
+        rect: RECT,
+        content: MapContent::Conformal(ConformalView {
+            lat_deg,
+            lon_deg: -75.0,
+            height_msl_m: 1_000.0,
+            heading_true_deg: 0.0,
+            pitch_deg,
+            bank_deg: 0.0,
+            pixels_per_degree,
+            boresight: [16.0, 32.0],
+        }),
+    }
+}
+
 /// A published chart, and the ground ahead.
-fn not_open() -> [MapView; 2] {
-    let chart = MapContent::Chart(ChartFromAbove {
-        projection: looks(39.0, -75.0, 0.0),
-        chart: Chart::Terminal,
-        night: false,
-    });
-    let ahead = MapContent::Conformal(ConformalView {
-        lat_deg: 0.0,
-        lon_deg: 0.0,
-        height_msl_m: 0.0,
-        heading_true_deg: 0.0,
-        pitch_deg: 0.0,
-        bank_deg: 0.0,
-        pixels_per_degree: 1.0,
-        boresight: [16.0, 32.0],
-    });
-    [chart, ahead].map(|content| MapView {
+fn chart() -> MapView {
+    MapView {
         id: "other".to_owned(),
         rect: RECT,
-        content,
-    })
+        content: MapContent::Chart(ChartFromAbove {
+            projection: looks(39.0, -75.0, 0.0),
+            chart: Chart::Terminal,
+            night: false,
+        }),
+    }
 }
 
 #[test]
-fn a_frame_with_any_other_map_is_refused_by_both_cameras() {
+fn a_frame_with_a_chart_is_refused_and_old_camera_refuses_all() {
     let mut cockpit = Cockpit::new(OpenGround::none());
     let faces = Faces::load().expect("the faces read");
     let old = pollster::block_on(UnitCamera::new(&cockpit.gpu.device, faces, SIZE));
     let mut old = old.expect("a camera");
     let open = from_above(looks(39.0, -75.0, 0.0));
-    for other in not_open() {
-        let mut above = frame(vec![open.clone()], ASIDE);
-        above.sheets[1].maps.push(other.clone());
-        for refused in [
-            frame(vec![other.clone()], ASIDE),
-            frame(vec![open.clone(), other], ASIDE),
-            above,
-        ] {
-            let answer = cockpit.try_picture(&refused, &[PLACE]);
-            assert!(
-                matches!(&answer, Err(OpenMapError::NotOpen { id }) if id == "other"),
-                "{answer:?}"
-            );
-            let (device, queue) = (&cockpit.gpu.device, &cockpit.gpu.queue);
-            assert!(old.picture(device, queue, &refused).is_err());
-        }
+    let other = chart();
+    let mut above = frame(vec![open.clone()], ASIDE);
+    above.sheets[1].maps.push(other.clone());
+    for refused in [
+        frame(vec![other.clone()], ASIDE),
+        frame(vec![open.clone(), other], ASIDE),
+        above,
+    ] {
+        let answer = cockpit.try_picture(&refused, &[PLACE]);
+        assert!(
+            matches!(&answer, Err(OpenMapError::NotOpen { id }) if id == "other"),
+            "{answer:?}"
+        );
+        let (device, queue) = (&cockpit.gpu.device, &cockpit.gpu.queue);
+        assert!(old.picture(device, queue, &refused).is_err());
     }
-    // The old one goes on refusing open ground too.
+    // The old one goes on refusing open ground too, both top-down and conformal.
     let (device, queue) = (&cockpit.gpu.device, &cockpit.gpu.queue);
-    let open = frame(vec![open], ASIDE);
-    assert!(old.picture(device, queue, &open).is_err());
+    assert!(
+        old.picture(device, queue, &frame(vec![open], ASIDE))
+            .is_err()
+    );
+    let ahead = frame(vec![conformal(39.0, 0.0, 1.0)], ASIDE);
+    assert!(old.picture(device, queue, &ahead).is_err());
+}
+
+fn conformal_ground(view: &MapView, whole: bool) -> Ground {
+    let size = [view.rect.w as u32, view.rect.h as u32];
+    let lake = Rect::centred(
+        pt(size[0] as f32 / 2.0, size[1] as f32 / 2.0),
+        LAKE_PX,
+        LAKE_PX,
+    );
+    let pixels = (0..size[1]).flat_map(|y| (0..size[0]).map(move |x| [x, y]));
+    let rgba = pixels.flat_map(|[x, y]| {
+        let at = pt(x as f32 + 0.5, y as f32 + 0.5);
+        let [r, g, b] = if lake.contains(at) { LAKE } else { LAND };
+        [r, g, b, 255]
+    });
+    Ground {
+        id: view.id.clone(),
+        view: GroundView::Conformal { whole },
+        rect: view.rect,
+        size,
+        rgba: rgba.collect(),
+    }
+}
+
+#[test]
+fn conformal_ground_lays_without_reprojection_and_gates_whole() {
+    for (whole, progress, expected) in [
+        (true, Progress::Whole, GroundState::Whole),
+        (false, Progress::Whole, GroundState::Coming),
+        (false, Progress::Coming, GroundState::Coming),
+        (false, Progress::Lacking(REST), GroundState::Lacking),
+    ] {
+        let [ground, _other] = OpenGround::drawn_by_blocking(move || {
+            Ok(Fake(move |_, views: &[MapView]| {
+                Ok(Drawn {
+                    grounds: views.iter().map(|v| conformal_ground(v, whole)).collect(),
+                    failed: Vec::new(),
+                    progress,
+                })
+            }))
+        });
+        let mut cockpit = Cockpit::new(ground);
+        let picture = parked_until(
+            &mut cockpit,
+            &frame(vec![conformal(39.0, 0.0, 1.0)], ASIDE),
+            expected,
+        );
+        assert!(is(at(&picture, RECT.centre()), LAKE), "{expected:?}");
+        assert!(
+            is(at(&picture, pt(RECT.x + 50.0, RECT.y + 50.0)), LAND),
+            "{expected:?}"
+        );
+        assert!(is(at(&picture, ASIDE), RED), "{expected:?}");
+    }
+    let [ground, _other] = OpenGround::drawn_by_blocking(|| {
+        Ok(Fake(|_, views: &[MapView]| {
+            Ok(Drawn {
+                grounds: views.iter().map(|v| conformal_ground(v, true)).collect(),
+                failed: Vec::new(),
+                progress: Progress::Whole,
+            })
+        }))
+    });
+    let mut cockpit = Cockpit::new(ground);
+    for bad in [conformal(f64::NAN, 0.0, 1.0), conformal(39.0, 0.0, 0.0)] {
+        let picture = cockpit.picture(&frame(vec![bad], ASIDE));
+        assert_eq!(picture.grounds[0].1, GroundState::Absent);
+        assert!(is(at(&picture, RECT.centre()), BLACK));
+    }
 }
 
 #[test]
