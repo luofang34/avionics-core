@@ -8,13 +8,23 @@
 use avionics_base::navdata::{FixRole, NavPoint, ProcedureKind};
 
 use super::Plan;
+use crate::hold::HoldSpec;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::{LegId, Numbers};
 use crate::refusal::PlanRefusal;
 use crate::source::LegSource;
 
+/// Where a crew hold is placed or updated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HoldTarget {
+    /// Replaces an existing crew hold at this place.
+    Replace(usize),
+    /// Inserts a new crew hold at `slot` using the fix of the leg at `parent`.
+    Insert { parent: usize, slot: Slot },
+}
+
 /// Where a new leg goes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot {
     pub(super) place: usize,
     pub(super) part: Part,
@@ -41,6 +51,8 @@ pub enum Removal {
     },
     /// A part with all that belongs to it.
     Part(Part),
+    /// A part together with an attached crew hold immediately behind it.
+    PartAndHold(Part),
 }
 
 impl<const LEGS: usize> Plan<LEGS> {
@@ -233,6 +245,88 @@ impl<const LEGS: usize> Plan<LEGS> {
         done.map_err(|_| PlanRefusal::Full)
     }
 
+    /// Where a crew hold for `id` should be inserted or updated.
+    pub(crate) fn hold_target(
+        &self,
+        id: LegId,
+        hold: &HoldSpec,
+        numbers: &Numbers,
+    ) -> Result<HoldTarget, PlanRefusal> {
+        if !hold.is_sound() {
+            return Err(PlanRefusal::NotSound);
+        }
+        let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
+        let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
+        if leg.is_crew_hold() {
+            return Ok(HoldTarget::Replace(place));
+        }
+        let point = leg.ends_at().ok_or(PlanRefusal::NoPoint)?;
+        if !point.at.is_on_earth() {
+            return Err(PlanRefusal::NotSound);
+        }
+        let next_place = place.saturating_add(1);
+        let has_hold = self
+            .legs
+            .get(next_place)
+            .is_some_and(|next| next.is_crew_hold() && next.is_at(leg));
+        if has_hold {
+            return Ok(HoldTarget::Replace(next_place));
+        }
+        let part = match leg.part() {
+            Part::Origin if self.departure.is_some() => Part::BeforeDeparture,
+            Part::Origin => Part::Enroute,
+            Part::Destination if self.destination.is_some() => return Err(PlanRefusal::EndsThere),
+            Part::Approach => return Err(PlanRefusal::PartOfApproach),
+            part => part,
+        };
+        if self.legs.len() >= LEGS {
+            return Err(PlanRefusal::Full);
+        }
+        if !numbers.has(1) {
+            return Err(PlanRefusal::NoNumber);
+        }
+        let slot = Slot {
+            place: next_place,
+            part,
+        };
+        Ok(HoldTarget::Insert {
+            parent: place,
+            slot,
+        })
+    }
+
+    /// Inserts or replaces a crew hold according to `target`, returning the hold leg's id.
+    pub(crate) fn apply_crew_hold(
+        &mut self,
+        target: HoldTarget,
+        hold: &HoldSpec,
+        numbers: &mut Numbers,
+    ) -> Result<LegId, PlanRefusal> {
+        match target {
+            HoldTarget::Replace(place) => {
+                let leg = self.legs.get_mut(place).ok_or(PlanRefusal::NoSuchLeg)?;
+                let id = leg.id();
+                let part = leg.part();
+                leg.update_hold(hold);
+                self.mark_changed(part);
+                Ok(id)
+            }
+            HoldTarget::Insert { parent, slot } => {
+                let point = self
+                    .legs
+                    .get(parent)
+                    .and_then(PlanLeg::ends_at)
+                    .cloned()
+                    .ok_or(PlanRefusal::NoPoint)?;
+                let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
+                let hold_leg = PlanLeg::crew_hold(id, slot.part, point, hold);
+                let done = self.legs.insert(slot.place, hold_leg);
+                self.mark_changed(slot.part);
+                done.map(|()| id).map_err(|_| PlanRefusal::Full)
+            }
+        }
+    }
+
     /// What goes out with the leg `id`.
     pub(crate) fn removal(&self, id: LegId) -> Result<Removal, PlanRefusal> {
         let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
@@ -241,12 +335,22 @@ impl<const LEGS: usize> Plan<LEGS> {
         if part == Part::Approach && self.is_on_final_course(place) {
             return Err(PlanRefusal::PartOfApproach);
         }
-        if self.places(part).len() > 1 {
+        let next = self.legs.get(place.saturating_add(1));
+        let has_hold =
+            !leg.is_crew_hold() && next.is_some_and(|next| next.is_crew_hold() && next.is_at(leg));
+        let span = if has_hold { 2 } else { 1 };
+        let same_part = has_hold && next.is_some_and(|next| next.part() == part);
+        if self.places(part).len() > span && (!has_hold || same_part) {
             Ok(Removal::Legs {
                 first: place,
-                end: place.saturating_add(1),
+                end: place.saturating_add(span),
                 part,
             })
+        } else if has_hold && !same_part {
+            match self.removal_of(part)? {
+                Removal::Part(part) => Ok(Removal::PartAndHold(part)),
+                other => Ok(other),
+            }
         } else {
             self.removal_of(part)
         }
@@ -276,6 +380,17 @@ impl<const LEGS: usize> Plan<LEGS> {
                 return gone.map_err(|_| PlanRefusal::NoSuchLeg);
             }
             Removal::Part(part) => part,
+            Removal::PartAndHold(part) => {
+                let end = self.places(part).end;
+                if self.legs.get(end).is_some_and(PlanLeg::is_crew_hold) {
+                    let hold_part = self.legs.get(end).map(PlanLeg::part);
+                    let _gone = self.legs.splice(end..end.saturating_add(1), &[]);
+                    if let Some(hold_part) = hold_part {
+                        self.mark_changed(hold_part);
+                    }
+                }
+                part
+            }
         };
         self.legs.retain(|leg| leg.part() != part);
         match part {

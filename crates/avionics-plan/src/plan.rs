@@ -28,7 +28,7 @@ use super::procedure::LoadedProcedure;
 
 pub use airway::PlanAirway;
 pub(crate) use along::{Along, WayBack};
-pub(crate) use edit::{Removal, Slot};
+pub(crate) use edit::{HoldTarget, Removal, Slot};
 
 /// What becomes of the leg to the destination when an approach is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

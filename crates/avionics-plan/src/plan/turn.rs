@@ -43,8 +43,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.give_airport_back();
         self.put_airport_back();
         // The legs of both ends go first, so that there is room for them in their new places.
-        self.legs
-            .retain(|leg| matches!(leg.part(), Part::BeforeDeparture | Part::Enroute));
+        self.legs.retain(|leg| {
+            matches!(leg.part(), Part::BeforeDeparture | Part::Enroute) && !leg.is_crew_hold()
+        });
         self.departure = None;
         self.arrival = None;
         self.approach = None;
