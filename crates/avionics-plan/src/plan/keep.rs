@@ -115,6 +115,7 @@ impl<const LEGS: usize> Plan<LEGS> {
                 route: on.route,
                 goes_on: last.replace(on) == Some(on),
             },
+            LegSource::CrewHold { .. } => return None,
         };
         let altitude = match leg.crew_altitude() {
             CrewAltitude::Published => leg.altitude().into(),

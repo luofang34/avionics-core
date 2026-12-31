@@ -17,6 +17,11 @@ pub enum LegSource {
     /// Its point lies on the way of the plan, at a distance from another one: see
     /// [`Plan::insert_along`](crate::Plan::insert_along).
     Along(AlongWay),
+    /// A crew-created holding pattern attached to a fix: see [`HoldSpec`](crate::HoldSpec).
+    CrewHold {
+        /// Optional expect-further-clearance time, UTC seconds.
+        efc_utc_s: Option<f64>,
+    },
 }
 
 /// The airway that a leg leads along.

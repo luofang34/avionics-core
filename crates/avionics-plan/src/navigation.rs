@@ -4,7 +4,9 @@
 
 mod along;
 mod command;
+mod direct;
 mod follow;
+mod hold;
 mod phase;
 mod replace;
 #[cfg(test)]
@@ -164,6 +166,8 @@ pub struct Navigation<const LEGS: usize> {
     joined_inside: bool,
     /// The crew has flown direct to a leg of the plan, and has activated none since.
     joined_direct: bool,
+    /// A crew hold waiting behind an off-route direct-to leg.
+    off_route_hold: Option<PlanLeg>,
     revision: Revision,
 }
 
@@ -182,6 +186,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             goes_missed: false,
             joined_inside: false,
             joined_direct: false,
+            off_route_hold: None,
             revision: Revision(0),
         }
     }
@@ -351,6 +356,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
         self.goes_missed = false;
         self.joined_inside = false;
         self.joined_direct = false;
+        self.off_route_hold = None;
     }
 
     fn set_sequence(&mut self, sequence: Sequence) {

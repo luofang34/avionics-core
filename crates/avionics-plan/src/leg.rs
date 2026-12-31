@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! A leg of a plan: how it is flown, what is at its fix, and the part it stands in.
 
-use avionics_base::earth::LatLon;
+use avionics_base::earth::{LatLon, wrap_360};
 use avionics_base::legs::{End, Fix, Leg, Path};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
@@ -10,6 +10,7 @@ use avionics_base::navdata::{
 };
 
 use super::altitude::CrewAltitude;
+use super::hold::HoldSpec;
 use super::numbers::LegId;
 use super::source::{LegSource, OnAirway};
 
@@ -130,6 +131,36 @@ impl PlanLeg {
         }
     }
 
+    /// A crew-defined holding pattern at `point`.
+    pub(crate) fn crew_hold(id: LegId, part: Part, point: NavPoint, hold: &HoldSpec) -> Self {
+        let fix = Fix {
+            ident: point.ident,
+            at: point.at,
+        };
+        let leg = Leg::hold(fix, wrap_360(hold.inbound_true_deg), hold.turn, hold.length);
+        Self {
+            id,
+            part,
+            leg,
+            point: Some(point),
+            source: LegSource::CrewHold {
+                efc_utc_s: hold.efc_utc_s,
+            },
+            altitude: CrewAltitude::Published,
+            is_locked: false,
+        }
+    }
+
+    /// Replaces the parameters of a crew hold leg in place.
+    pub(crate) fn update_hold(&mut self, hold: &HoldSpec) {
+        if let Some(fix) = self.leg.fix().copied() {
+            self.leg = Leg::hold(fix, wrap_360(hold.inbound_true_deg), hold.turn, hold.length);
+            self.source = LegSource::CrewHold {
+                efc_utc_s: hold.efc_utc_s,
+            };
+        }
+    }
+
     /// The same, which comes from `source`.
     pub(crate) const fn from(mut self, source: LegSource) -> Self {
         self.source = source;
@@ -156,7 +187,7 @@ impl PlanLeg {
         match &mut self.source {
             LegSource::Along(way) => way.nm = -way.nm,
             LegSource::Airway(_) if !keeps_airways => self.source = LegSource::Own,
-            LegSource::Airway(_) | LegSource::Own => {}
+            LegSource::Airway(_) | LegSource::Own | LegSource::CrewHold { .. } => {}
         }
     }
 
@@ -164,7 +195,7 @@ impl PlanLeg {
     pub(crate) const fn on_airway(&self) -> Option<OnAirway> {
         match self.source {
             LegSource::Airway(on) => Some(on),
-            LegSource::Own | LegSource::Along(_) => None,
+            LegSource::Own | LegSource::Along(_) | LegSource::CrewHold { .. } => None,
         }
     }
 
@@ -246,7 +277,7 @@ impl PlanLeg {
         self.is_at(other) && self.is_hold() == other.is_hold()
     }
 
-    fn is_at(&self, other: &Self) -> bool {
+    pub(crate) fn is_at(&self, other: &Self) -> bool {
         let ends = self.ends_at().zip(other.ends_at());
         ends.is_some_and(|(a, b)| a.ident == b.ident && a.at == b.at)
     }
@@ -303,6 +334,21 @@ impl PlanLeg {
     #[must_use]
     pub const fn source(&self) -> &LegSource {
         &self.source
+    }
+
+    /// Whether this leg is a crew-created holding pattern.
+    #[must_use]
+    pub const fn is_crew_hold(&self) -> bool {
+        matches!(self.source, LegSource::CrewHold { .. })
+    }
+
+    /// The expect-further-clearance time of a crew hold, UTC seconds.
+    #[must_use]
+    pub const fn efc_utc_s(&self) -> Option<f64> {
+        match self.source {
+            LegSource::CrewHold { efc_utc_s } => efc_utc_s,
+            LegSource::Own | LegSource::Airway(_) | LegSource::Along(_) => None,
+        }
     }
 
     /// Its point was not found when it was looked up: see [`Plan::look_up`](crate::Plan::look_up).

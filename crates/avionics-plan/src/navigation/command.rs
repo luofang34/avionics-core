@@ -6,12 +6,15 @@ use avionics_base::command::{Decide, Decided};
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::NavPoint;
 
+use super::direct::check_direct;
+use super::hold::DirectHold;
 use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation, Waits};
 use crate::altitude::CrewAltitude;
+use crate::hold::HoldSpec;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
-use crate::plan::{Along, Plan, Removal, Slot};
+use crate::plan::{Along, HoldTarget, Plan, Removal, Slot};
 use crate::refusal::PlanRefusal;
 
 /// What the crew can ask of a plan that is flown.
@@ -106,6 +109,30 @@ pub enum PlanCommand {
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
     /// plan or to one that was taken out. That those courses end too is assumed.
     Clear,
+    /// Inserts or replaces a crew-defined holding pattern immediately behind `leg`.
+    HoldAtLeg {
+        /// The holding fix leg, or an existing crew hold leg to update.
+        leg: LegId,
+        /// The holding pattern parameters.
+        hold: HoldSpec,
+    },
+    /// Creates an off-route holding pattern at the aircraft's present position (`"PPOS"`) and
+    /// immediately enters it.
+    HoldAtPresentPosition {
+        /// The holding pattern parameters.
+        hold: HoldSpec,
+    },
+    /// Flies direct to a waypoint and holds there. If `leg` is `Some`, or `point` matches a
+    /// waypoint in the active plan, a crew hold is inserted or updated behind that waypoint.
+    /// Otherwise an off-route direct-to leg followed by the crew hold is activated.
+    DirectToHold {
+        /// Optional plan leg to hold at.
+        leg: Option<LegId>,
+        /// Target waypoint (used to match in-plan or create an off-route leg).
+        point: NavPoint,
+        /// The holding pattern parameters.
+        hold: HoldSpec,
+    },
 }
 
 /// A change that was decided.
@@ -138,6 +165,9 @@ enum Change<'a> {
     Run,
     LeaveHold,
     Clear,
+    HoldAtLeg(HoldTarget, HoldSpec),
+    HoldAtPresentPosition(HoldSpec),
+    DirectToHold(Option<DirectHold>, &'a NavPoint, HoldSpec),
 }
 
 /// What a command has done. Whoever else shows the plan has to be told of it.
@@ -181,9 +211,14 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 Change::DirectToLeg(place, *direct)
             }
             PlanCommand::DirectToPoint { point, direct } => {
-                self.decide_direct(point, *direct, given)?
+                match self.decide_direct(point, *direct, given)? {
+                    (Some(place), _, direct) => Change::DirectToLeg(place, direct),
+                    (None, point, direct) => Change::DirectToPoint(point, direct),
+                }
             }
-            PlanCommand::CancelDirect => self.decide_cancel(*given)?,
+            PlanCommand::CancelDirect => self
+                .decide_cancel(*given)?
+                .map_or(Change::Stop, Change::Fly),
             PlanCommand::Insert { point, before } => {
                 Change::Insert(self.plan.slot(point, *before, &self.numbers)?, point)
             }
@@ -211,6 +246,16 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                     return Err(PlanRefusal::NothingThere);
                 }
                 Change::Clear
+            }
+            PlanCommand::HoldAtLeg { leg, hold } => {
+                Change::HoldAtLeg(self.decide_hold_at_leg(*leg, *hold)?, *hold)
+            }
+            PlanCommand::HoldAtPresentPosition { hold } => {
+                Change::HoldAtPresentPosition(self.decide_hold_at_ppos(*hold, given)?)
+            }
+            PlanCommand::DirectToHold { leg, point, hold } => {
+                let placement = self.decide_direct_to_hold(*leg, point, *hold, given)?;
+                Change::DirectToHold(placement, point, *hold)
             }
         };
         Ok(PlanChange {
@@ -281,6 +326,14 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 self.leave();
                 had_legs
             }
+            Change::HoldAtLeg(target, hold) => self.make_hold_at_leg(target, hold, here),
+            Change::HoldAtPresentPosition(hold) => {
+                self.make_hold_at_ppos(hold, here);
+                false
+            }
+            Change::DirectToHold(placement, point, hold) => {
+                self.make_direct_to_hold(placement, point, hold, here)
+            }
         };
         let outcome = PlanOutcome {
             plan_changed,
@@ -294,7 +347,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
 }
 
 impl<const LEGS: usize> Navigation<LEGS> {
-    fn fly_direct(&mut self, leg: PlanLeg, direct: Direct, here: Option<LatLon>) {
+    pub(super) fn fly_direct(&mut self, leg: PlanLeg, direct: Direct, here: Option<LatLon>) {
         self.leave();
         self.active = Some(ActiveLeg {
             leg,
@@ -357,7 +410,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     }
 
     /// Without its points a plan is not flown.
-    fn check_found(&self) -> Result<(), PlanRefusal> {
+    pub(super) fn check_found(&self) -> Result<(), PlanRefusal> {
         if self.plan.is_locked() {
             return Err(PlanRefusal::Locked);
         }
@@ -403,94 +456,5 @@ impl<const LEGS: usize> Navigation<LEGS> {
             .is_some_and(|active| active.leg.is_hold());
         let guidance = here.at.and_then(|at| self.guidance(at));
         !goes_round && guidance.is_some_and(|guidance| guidance.to_go_nm < 0.0)
-    }
-
-    fn decide_direct<'a>(
-        &self,
-        point: &'a NavPoint,
-        direct: Direct,
-        here: &Here,
-    ) -> Result<Change<'a>, PlanRefusal> {
-        if !point.at.is_on_earth() {
-            return Err(PlanRefusal::NotSound);
-        }
-        check_direct(&direct, here)?;
-        match self.place_ending_at(point) {
-            Some(place) if !self.plan.is_locked() => Ok(Change::DirectToLeg(place, direct)),
-            _ if self.numbers.has(1) => Ok(Change::DirectToPoint(point, direct)),
-            _ => Err(PlanRefusal::NoNumber),
-        }
-    }
-
-    /// The place of a leg that ends at `point`: the active one or the first ahead, else the first
-    /// of all.
-    fn place_ending_at(&self, point: &NavPoint) -> Option<usize> {
-        let ends_there = |leg: &PlanLeg| {
-            let end = leg.ends_at();
-            end.is_some_and(|end| end.ident == point.ident && end.at == point.at)
-        };
-        let now = self.active_place();
-        let legs = self.plan.legs();
-        let ahead = legs.iter().skip(now.unwrap_or(0)).position(ends_there);
-        let ahead = ahead.map(|place| place.saturating_add(now.unwrap_or(0)));
-        ahead.or_else(|| legs.iter().position(ends_there))
-    }
-
-    fn decide_cancel(&self, here: Here) -> Result<Change<'static>, PlanRefusal> {
-        let active = self.active.as_ref();
-        let active = active.filter(|active| active.direct.is_some());
-        active.ok_or(PlanRefusal::NoDirect)?;
-        self.check_found()?;
-        if !self.plan.ends_are_bound() && !self.plan.has_way() {
-            return Ok(Change::Stop);
-        }
-        let now = self.active_place();
-        let nearest = here.at.and_then(|at| self.nearest(at, now));
-        let place = nearest.or(now).or_else(|| {
-            let mut legs = self.plan.legs().iter();
-            legs.position(|leg| leg.part() != Part::Origin)
-        });
-        Ok(place.map_or(Change::Stop, Change::Fly))
-    }
-
-    /// The place of the leg that is closest to `at`, when the one at `now` is flown to. An arc
-    /// counts as the straight line between its ends.
-    fn nearest(&self, at: LatLon, now: Option<usize>) -> Option<usize> {
-        let legs = self.plan.legs();
-        let landing = self.plan.to_landing().end;
-        let is_missed = now
-            .and_then(|now| legs.get(now))
-            .is_some_and(PlanLeg::is_missed);
-        let end = if is_missed { legs.len() } else { landing };
-        let pairs = legs.iter().zip(legs.iter().enumerate().skip(1)).take(end);
-        let away = pairs.filter_map(|(before, (place, leg))| {
-            let (from, to) = (before.known_end()?, leg.known_end()?);
-            // One that stays before another approach lies before the landing.
-            let is_flown = place < end && !leg.is_hold() && (is_missed || !leg.is_missed());
-            is_flown.then(|| (place, away_nm(at, [from, to])))
-        });
-        let nearest = away.min_by(|(_, a), (_, b)| a.total_cmp(b));
-        nearest.map(|(place, _)| place)
-    }
-}
-
-fn check_direct(direct: &Direct, here: &Here) -> Result<(), PlanRefusal> {
-    let is_course = direct.course_deg.is_none_or(f64::is_finite);
-    let is_before = direct.before_nm.is_finite() && direct.before_nm >= 0.0;
-    if !is_course || !is_before || !direct.altitude.is_sound() {
-        return Err(PlanRefusal::NotSound);
-    }
-    here.at.map(drop).ok_or(PlanRefusal::NoPosition)
-}
-
-/// How far `at` is from the line between two places, nautical miles.
-fn away_nm(at: LatLon, [from, to]: [LatLon; 2]) -> f64 {
-    let place = at.about(from, from.course_deg(to));
-    if place.along_nm <= 0.0 {
-        at.distance_nm(from)
-    } else if place.along_nm >= from.distance_nm(to) {
-        at.distance_nm(to)
-    } else {
-        place.across_nm.abs()
     }
 }

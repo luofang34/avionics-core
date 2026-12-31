@@ -79,7 +79,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
     /// To be called at every step while it is known where the aircraft is. Without a position
     /// nothing is over.
     pub fn step(&mut self, moving: &Moving) -> PlanOutcome {
-        let was = (self.active_place(), self.sequence, self.waits());
+        let was_id = self.active.as_ref().map(|active| active.leg.id());
+        let was = (was_id, self.sequence, self.waits());
         // A leg can be shorter than the turn onto it, so that several are over in one step.
         for _ in 0..LEGS {
             let begin = self.over(moving);
@@ -98,6 +99,13 @@ impl<const LEGS: usize> Navigation<LEGS> {
             }
             let next = self.next_place();
             let Some(next) = next.filter(|_| self.sequence == Sequence::Running) else {
+                if self.sequence == Sequence::Running
+                    && let Some(hold) = self.off_route_hold.take()
+                {
+                    self.fly_off_route_hold(hold, moving.at);
+                    self.take_up(&begin, moving);
+                    continue;
+                }
                 break;
             };
             let (goes_missed, joined_inside) = (self.goes_missed, self.joined_inside);
@@ -108,7 +116,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             self.joined_direct = joined_direct;
             self.take_up(&begin, moving);
         }
-        let active_changed = was.0 != self.active_place();
+        let now_id = self.active.as_ref().map(|active| active.leg.id());
+        let active_changed = was.0 != now_id;
         if active_changed || (was.1, was.2) != (self.sequence, self.waits()) {
             self.revision = self.revision.next();
         }
@@ -271,7 +280,13 @@ impl<const LEGS: usize> Navigation<LEGS> {
 
     /// The leg the line leads into behind the active one, as it is flown.
     pub(super) fn goes_on_to(&self) -> Option<PlanLeg> {
-        if self.is_at_missed_point() || self.sequence != Sequence::Running {
+        if self.sequence != Sequence::Running {
+            return None;
+        }
+        if let Some(hold) = &self.off_route_hold {
+            return Some(hold.as_flown());
+        }
+        if self.is_at_missed_point() {
             return None;
         }
         let next = self.plan.legs().get(self.next_place()?)?;

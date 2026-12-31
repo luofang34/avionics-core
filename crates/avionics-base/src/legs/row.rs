@@ -10,7 +10,7 @@ use crate::navdata::AltitudeLimit;
 
 use super::corner::{Corner, Shape};
 use super::pen::Pen;
-use super::{By, End, Leg, Pace, Pair, Path, Round, Segment, Side, hold};
+use super::{By, End, Entry, Leg, Pace, Pair, Path, Round, Segment, Side, hold};
 
 /// The most pieces a leg is flown along. The longest is a procedure turn: what is left of the
 /// turn onto it, three pieces to its fix, three onto the way out, four to the end of the turn
@@ -89,6 +89,17 @@ impl Row {
         }
         let draw = |radii_nm| Self::drawn(leg, next, begin, pace, radii_nm);
         Self::with_room(Pair { leg, next }, begin, pace, draw).transpose()
+    }
+
+    /// The way along a hold `leg`, entering by `entry` or as its track at the fix has it.
+    /// None if `leg` is not a hold or has no fix, and [`Full`] for one of too many pieces.
+    pub fn hold(
+        leg: &Leg,
+        begin: &Begin,
+        pace: &Pace,
+        entry: Option<Entry>,
+    ) -> Result<Option<Self>, Full> {
+        hold::row(leg, begin, pace, entry).transpose()
     }
 
     /// The same with turns of `radii_nm`.

@@ -17,6 +17,7 @@ mod catalogue;
 mod descent;
 mod ends;
 mod figures;
+mod hold;
 mod leg;
 mod localizer;
 mod navigation;
@@ -36,6 +37,7 @@ pub use descent::{
 };
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
+pub use hold::{ActiveHold, HoldSide, HoldSpec, preview_hold};
 pub use leg::{Part, PlanLeg};
 pub use localizer::{FinalCourse, LocalizerChange, LocalizerReach};
 pub use navigation::{
