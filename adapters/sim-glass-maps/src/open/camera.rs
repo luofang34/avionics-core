@@ -122,10 +122,8 @@ const fn state(progress: Option<Progress>) -> GroundState {
 
 const fn conformal_state(progress: Option<Progress>, whole: bool) -> GroundState {
     match (progress, whole) {
-        (Some(Progress::Whole), true) => GroundState::Whole,
-        (Some(Progress::Whole | Progress::Coming), false) | (Some(Progress::Coming), true) => {
-            GroundState::Coming
-        }
+        (Some(Progress::Whole | Progress::Coming), true) => GroundState::Whole,
+        (Some(Progress::Whole | Progress::Coming), false) => GroundState::Coming,
         (Some(Progress::Lacking(_)) | None, _) => GroundState::Lacking,
     }
 }

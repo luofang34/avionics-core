@@ -409,6 +409,8 @@ fn conformal_ground(view: &MapView, whole: bool) -> Ground {
 fn conformal_ground_lays_without_reprojection_and_gates_whole() {
     for (whole, progress, expected) in [
         (true, Progress::Whole, GroundState::Whole),
+        (true, Progress::Coming, GroundState::Whole),
+        (true, Progress::Lacking(REST), GroundState::Lacking),
         (false, Progress::Whole, GroundState::Coming),
         (false, Progress::Coming, GroundState::Coming),
         (false, Progress::Lacking(REST), GroundState::Lacking),
